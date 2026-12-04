@@ -86,6 +86,8 @@ config:
   tekton:natsRepositories:
     - repository: rfhold/inbox
       environments: [preview, prod]
+    - repository: rfhold/re-search
+      environments: [preview, prod]
   tekton:openbao-administration-attachment-enabled: "true"
   tekton:openbaoStack: pantheon
   tekton:globalParams:
