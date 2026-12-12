@@ -21,6 +21,7 @@ config:
     secure: v1:UioOOXJTcH+Rxh+S:AKaNWBdmTi0Ay4G+zwUiCJIKJu1QWC2BU+a3qNOsKRjqPGJMjVpNie5a+7xWXkMQ
   backup:velero-default-backup-ttl: 720h
   backup:velero-backup-schedule: "0 2 * * *"
+  backup:velero-server-deployment-name: velero
   backup:velero-backup-schedule-enabled: "true"
   backup:nfs-backup-enabled: "true"
   backup:nfs-backup-server: 172.16.4.10

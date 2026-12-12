@@ -46,6 +46,7 @@ export interface VeleroArgs extends WorkloadLabelArgs {
       memory?: pulumi.Input<string>;
     };
   };
+  serverDeploymentName?: string;
   
   initContainers?: pulumi.Input<any>[];
   
@@ -254,7 +255,20 @@ export class Velero extends pulumi.ComponentResource {
           cleanUpCRDs: false,
         },
       },
-      { parent: this, dependsOn: [s3CredentialsSecret, repoPasswordSecret] }
+      {
+        parent: this,
+        dependsOn: [s3CredentialsSecret, repoPasswordSecret],
+        transforms: args.serverDeploymentName ? [(resource) => {
+          if (resource.type !== "kubernetes:apps/v1:Deployment") return undefined;
+          return {
+            props: {
+              ...resource.props,
+              metadata: { ...resource.props.metadata, name: args.serverDeploymentName },
+            },
+            opts: { ...resource.opts, deleteBeforeReplace: true },
+          };
+        }] : undefined,
+      }
     );
 
     this.namespace = pulumi.output(args.namespace);

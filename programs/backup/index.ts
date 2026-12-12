@@ -123,6 +123,7 @@ const velero = new Velero("velero", {
   s3AccessKey: veleroObjectStoreData.accessKey,
   s3SecretKey: veleroObjectStoreData.secretKey,
   repositoryPassword: veleroRepositoryPassword,
+  serverDeploymentName: config.get("velero-server-deployment-name"),
   defaultBackupTtl: veleroDefaultBackupTtl,
   garbageCollectionFrequency: "1h",
   defaultVolumesToFsBackup: false,
