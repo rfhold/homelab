@@ -65,10 +65,12 @@ export interface FrigateArgs extends WorkloadLabelArgs {
   timezone?: pulumi.Input<string>;
 
   configStorage: StorageConfig;
+  configBlockStorage?: StorageConfig;
 
   mediaStorage?: StorageConfig;
 
   sharedMemorySize?: pulumi.Input<string>;
+  startupProbeFailureThreshold?: pulumi.Input<number>;
 
   resources?: {
     requests?: {
@@ -103,6 +105,7 @@ export class Frigate extends pulumi.ComponentResource {
   public readonly service: k8s.core.v1.Service;
   public readonly configMap: k8s.core.v1.ConfigMap;
   public readonly configPvc: k8s.core.v1.PersistentVolumeClaim;
+  public readonly configBlockPvc?: k8s.core.v1.PersistentVolumeClaim;
   public readonly mediaPvc?: k8s.core.v1.PersistentVolumeClaim;
   public readonly ingress?: k8s.networking.v1.Ingress;
 
@@ -122,6 +125,16 @@ export class Frigate extends pulumi.ComponentResource {
       ...args.configStorage,
       namespace: args.namespace,
     }, defaultResourceOptions);
+
+    if (args.configBlockStorage) {
+      this.configBlockPvc = createPVC(`${name}-config-rbd-pvc`, {
+        ...args.configBlockStorage,
+        namespace: args.namespace,
+      }, defaultResourceOptions, {
+        ...defaultResourceOptions,
+        ignoreChanges: ["metadata.annotations", "metadata.finalizers", "spec.volumeName"],
+      });
+    }
 
     if (args.mediaStorage) {
       this.mediaPvc = createPVC(`${name}-media-pvc`, {
@@ -416,7 +429,7 @@ export class Frigate extends pulumi.ComponentResource {
       {
         name: "config",
         persistentVolumeClaim: {
-          claimName: this.configPvc.metadata.name,
+          claimName: (this.configBlockPvc ?? this.configPvc).metadata.name,
         },
       },
       {
@@ -576,7 +589,7 @@ export class Frigate extends pulumi.ComponentResource {
                 initialDelaySeconds: 30,
                 periodSeconds: 10,
                 timeoutSeconds: 5,
-                failureThreshold: 12,
+                failureThreshold: args.startupProbeFailureThreshold ?? 12,
               },
             }],
             volumes,

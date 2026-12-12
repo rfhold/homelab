@@ -25,6 +25,9 @@ config:
     configStorage:
       storageClass: shared-fs
       size: 1Gi
+    configBlockStorage:
+      storageClass: database
+      size: 1Gi
     mediaStorage:
       nfs:
         server: 172.16.4.10
@@ -109,6 +112,7 @@ config:
         memory: 6Gi
         cpu: 4000m
     sharedMemorySize: 1Gi
+    startupProbeFailureThreshold: 60
     hardwareAcceleration:
       intel:
         enabled: true

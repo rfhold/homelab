@@ -72,6 +72,7 @@ interface FrigateStackConfig {
     storageClass: string;
     size: string;
   };
+  configBlockStorage?: FrigateStackConfig["configStorage"];
   mediaStorage: {
     nfs: {
       server: string;
@@ -85,6 +86,7 @@ interface FrigateStackConfig {
   service?: ServiceConfig;
   resources: ResourceConfig;
   sharedMemorySize: string;
+  startupProbeFailureThreshold?: number;
   hardwareAcceleration: HardwareAccelerationConfig;
   retention: RetentionConfig;
   go2rtc?: {
@@ -229,6 +231,7 @@ const frigate = new Frigate("frigate", {
     size: frigateConfig.configStorage.size,
     storageClass: frigateConfig.configStorage.storageClass,
   },
+  configBlockStorage: frigateConfig.configBlockStorage,
 
   mediaStorage: {
     size: frigateConfig.mediaStorage.size,
@@ -240,6 +243,7 @@ const frigate = new Frigate("frigate", {
   },
 
   sharedMemorySize: frigateConfig.sharedMemorySize,
+  startupProbeFailureThreshold: frigateConfig.startupProbeFailureThreshold,
 
   resources: frigateConfig.resources,
 
