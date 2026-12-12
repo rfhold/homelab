@@ -39,6 +39,7 @@ config:
     host: git.holdenitdown.net
     repositories:
       - rfhold/homelab
+      - rfhold/artifacts
       - rfhold/homelab-mcp
       - rfhold/smarthome-mcp
       - rfhold/dot
