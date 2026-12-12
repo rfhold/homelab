@@ -43,7 +43,7 @@ config:
     defaultGateway:
       enabled: true
       name: "default-gateway"
-      hostnames: ["*.holdenitdown.net", "*.pantheon.holdenitdown.net", "*.rholden.dev"]
+      hostnames: ["*.holdenitdown.net", "*.pantheon.holdenitdown.net", "*.rholden.dev", "*.artifacts.holdenitdown.net"]
       certificate:
         name: "default-certificate"
         secretName: "default-tls-secret"
@@ -99,7 +99,8 @@ config:
         "rholden.me",
         "*.holdenitdown.net",
         "holdenitdown.net",
-        "*.pantheon.holdenitdown.net",
+         "*.pantheon.holdenitdown.net",
+         "*.artifacts.holdenitdown.net",
       ]
     issuerRef: "letsencrypt-prod"
   # Whoami Configuration
