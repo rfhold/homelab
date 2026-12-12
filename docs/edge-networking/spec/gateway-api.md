@@ -40,13 +40,13 @@ Pantheon ingress/kgateway MUST own the shared experimental Gateway API CRDs at `
 
 ### Requirement: Default Cluster Gateways
 
-Romulus and Pantheon MUST each support a `default-gateway` in namespace `ingress` with TLS listeners for their configured hostname sets and the managed default certificate. Each default Gateway MUST use a private LoadBalancer and form the network access boundary. Routes MAY attach across namespaces where the listener allows them.
+Romulus and Pantheon MUST each support a `default-gateway` in namespace `ingress` with TLS listeners for their configured hostnames. Listeners generated from `hostnames` use the default TLS Secret. Explicit `httpsListeners` reference a certificate by name from `ingress:certificates` and use its TLS Secret. Each default Gateway MUST use a private LoadBalancer and form the network access boundary. Routes MAY attach across namespaces where the listener allows them.
 
 #### Scenario: A route targets a cluster default gateway
 
 - Given its hostname matches a configured listener
 - When the HTTPRoute references `ingress/default-gateway`
-- Then the route can attach through the matching listener and use the default TLS Secret
+- Then the route can attach through the matching listener and use that listener's TLS Secret
 - And the private LoadBalancer limits access to the internal network
 
 ## References

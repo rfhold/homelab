@@ -203,6 +203,7 @@ export interface IngressModuleArgs extends WorkloadLabelArgs {
 
   /** Default certificate configuration */
   defaultCertificate?: DefaultCertificateConfig;
+  certificates?: Record<string, Omit<DefaultCertificateConfig, "name">>;
 
   /** Whoami server configuration */
   whoami?: WhoamiServerConfig;
@@ -238,6 +239,11 @@ export interface IngressModuleArgs extends WorkloadLabelArgs {
       name?: pulumi.Input<string>;
       /** Hostnames to serve (e.g., ["*.example.com"]) */
       hostnames?: pulumi.Input<pulumi.Input<string>[]>;
+      httpsListeners?: Array<{
+        name: pulumi.Input<string>;
+        hostname: pulumi.Input<string>;
+        certificate: string;
+      }>;
       /** Certificate reference */
       certificate?: {
         /** Certificate name */
@@ -526,22 +532,22 @@ export class IngressModule extends pulumi.ComponentResource {
     }
 
     // Deploy Default Certificate (if configured) - must be before Traefik to ensure cert is available
+    const certOptions = { parent: this, dependsOn: [this.certManager, ...(this.clusterIssuers ?? [])] };
     if (args.defaultCertificate) {
-      const certDependencies: pulumi.Resource[] = [this.certManager];
-      if (this.clusterIssuers) {
-        certDependencies.push(...this.clusterIssuers);
-      }
-      
       this.defaultCertificate = new Certificate(`${name}-default-cert`, {
+        ...args.defaultCertificate,
         namespace: args.namespace,
-        name: args.defaultCertificate.name,
-        secretName: args.defaultCertificate.secretName,
-        dnsNames: args.defaultCertificate.dnsNames,
-        issuerRef: args.defaultCertificate.issuerRef,
-        duration: args.defaultCertificate.duration,
-        renewBefore: args.defaultCertificate.renewBefore,
-      }, { parent: this, dependsOn: certDependencies });
+      }, certOptions);
     }
+
+    const certificates = new Map(Object.entries(args.certificates ?? {}).map(([certificateName, config]) => [
+      certificateName,
+      new Certificate(`${name}-certificate-${certificateName}`, {
+        ...config,
+        name: certificateName,
+        namespace: args.namespace,
+      }, certOptions),
+    ]));
 
     // Deploy Ingress Controller (switchable)
     switch (args.ingressController) {
@@ -599,13 +605,23 @@ export class IngressModule extends pulumi.ComponentResource {
           gatewayDeps.push(this.defaultCertificate);
         }
 
-        const hostnames = defaultGatewayConfig.hostnames || [];
-        const httpsListeners = pulumi.output(hostnames).apply(hosts =>
-          hosts.map((hostname, index) => ({
-            name: `https-${index}`,
+        const namedHttpsListeners = (defaultGatewayConfig.httpsListeners ?? []).map(listener => {
+          const certificate = certificates.get(listener.certificate);
+          if (!certificate) {
+            throw new Error(`Unknown Gateway listener certificate: ${listener.certificate}`);
+          }
+          gatewayDeps.push(certificate);
+          return { name: listener.name, hostname: listener.hostname, secretName: certificate.getSecretName() };
+        });
+        const httpsListeners = pulumi.output(defaultGatewayConfig.hostnames ?? []).apply(hosts =>
+          [
+            ...hosts.map((hostname, index) => ({ name: `https-${index}`, hostname, secretName: certificateSecretName })),
+            ...namedHttpsListeners,
+          ].map(({ name, hostname, secretName }) => ({
+            name,
             protocol: "HTTPS",
             port: 443,
-            hostname: hostname,
+            hostname,
             allowedRoutes: {
               namespaces: {
                 from: "All",
@@ -615,7 +631,7 @@ export class IngressModule extends pulumi.ComponentResource {
               mode: "Terminate",
               certificateRefs: [{
                 kind: "Secret",
-                name: certificateSecretName,
+                name: secretName,
               }],
             },
           }))

@@ -43,7 +43,11 @@ config:
     defaultGateway:
       enabled: true
       name: "default-gateway"
-      hostnames: ["*.holdenitdown.net", "*.pantheon.holdenitdown.net", "*.rholden.dev", "*.artifacts.holdenitdown.net"]
+      hostnames: ["*.holdenitdown.net", "*.pantheon.holdenitdown.net", "*.rholden.dev"]
+      httpsListeners:
+        - name: https-3
+          hostname: "*.artifacts.holdenitdown.net"
+          certificate: artifacts-wildcard
       certificate:
         name: "default-certificate"
         secretName: "default-tls-secret"
@@ -99,10 +103,14 @@ config:
         "rholden.me",
         "*.holdenitdown.net",
         "holdenitdown.net",
-         "*.pantheon.holdenitdown.net",
-         "*.artifacts.holdenitdown.net",
+        "*.pantheon.holdenitdown.net",
       ]
     issuerRef: "letsencrypt-prod"
+  ingress:certificates:
+    artifacts-wildcard:
+      secretName: artifacts-wildcard-tls
+      dnsNames: ["*.artifacts.holdenitdown.net"]
+      issuerRef: letsencrypt-prod
   # Whoami Configuration
   ingress:whoami:
     enabled: false

@@ -5,7 +5,7 @@ import {
   IngressModule,
   LoadBalancerImplementation,
   IngressControllerImplementation,
-  GatewayImplementation,
+  IngressModuleArgs,
   DnsProviderImplementation,
   ClusterIssuerImplementation,
   CloudflareTunnelRoute
@@ -18,12 +18,13 @@ const cloudflareConfig = config.getObject("cloudflare");
 
 // Parse structured configuration
 const traefikConfig = config.requireObject("traefik");
-const gatewayConfig = config.getObject("gateway");
+const gatewayConfig = config.getObject<NonNullable<IngressModuleArgs["gateway"]>>("gateway");
 const ipAddressPools = config.requireObject("ipAddressPools");
 const l2Advertisements = config.requireObject("l2Advertisements");
 const dnsProvidersConfig = config.requireObject("dnsProviders");
 const clusterIssuersConfig = config.requireObject("clusterIssuers");
-const defaultCertificateConfig = config.requireObject("defaultCertificate");
+const defaultCertificateConfig = config.requireObject<NonNullable<IngressModuleArgs["defaultCertificate"]>>("defaultCertificate");
+const certificatesConfig = config.getObject<NonNullable<IngressModuleArgs["certificates"]>>("certificates");
 const whoamiConfig = config.requireObject("whoami");
 const cloudflareTunnelConfig = config.getObject("cloudflareTunnel");
 const workloadLabels = config.getObject<Record<string, Record<string, string>>>("workloadLabels") ?? {};
@@ -125,11 +126,7 @@ new IngressModule("cluster-ingress", {
 
   traefik: traefikConfig as any,
 
-  gateway: gatewayConfig ? {
-    implementation: (gatewayConfig as any).implementation as GatewayImplementation,
-    kgateway: (gatewayConfig as any).kgateway,
-    defaultGateway: (gatewayConfig as any).defaultGateway,
-  } : undefined,
+  gateway: gatewayConfig,
 
   dns: {
     txtOwnerId: clusterName,
@@ -142,7 +139,8 @@ new IngressModule("cluster-ingress", {
 
   clusterIssuers: clusterIssuers,
 
-  defaultCertificate: defaultCertificateConfig as any,
+  defaultCertificate: defaultCertificateConfig,
+  certificates: certificatesConfig,
 
   whoami: whoamiConfig as any,
 
