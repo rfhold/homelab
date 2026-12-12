@@ -11,6 +11,135 @@ config:
   kubernetes:context: romulus
   forgejo:admin-username: rfhold
   forgejo:domain: git.holdenitdown.net
+  forgejo:repositories:
+    rfhold/artifacts:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/artifacts.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/dot:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/dot
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/esp-wifi-cam:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/esp-wifi-cam.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/faktory:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/faktory.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/homelab:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/homelab.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/homelab-mcp:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/homelab-mcp.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/inbox:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/inbox.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/kokoro-server:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/kokoro-server.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/kuri:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/kuri.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/mcp-artifacts:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/mcp-artifacts.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/opencode-vault:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/opencode-vault.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/screenroom:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/screenroom.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/smarthome-mcp:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/smarthome-mcp.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/waltr:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/waltr.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/whispers:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/whispers.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/whisperx-server:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/whisperx-server.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
   forgejo:firefox-install-enabled: "true"
   forgejo:firefox-install-backend-origin: http://forgejo-chart-http.forgejo:3000
   forgejo:ingress-class: internal

@@ -2,6 +2,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as k8s from "@pulumi/kubernetes";
 import { GitModule } from "../../src/modules/git";
 import { createFirefoxInstall } from "./firefox-install";
+import { declareRepositories, RepositorySpec } from "./repositories";
 
 const config = new pulumi.Config();
 const workloadLabels = config.getObject<Record<string, Record<string, string>>>("workloadLabels") ?? {};
@@ -106,3 +107,8 @@ if (config.getBoolean("firefox-install-enabled")) {
 export const forgejoNamespace = namespace.metadata.name;
 export const forgejoServiceUrl = git.getServiceUrl();
 export const adminPassword = git.getAdminPassword();
+export const pushMirrorStatuses = declareRepositories(
+  config.getObject<Record<string, RepositorySpec>>("repositories") ?? {},
+  domain,
+  git,
+);
