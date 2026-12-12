@@ -77,7 +77,7 @@ const chutesAliases = {
 const cerebrasAliases = { "cerebras/zai-org/zai-glm-4.7": "zai-glm-4.7" };
 const embeddingAliases = { "local-embedding": "Qwen/Qwen3-Embedding-0.6B" };
 const smallAliases = { "local-small": "qwen3.8-27b" };
-const mediumAliases = { "local-medium": "flint" };
+const mediumAliases = { "local-medium": "qwen4-35b-a3b" };
 
 const providers: AgentGatewayProviderConfig[] = ([
   provider("openai", { openai: {} }, prefix("openai/"), "OPENAI_API_KEY"),
@@ -364,7 +364,7 @@ describe("Agent Gateway config", () => {
     }
   });
 
-  it("maps only local-medium to Flint through the unchanged Vulkan provider", () => {
+  it("maps only local-medium to Qwen4 through the unchanged Vulkan provider", () => {
     const stack = parse(readFileSync("programs/agent-gateway/Pulumi.pantheon.yaml", "utf8"));
     const configuredProviders: AgentGatewayProviderConfig[] = stack.config["agent-gateway:providers"];
     const vulkan = configuredProviders.find(({ name }) => name === "llama-cpp-vulkan");
@@ -377,7 +377,7 @@ describe("Agent Gateway config", () => {
         id: "local-medium",
         name: "local-medium",
         provider: { reference: "llama-cpp-vulkan" },
-        params: { model: "flint" },
+        params: { model: "qwen4-35b-a3b" },
       },
     }]);
     assert.ok(!generateAgentGatewayModelResources(configuredProviders).some(({ id }) => id === "local-fast"));

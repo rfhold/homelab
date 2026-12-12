@@ -252,5 +252,5 @@ config:
             /v1/models: Models
             "*": Passthrough
           modelAliases:
-            local-medium: flint
+            local-medium: qwen4-35b-a3b
 encryptionsalt: v1:Nid64yGzj+c=:v1:ZFfW2xM41kYSLRAo:WjyfOhNkusrHEP3FCN/bQmjoeXvdEA==

@@ -69,7 +69,7 @@ Client-facing LLM routing MUST use Agent Gateway and MUST NOT require a LiteLLM 
 | `vllm-vulkan-embedding` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8001` | Internal target `local-embedding-vulkan` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Unsupported with virtual configuration |
 | `llama-cpp-local-small` | OpenAI-compatible endpoint `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` | Internal target `local-small-mars` for virtual `local-small`, upstream `qwen3.5-9b-hauhaucs-aggressive` | Historical chat completions, models, and passthrough |
 | `llama-cpp-vulkan-small` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8002` | Internal target `local-small-vulkan` for virtual `local-small`, upstream `qwen3.5-9b-hauhaucs-aggressive` | Unsupported with virtual configuration |
-| `llama-cpp-vulkan` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8000` | Map `local-medium` to `flint` | Chat completions, models, and passthrough |
+| `llama-cpp-vulkan` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8000` | Map `local-medium` to `qwen4-35b-a3b` | Chat completions, models, and passthrough |
 
 The Codex provider MUST preserve these exact client-to-upstream aliases alongside `codex/*`:
 
@@ -108,7 +108,7 @@ The legacy route column defines behavior while a provider is represented by `tra
 - Given the Agent Gateway stack is selected
 - When its backend configuration is inspected
 - Then it preserves the prior provider identities and public aliases
-- And it adds the Vulkan embedding provider independently of Flint on port `8000`
+- And it adds the Vulkan embedding provider independently of `llama-cpp-vulkan` on port `8000`
 
 ### Requirement: Provider Credential Stashes
 
@@ -206,7 +206,7 @@ Before phase 2, operators MUST independently verify virtual resource creation an
 
 These phase counts describe the embedding-only handoff before shared `local-small`. Pantheon's tracked configuration omits the retained concrete embedding alias and migration flag. Shared `local-small` adds one provider, one net concrete model, and one virtual model. Source selection does not prove cleanup deployment.
 
-The public `local-embedding` virtual model MUST target `local-embedding-athena` and `local-embedding-vulkan` at equal failover priority `0`. Both concrete models MUST use `visibility: internal` and upstream model `Qwen/Qwen3-Embedding-0.6B`. Public `/v1/models` MUST exclude the concrete target names. Athena MUST retain provider `vllm-local-embedding`; Vulkan embeddings MUST use `vllm-vulkan-embedding` at port `8001`. Flint at Vulkan port `8000` MUST remain unchanged.
+The public `local-embedding` virtual model MUST target `local-embedding-athena` and `local-embedding-vulkan` at equal failover priority `0`. Both concrete models MUST use `visibility: internal` and upstream model `Qwen/Qwen3-Embedding-0.6B`. Public `/v1/models` MUST exclude the concrete target names. Athena MUST retain provider `vllm-local-embedding`; Vulkan embeddings MUST use `vllm-vulkan-embedding` at port `8001`. Embedding changes MUST preserve the Vulkan inference service on port `8000`.
 
 Agent Gateway MUST select targets within this group by its composite health and latency score. Each concrete target MUST explicitly set `health.eviction.consecutiveFailures: 1` and `duration: 30s`. Default unhealthy classification MUST remain in effect. Health detection is passive, not an active probe; recovery does not prove protocol compatibility. Repeated eviction can extend the base eviction duration through upstream multiplicative backoff.
 
@@ -234,7 +234,7 @@ The local-small handoff MUST use two separately authorized phases. Tracked phase
 
 Before phase 2, operators MUST independently verify virtual resource creation and both replicas' configuration reloads. A separately authorized cleanup MUST remove only the retained concrete `local-small` alias and its migration flag. The virtual resource value MUST remain unchanged. Phase 2 MUST leave twenty concrete models, two virtual models, eleven first-class providers, and twelve `backendNames` entries. Neither phase MUST alter the selected phase 2 embedding configuration. Tracked source selects local-small phase 1; it does not prove deployment or authorize cleanup.
 
-Mars MUST retain provider `llama-cpp-local-small` at `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000`. Vulkan MUST use provider `llama-cpp-vulkan-small` at plaintext endpoint `http://vulkan.holdenitdown.net:8002`. The optional Vulkan host serves the same Qwen3.5-9B model on its RX7900XTX. Flint at port `8000` and embeddings at port `8001` MUST remain unchanged.
+Mars MUST retain provider `llama-cpp-local-small` at `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000`. Vulkan MUST use provider `llama-cpp-vulkan-small` at plaintext endpoint `http://vulkan.holdenitdown.net:8002`. The optional Vulkan host serves the same Qwen3.5-9B model on its RX7900XTX. Changes to `local-small` MUST preserve inference on port `8000` and embeddings on port `8001`.
 
 Both targets MUST set `health.eviction.consecutiveFailures: 1` and base `duration: 30s`. Selection MUST use Agent Gateway passive health and latency scores. This mechanism does not actively probe an absent Vulkan service. A request can fail before passive eviction affects later selections. Repeated failures can extend the base eviction duration.
 
@@ -503,7 +503,7 @@ Agent Gateway's local model inventory MUST expose only `local-embedding`, `local
 | --- | --- | --- |
 | `local-embedding` | `Qwen/Qwen3-Embedding-0.6B` | Equal-priority Athena `qwen3-embedding.vllm.svc.cluster.local:8000` and Vulkan `vulkan.holdenitdown.net:8001` |
 | `local-small` | `qwen3.5-9b-hauhaucs-aggressive` | Equal-priority Mars `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` and Vulkan `vulkan.holdenitdown.net:8002` |
-| `local-medium` | `flint` | `vulkan.holdenitdown.net:8000` |
+| `local-medium` | `qwen4-35b-a3b` | `vulkan.holdenitdown.net:8000` |
 
 The Mars `local-small` target MUST retain provider identity `llama-cpp-local-small` and its historical Service hostname. Its selected backend accepts text and image inputs through the same model repository's automatically discovered BF16 projector. This contract does not promise video support. Its [standalone inference contract](standalone-inference.md#requirement-request-controlled-reasoning) defines reasoning off by default, explicit request enablement, and optional token budgets. Gateway policies MUST NOT force reasoning or duplicate backend sampling defaults. The Vulkan target MUST preserve the same model identity; its host contract owns runtime configuration and hardware selection.
 
@@ -518,8 +518,8 @@ The `local-medium` provider MUST retain identity `llama-cpp-vulkan`. Its stack i
 - And `local-embedding` selects between its two internal targets
 - And `local-small` selects between its internal Mars and Vulkan targets with upstream `qwen3.5-9b-hauhaucs-aggressive`
 - And Mars preserves its provider, Service hostname, and text and image support
-- And `local-medium` maps to `flint` at `vulkan.holdenitdown.net:8000` through provider `llama-cpp-vulkan`
-- And the static Flint provider has no configured reachability check, protocol compatibility check, or health-aware withdrawal
+- And `local-medium` maps to `qwen4-35b-a3b` at `vulkan.holdenitdown.net:8000` through provider `llama-cpp-vulkan`
+- And the static `llama-cpp-vulkan` provider has no configured reachability check, protocol compatibility check, or health-aware withdrawal
 
 #### Scenario: Retired self-hosted GLM is excluded
 
