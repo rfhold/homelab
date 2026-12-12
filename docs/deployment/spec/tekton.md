@@ -8,6 +8,8 @@ The shared Tekton deployer credentials MUST authorize deployment workflows to ge
 
 The shared Tekton deployer credentials MUST authorize get, list, create, and patch on `policy/v1` PodDisruptionBudgets across namespaces. This allows Pulumi to create missing budgets and patch existing ones without granting update or delete.
 
+The shared Tekton deployer credentials MUST authorize get, list, watch, create, update, patch, and delete on namespaced `postgresql.cnpg.io/v1` ImageCatalogs. This rule MUST NOT grant access to cluster-scoped ClusterImageCatalogs.
+
 ## PAC Repository Enrollment
 
 When the Pantheon Tekton stack is rendered, its Pipelines as Code repository configuration MUST include `rfhold/kokoro-server`, `rfhold/whisperx-server`, `rfhold/smarthome-mcp`, and `rfhold/esp-wifi-cam`. It MUST NOT retain the replaced `rfhold/kokoro` or `rfhold/whisperx` names. Enrollment does not change provider-wide webhook behavior or PAC global provider configuration.

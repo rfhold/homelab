@@ -680,7 +680,7 @@ export class Tekton extends pulumi.ComponentResource {
           },
           {
             apiGroups: ["postgresql.cnpg.io"],
-            resources: ["clusters", "databases", "scheduledbackups"],
+            resources: ["clusters", "databases", "scheduledbackups", "imagecatalogs"],
             verbs: ["get", "list", "watch", "create", "update", "patch", "delete"],
           },
           {
