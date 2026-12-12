@@ -62,11 +62,13 @@ The account configured for `cosmosctl` must already have read access to its priv
 
 ## Standalone vLLM
 
-`vllm-deploy.py` manages Vulkan's separate Qwen3 embedding unit, container, and persistent model cache on port `8001`. It uses ROCm, not the Vulkan API. It preserves Flint, Athena, and all gateway routes. It performs no package, kernel, driver, or GPU-policy operation.
+`vllm-deploy.py` manages Vulkan's separate Qwen3 embedding unit, container, and persistent model cache on port `8001`. It uses ROCm, not the Vulkan API. It preserves the port `8000` inference service, Athena, and all gateway routes. It performs no package, kernel, driver, or GPU-policy operation.
 
-Both inference deploys install [`gpu_selection.py`](gpu_selection.py) as `/usr/local/libexec/homelab-gpu-selection.py`. The units use system Python for startup-time sysfs identity selection. Flint and embeddings select AMD `1002:1586`, independent of render numbers or PCI addresses. Each container receives `/dev/kfd` and only its selected render node.
+Both inference deploys install [`gpu_selection.py`](gpu_selection.py) as `/usr/local/libexec/homelab-gpu-selection.py`. The units use system Python for startup-time sysfs identity selection. Qwen4 and embeddings select AMD `1002:1586`, independent of render numbers or PCI addresses. Each container receives `/dev/kfd` and only its selected render node.
 
 The llama.cpp deploy also configures optional `llama-cpp-qwen3-5-9b.service` on port `8002`. It selects only AMD `1002:744c` (RX 7900 XTX). An absent dGPU produces a successful systemd condition skip, not CPU or iGPU fallback. Ambiguous identity fails closed. See the [model and capacity contract](../docs/host-provisioning/spec/llama-cpp-host.md#optional-qwen-service). No hotplug behavior exists.
+
+For the initial Flint-to-Qwen4 cutover, install only the rendered Qwen4 unit after Flint releases port `8000`. Retain Flint's unit and cache for rollback. Do not run the generic llama.cpp deploy for cutover or while Flint serves after rollback. It also manages the port `8002` unit and does not stop Flint.
 
 Local tests require no inventory import or host access:
 
@@ -81,4 +83,4 @@ uv run pyinfra inventory.py --limit vulkan.holdenitdown.net deploys/vllm-deploy.
 uv run pyinfra inventory.py --limit vulkan.holdenitdown.net deploys/vllm-deploy.py
 ```
 
-The first command still connects to Vulkan. The second changes host state. Neither command invokes the llama.cpp deploy. A cold start requires a large image pull and a public Hugging Face model download. Host checks must verify GPU memory use, `/health`, `/v1/models`, and `/v1/embeddings`. They must also confirm that Flint stays healthy.
+The first command still connects to Vulkan. The second changes host state. Neither command invokes the llama.cpp deploy. A cold start requires a large image pull and a public Hugging Face model download. Host checks must verify GPU memory use, `/health`, `/v1/models`, and `/v1/embeddings`. They must also confirm that the port `8000` inference service stays healthy.

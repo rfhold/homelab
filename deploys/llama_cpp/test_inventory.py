@@ -35,34 +35,40 @@ def vulkan_llama_cpp(key_name: str = "llama_cpp") -> dict | list:
 
 
 class VulkanInventoryTest(unittest.TestCase):
-    def test_flint_configuration(self) -> None:
+    def test_qwen4_configuration(self) -> None:
         self.assertEqual(
             vulkan_llama_cpp(),
             {
                 "gpu_vendor": "1002",
                 "gpu_device": "1586",
-                "unit": "llama-cpp-flint.service",
-                "container_name": "flint",
-                "service_description": "llama.cpp Flint inference service",
-                "image": "ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:a644fb651975d9dea49140302577a3b945993fd5efd3400bf89c7d525d03c103",
-                "model_cache_dir": "/var/lib/llama-cpp/models/flint",
-                "hf_repo": "unsloth/flint-GGUF",
-                "hf_file": "flint-Q8_0.gguf",
-                "alias": "flint",
+                "unit": "llama-cpp-qwen4-35b-a3b.service",
+                "container_name": "qwen4-35b-a3b",
+                "service_description": "llama.cpp Qwen4-35B-A3B inference service",
+                "image": "ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:0f0000123b6eb05945e00759b07f89f245b6b20395e60b3bd919267d2440d416",
+                "model_cache_dir": "/var/lib/llama-cpp/models/qwen4-35b-a3b",
+                "model_file": "/models/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+                "lock_model_memory": True,
+                "alias": "qwen4-35b-a3b",
                 "cosmos_labels": ["cosmos"],
                 "context_size": 262144,
                 "devices": ["Vulkan0"],
-                "gpu_layers": "auto",
+                "gpu_layers": 999,
                 "split_mode": "none",
                 "tensor_split": [1],
-                "fit": "on",
+                "fit": "off",
                 "fit_target": [2048],
                 "parallel_requests": 1,
                 "port": 8000,
+                "extra_args": [
+                    "--mmproj", "/models/mmproj-F16.gguf",
+                    "--cache-type-k", "q8_0", "--cache-type-v", "q8_0",
+                    "--override-tensor", "per_layer_token_embd=CPU",
+                    "--lazy-mode", "off", "--load-mode", "mlock",
+                ],
             },
         )
 
-    def test_flint_unit_render(self) -> None:
+    def test_qwen4_unit_render(self) -> None:
         environment = Environment(
             loader=FileSystemLoader(ROOT / "deploys/llama_cpp/templates")
         )
@@ -75,32 +81,40 @@ class VulkanInventoryTest(unittest.TestCase):
             if line.startswith("ExecStart=")
         )
         arguments = shlex.split(command)
-        server = arguments[arguments.index("--hf-repo") :]
+        server = arguments[arguments.index("--model") :]
         for flag, value in {
-            "--hf-repo": "unsloth/flint-GGUF",
-            "--hf-file": "flint-Q8_0.gguf",
-            "--alias": "flint",
+            "--model": "/models/Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf",
+            "--mmproj": "/models/mmproj-F16.gguf",
+            "--alias": "qwen4-35b-a3b",
             "--ctx-size": "262144",
             "--device": "Vulkan0",
-            "--n-gpu-layers": "auto",
+            "--n-gpu-layers": "999",
             "--split-mode": "none",
             "--tensor-split": "1",
-            "--fit": "on",
+            "--fit": "off",
             "--fit-target": "2048",
             "--parallel": "1",
             "--port": "8000",
+            "--cache-type-k": "q8_0",
+            "--cache-type-v": "q8_0",
+            "--override-tensor": "per_layer_token_embd=CPU",
+            "--lazy-mode": "off",
+            "--load-mode": "mlock",
         }.items():
             self.assertEqual(server[server.index(flag) + 1], value)
         self.assertEqual(
-            arguments[arguments.index("--hf-repo") - 1], vulkan_llama_cpp()["image"]
+            arguments[arguments.index("--model") - 1], vulkan_llama_cpp()["image"]
         )
+        self.assertNotIn("--hf-repo", server)
+        self.assertNotIn("--hf-file", server)
         self.assertNotIn("ROCm", rendered)
         self.assertNotIn("Vulkan1", rendered)
         self.assertIn('Environment="COSMOS_LABELS=cosmos"', rendered)
         self.assertIn("After=network-online.target docker.service systemd-udev-settle.service", rendered)
-        self.assertIn("source=/var/lib/llama-cpp/models/flint,target=/models", rendered)
+        self.assertIn("source=/var/lib/llama-cpp/models/qwen4-35b-a3b,target=/models", rendered)
         self.assertIn('"check" "1002" "1586" "required"', rendered)
         docker = arguments[arguments.index("/usr/bin/docker"):arguments.index(vulkan_llama_cpp()["image"])]
+        self.assertEqual(docker[docker.index("--ulimit") + 1], "memlock=-1:-1")
         self.assertEqual([docker[index + 1] for index, item in enumerate(docker) if item == "--device"], ["/dev/kfd", "@GPU_RENDER@"])
 
     def test_qwen_contract(self) -> None:
@@ -111,6 +125,7 @@ class VulkanInventoryTest(unittest.TestCase):
         context = render_context(configuration)
         self.assertIn('"check" "1002" "744c" "optional"', context["condition_command"])
         arguments = shlex.split(context["start_command"])
+        self.assertNotIn("--ulimit", arguments)
         server = arguments[arguments.index("--hf-repo"):]
         for flag, value in {
             "--hf-repo": "HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive",
@@ -132,13 +147,20 @@ class VulkanInventoryTest(unittest.TestCase):
     def test_singleton_and_multiple_services(self) -> None:
         from pyinfra.api.host import HostData
 
-        flint = vulkan_llama_cpp()
+        qwen4 = vulkan_llama_cpp()
         qwen = vulkan_llama_cpp("llama_cpp_services")[0]
-        self.assertEqual(configurations({"llama_cpp": flint}), [flint])
-        self.assertEqual(configurations(HostData(SimpleNamespace(), {"llama_cpp": flint})), [flint])
-        self.assertEqual(configurations({"llama_cpp": flint, "llama_cpp_services": [qwen]}), [flint, qwen])
+        self.assertEqual(configurations({"llama_cpp": qwen4}), [qwen4])
+        self.assertEqual(configurations(HostData(SimpleNamespace(), {"llama_cpp": qwen4})), [qwen4])
+        self.assertEqual(configurations({"llama_cpp": qwen4, "llama_cpp_services": [qwen]}), [qwen4, qwen])
         with self.assertRaises(ValueError):
-            configurations({"llama_cpp": flint, "llama_cpp_services": [flint]})
+            configurations({"llama_cpp": qwen4, "llama_cpp_services": [qwen4]})
+
+    def test_model_source_validation(self) -> None:
+        configuration = vulkan_llama_cpp()
+        with self.assertRaisesRegex(ValueError, "mutually exclusive"):
+            render_context({**configuration, "hf_repo": "test/repo"})
+        with self.assertRaisesRegex(ValueError, "hf_repo, hf_file"):
+            render_context({**configuration, "model_file": None})
 
     def test_unit_escaping(self) -> None:
         configuration = vulkan_llama_cpp()
@@ -158,9 +180,9 @@ class VulkanInventoryTest(unittest.TestCase):
     def test_entrypoint_gate_and_deferred_operations(self) -> None:
         import pyinfra.context
 
-        flint = vulkan_llama_cpp()
+        qwen4 = vulkan_llama_cpp()
         qwen = vulkan_llama_cpp("llama_cpp_services")[0]
-        for data, expected in [({}, 0), ({"llama_cpp": flint}, 1), ({"llama_cpp_services": [qwen]}, 1)]:
+        for data, expected in [({}, 0), ({"llama_cpp": qwen4}, 1), ({"llama_cpp_services": [qwen]}, 1)]:
             with patch.object(pyinfra.context, "host", SimpleNamespace(name="test", data=data)), patch("deploys.llama_cpp.configure.configure") as configure:
                 runpy.run_path(str(ROOT / "deploys/llama-cpp-deploy.py"))
                 self.assertEqual(configure.call_count, expected)

@@ -4,7 +4,7 @@ from pyinfra import logger
 from pyinfra.context import host
 
 from deploys.llama_cpp.configure import configure
-from deploys.llama_cpp.render import REQUIRED_KEYS, configurations
+from deploys.llama_cpp.render import configurations, missing_keys
 
 def check_configuration() -> bool:
     services = configurations(host.data)
@@ -12,17 +12,16 @@ def check_configuration() -> bool:
         logger.warning("No llama.cpp configuration found for host %s", host.name)
         return False
 
-    missing_keys = sorted({
+    missing = sorted({
         key
         for service in services
-        for key in REQUIRED_KEYS
-        if service.get(key) is None
+        for key in missing_keys(service)
     })
-    if missing_keys:
+    if missing:
         logger.warning(
             "llama.cpp configuration for host %s is missing: %s",
             host.name,
-            ", ".join(missing_keys),
+            ", ".join(missing),
         )
         return False
 

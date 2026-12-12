@@ -4,31 +4,38 @@ This specification defines Vulkan's standalone llama.cpp services. It does not d
 
 ## Inventory
 
-The `cosmos` inventory group MUST contain `vulkan.holdenitdown.net` without `k3s_cluster` data. Direct `llama_cpp` data selects Flint. The additive `llama_cpp_services` list selects optional services. Both forms use non-secret systemd, model, container, cache, and server settings. Unit names, container names, and ports MUST be unique across both forms.
+The `cosmos` inventory group MUST contain `vulkan.holdenitdown.net` without `k3s_cluster` data. Direct `llama_cpp` data selects Qwen4. The additive `llama_cpp_services` list selects optional services. Both forms use non-secret systemd, model, container, cache, and server settings. Unit names, container names, and ports MUST be unique across both forms.
 
 The service MUST use these values:
 
 | Setting | Value |
 | --- | --- |
-| llama.cpp alias | `flint` |
-| Systemd unit | `llama-cpp-flint.service` |
-| Docker container name | `flint` |
-| Systemd description | `llama.cpp Flint inference service` |
-| Image | `ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:a644fb651975d9dea49140302577a3b945993fd5efd3400bf89c7d525d03c103` |
-| Model cache | `/var/lib/llama-cpp/models/flint` |
-| Hugging Face repository | `unsloth/flint-GGUF` |
-| Hugging Face file | `flint-Q8_0.gguf` |
-| Context size | `262144` (model maximum) |
+| llama.cpp alias | `qwen4-35b-a3b` |
+| Systemd unit | `llama-cpp-qwen4-35b-a3b.service` |
+| Docker container name | `qwen4-35b-a3b` |
+| Systemd description | `llama.cpp Qwen4-35B-A3B inference service` |
+| Image | `ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:0f0000123b6eb05945e00759b07f89f245b6b20395e60b3bd919267d2440d416` (`b13186`) |
+| Model cache | `/var/lib/llama-cpp/models/qwen4-35b-a3b` |
+| Local model | `Qwen4-35B-A3B-Q8_0-00001-of-00002.gguf` |
+| Local Engram shard | `Qwen4-35B-A3B-Q8_0-00002-of-00002.gguf` |
+| Local vision projector | `mmproj-F16.gguf` |
+| Context size | `262144` |
 | Devices | `Vulkan0` (Radeon 8060S Graphics, integrated GPU only) |
-| GPU layers | `auto` |
+| GPU layers | `999` |
 | Split mode | `none` |
 | Tensor split | `1` |
-| Automatic fitting | `on` |
-| Per-device fit target margin | `2048` MiB |
+| Automatic fit | `off` |
+| KV cache | `q8_0` for K and V |
+| Engram placement | `--override-tensor per_layer_token_embd=CPU --lazy-mode off --load-mode mlock` |
+| Docker memlock limit | `--ulimit memlock=-1:-1` |
 | Parallel requests | `1` |
 | Port | `8000` |
 | Cosmos labels | `cosmos` |
 | Required GPU identity | AMD vendor `1002`, device `1586` |
+
+Before startup, the operator MUST stage both Q8_0 shards and the projector from the [pinned Unsloth revision](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/85a51187d937d87d799be9a10fa30732ee31432c). The operator MUST verify each file's SHA-256. The unit uses local paths and does not fetch these assets.
+
+The intent is approximately 35.6 GiB of main weights in VRAM and 20.3 GiB of Engram in locked CPU RAM. Runtime buffers and host pressure require verification. The service MUST NOT fall back to a disk-backed Engram or reduce its context or full GPU layer offload. Retain the disabled Flint unit and cache for rollback after cutover.
 
 ## Optional Qwen Service
 
@@ -41,7 +48,7 @@ The additional service MUST preserve the cluster model contract from [`Pulumi.qw
 | Alias | `qwen3.5-9b-hauhaucs-aggressive` |
 | Repository | `HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive` |
 | File | `Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q8_0.gguf` |
-| Image | Same digest-pinned Vulkan image as Flint |
+| Image | `ghcr.io/ggml-org/llama.cpp:server-vulkan@sha256:a644fb651975d9dea49140302577a3b945993fd5efd3400bf89c7d525d03c103` |
 | Cache | `/var/lib/llama-cpp/models/qwen3-5-9b` |
 | Optional GPU identity | AMD vendor `1002`, device `744c` (RX 7900 XTX) |
 | Context / slots | `262144` / `1` |
@@ -78,4 +85,4 @@ The deploy MUST reload systemd only after a unit change. Unit or selector change
 
 ## Verification Boundary
 
-Tracked source establishes intended state only. Authorized checks must confirm both boot configurations: iGPU alone, then iGPU plus RX 7900 XTX. Checks must establish device isolation, optional skip behavior, image/model compatibility, maximum-context memory fit, layer placement, projector behavior, and inference. Docker health, API behavior, network reachability, DNS, and repeat-apply idempotence also require authorized validation. This contract asserts no deployment result.
+Tracked source establishes intended state only. Authorized checks must confirm both boot configurations: iGPU alone, then iGPU plus RX 7900 XTX. Checks must establish device isolation, optional skip behavior, image and model compatibility, context fit, tensor placement, projector behavior, and inference. For Qwen4, verify Vulkan model buffers and locked CPU RAM. Docker health, API behavior, network reachability, DNS, and repeat-apply idempotence also require authorized validation. This contract asserts no deployment result.

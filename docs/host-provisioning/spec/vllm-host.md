@@ -1,6 +1,6 @@
 # vLLM Host Contract
 
-This specification defines Vulkan's standalone Qwen3 embedding service. It does not change Flint, Athena's Kubernetes deployment, DNS, or gateway routes.
+This specification defines Vulkan's standalone Qwen3 embedding service. It does not change the port `8000` inference service, Athena's Kubernetes deployment, DNS, or gateway routes.
 
 ## Inventory
 
@@ -32,7 +32,7 @@ The service MUST use ROCm for the `gfx1151` AMD iGPU, vendor `1002`, device `158
 
 The deploy MUST skip hosts without complete `vllm` data. Docker, systemd, system Python, `/dev/kfd`, and AMD render-node access remain prerequisites. The deploy MUST install the shared GPU selector. It MUST NOT install packages, upgrade the OS, change drivers, or invoke another deploy.
 
-The deploy MUST create a root-owned persistent cache and its separate systemd unit. It MUST NOT alter Flint's unit, container, cache, or port `8000`. It MUST preserve Athena's embedding service and all gateway configuration.
+The deploy MUST create a root-owned persistent cache and its separate systemd unit. It MUST NOT alter the port `8000` inference service, its unit, container, or cache. It MUST preserve Athena's embedding service and all gateway configuration.
 
 The unit MUST:
 
@@ -59,7 +59,7 @@ Command arguments MUST retain literal quotes, spaces, percent signs, and dollar 
 
 ## Verification Boundary
 
-Repository source does not prove host state. Authorized checks must establish image startup, AMD device access, model download, memory fit, and API behavior. `/health`, `/v1/models`, and `/v1/embeddings` must identify a healthy service with the official model ID. A repeat apply must show idempotence. Coexistence checks must confirm Flint's health and acceptable shared memory use. No deployment or live evidence follows from this specification.
+Repository source does not prove host state. Authorized checks must establish image startup, AMD device access, model download, memory fit, and API behavior. `/health`, `/v1/models`, and `/v1/embeddings` must identify a healthy service with the official model ID. A repeat apply must show idempotence. Coexistence checks must confirm health on port `8000` and acceptable shared memory use. No deployment or live evidence follows from this specification.
 
 ## References
 

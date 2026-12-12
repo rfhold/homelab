@@ -6,10 +6,15 @@ from deploys.gpu_selection import gpu_command, systemd_quote, systemd_text
 
 REQUIRED_KEYS = (
     "unit", "container_name", "service_description", "image", "model_cache_dir",
-    "hf_repo", "hf_file", "alias", "cosmos_labels", "context_size", "devices",
+    "alias", "cosmos_labels", "context_size", "devices",
     "gpu_layers", "split_mode", "tensor_split", "fit", "fit_target",
     "parallel_requests", "port", "gpu_vendor", "gpu_device",
 )
+
+
+def missing_keys(configuration: Mapping[str, Any]) -> list[str]:
+    model_keys = ("hf_repo", "hf_file") if configuration.get("model_file") is None else ()
+    return [key for key in (*REQUIRED_KEYS, *model_keys) if configuration.get(key) is None]
 
 
 def configurations(data: Mapping[str, Any]) -> list[dict]:
@@ -25,9 +30,12 @@ def configurations(data: Mapping[str, Any]) -> list[dict]:
 
 
 def render_context(configuration: Mapping[str, Any]) -> dict[str, str]:
-    missing = [key for key in REQUIRED_KEYS if configuration.get(key) is None]
+    missing = missing_keys(configuration)
     if missing:
         raise ValueError(f"Incomplete llama.cpp configuration: {', '.join(missing)}")
+    model_file = configuration.get("model_file")
+    if model_file is not None and any(configuration.get(key) is not None for key in ("hf_repo", "hf_file")):
+        raise ValueError("llama.cpp local file and Hugging Face inputs are mutually exclusive")
     arguments = [
         "/usr/bin/docker", "run", "--rm", "--name", configuration["container_name"],
         "--publish", f"{configuration['port']}:{configuration['port']}",
@@ -36,10 +44,16 @@ def render_context(configuration: Mapping[str, Any]) -> dict[str, str]:
         "--device", "/dev/kfd", "--device", "@GPU_RENDER@",
         "--mount", f"type=bind,source={configuration['model_cache_dir']},target=/models",
         "--env", "HF_HOME=/models/huggingface", "--env", "HUGGINGFACE_HUB_CACHE=/models/huggingface/hub",
-        configuration["image"],
     ]
+    if configuration.get("lock_model_memory"):
+        arguments.extend(["--ulimit", "memlock=-1:-1"])
+    arguments.append(configuration["image"])
+    if model_file is None:
+        arguments.extend(["--hf-repo", configuration["hf_repo"], "--hf-file", configuration["hf_file"]])
+    else:
+        arguments.extend(["--model", model_file])
     for flag, key in (
-        ("--hf-repo", "hf_repo"), ("--hf-file", "hf_file"), ("--alias", "alias"),
+        ("--alias", "alias"),
         ("--port", "port"), ("--ctx-size", "context_size"), ("--device", "devices"),
         ("--n-gpu-layers", "gpu_layers"), ("--split-mode", "split_mode"),
         ("--tensor-split", "tensor_split"), ("--fit", "fit"), ("--fit-target", "fit_target"),

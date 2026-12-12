@@ -5,7 +5,7 @@ Feature specifications define intended host behavior. Tracked PyInfra source and
 | Document | Covers |
 | --- | --- |
 | [`implementation.md`](implementation.md) | Source-verified Pantheon node, NVIDIA, kernel argument, K3s, llama.cpp, and vLLM host behavior |
-| [`spec/llama-cpp-host.md`](spec/llama-cpp-host.md) | Standalone Flint and optional RX 7900 XTX Qwen contracts, GPU identity selection, and capacity boundary |
+| [`spec/llama-cpp-host.md`](spec/llama-cpp-host.md) | Standalone Qwen4 and optional RX 7900 XTX Qwen contracts, GPU identity selection, and capacity boundary |
 | [`spec/vllm-host.md`](spec/vllm-host.md) | Intended standalone ROCm Qwen3 embedding service on Vulkan |
 | [`spec/nvidia-updates.md`](spec/nvidia-updates.md) | Intended NVIDIA unattended-upgrade exclusions and scheduled maintenance boundary |
 | [`spec/pantheon-server-nodes.md`](spec/pantheon-server-nodes.md) | Intended Athena and Artemis server roles and scheduling metadata |
