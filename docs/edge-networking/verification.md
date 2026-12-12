@@ -1,5 +1,7 @@
 # Edge Verification
 
+The [Nebula overlay](spec/nebula.md) has no live verification. Follow the [rollout checks](operations/nebula.md) for machine init, both DNS views, device access, direct and relayed connectivity, egress, and renewal.
+
 Pantheon observations dated 2026-08-20 and 2026-08-21 describe the former Kubernetes control plane. The 2026-09-11 observations preserve standalone and database cutover evidence. Authorized 2026-09-12 applies verified `prepare-first-class` and the final `first-class` cutover. Authorized 2026-09-14 recovery verified the fronting route timeout and restored the missing runtime ConfigMap. These observations do not verify the tracked v1.7.0 upgrade. Other topics remain unresolved unless the table records dated evidence.
 
 | Topic | Tracked evidence | Unresolved verification |

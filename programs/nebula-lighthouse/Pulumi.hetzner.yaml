@@ -1,0 +1,14 @@
+config:
+  nebula-lighthouse:endpointHost: nebula.holdenitdown.net
+  nebula-lighthouse:location: ash
+  nebula-lighthouse:serverType: cpx11
+  nebula-lighthouse:image: debian-13
+  nebula-lighthouse:adminSshPublicKey:
+    secure: v1:9to0RrVtMlSEOl33:3GVS3ZoAZDNhaR6VonCf8+k2nxQM7j0Gw4LsGKxvdTo/36rgps+0CSIgr8EKPOi9Zmp4DTPrZoLj3XJfu775bRcVL7CETFJ9LgaOLr2T07IZ+Yte/Hcuy6p8+P7eblFn
+  nebula-lighthouse:adminCidrs:
+    secure: v1:VPlpzjajrLiAg8Xp:mqnygtC34/qNVHs5laKT8l4Uq+Y8MavnCSQv0z5f7mNQfb0dnQ==
+  nebula-lighthouse:addresses: '{"cidr":"10.77.77.0/24","lighthouse":"10.77.77.1","pantheon":"10.77.77.2","romulus":"10.77.77.3"}'
+  nebula-lighthouse:nebulaCertPath: /private/var/folders/vf/7pykx5sn1mv2126vc_6mgks80000gn/T/opencode/nebula-cert-v1.12.0
+  nebula-lighthouse:sshHostKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEALNlA6lAyYgbqKQ3c0V+7nZ5FUfhMMYol5WrNvOjX0
+  nebula-lighthouse:publicZoneId: b7038794a700a8e4d03a9660fbcfab64
+encryptionsalt: v1:fC+N2XNdJko=:v1:dIIqH3GbIKLiEAvk:u/nWEBS9IWYGhhEfBSKujtzF0qTGOw==

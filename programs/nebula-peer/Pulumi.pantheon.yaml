@@ -1,0 +1,14 @@
+config:
+  kubernetes:clusterIdentifier: pantheon
+  kubernetes:context: pantheon
+  nebula-peer:workloadLabels:
+    nebula-peer:
+      app.kubernetes.io/name: nebula-peer
+      app.kubernetes.io/instance: nebula-peer
+      app.kubernetes.io/component: overlay-peer
+      app.kubernetes.io/part-of: nebula
+      app.kubernetes.io/managed-by: pulumi
+      rholden.dev/workload-layer: platform
+  nebula-peer:publishPrivateDns: "true"
+  nebula-peer:lighthouseStack: organization/nebula-lighthouse/hetzner
+encryptionsalt: v1:hUQ+2yuy3BA=:v1:NJD/ygh23qfGXLj2:hIQXfmZC+w0EfURTZPOFmYWIUqEW2w==

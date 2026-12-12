@@ -14,8 +14,8 @@ export enum CloudflareTokenUsage {
 export interface CloudflareApiTokenArgs {
   /** Usage type for the token */
   usage: pulumi.Input<CloudflareTokenUsage>;
-  /** List of zone names the token should have access to */
-  zones: pulumi.Input<string[]>;
+  /** List of zone IDs the token should have access to */
+  zoneIds: pulumi.Input<string[]>;
   /** Token name */
   name?: pulumi.Input<string>;
 }
@@ -29,7 +29,7 @@ export interface CloudflareApiTokenArgs {
  * 
  * const dnsToken = new CloudflareApiToken("dns-token", {
  *   usage: CloudflareTokenUsage.DNS,
- *   zones: ["example.com", "example.org"],
+ *   zoneIds: ["0123456789abcdef0123456789abcdef"],
  *   name: "DNS Management Token",
  * });
  * ```
@@ -47,7 +47,7 @@ export class CloudflareApiToken extends pulumi.ComponentResource {
     let policies: cloudflare.types.input.ApiTokenPolicy[];
     switch (args.usage) {
       case CloudflareTokenUsage.DNS:
-        policies = this.createDnsPolicies(args.zones);
+        policies = this.createDnsPolicies(args.zoneIds);
         break;
       default:
         throw new Error(`Unsupported token usage: ${args.usage}`);
@@ -61,10 +61,10 @@ export class CloudflareApiToken extends pulumi.ComponentResource {
         policies: policies,
         status: "active",
       },
-      { parent: this }
+      { parent: this, additionalSecretOutputs: ["value"] }
     );
 
-    this.value = this.token.value;
+    this.value = pulumi.secret(this.token.value);
 
     this.registerOutputs({
       token: this.token,
@@ -72,7 +72,7 @@ export class CloudflareApiToken extends pulumi.ComponentResource {
     });
   }
 
-  private createDnsPolicies(_zones: pulumi.Input<string[]>): cloudflare.types.input.ApiTokenPolicy[] {
+  private createDnsPolicies(zoneIds: pulumi.Input<string[]>): cloudflare.types.input.ApiTokenPolicy[] {
     const ZONE_READ = "c8fed203ed3043cba015a93ad1616f1f";
     const DNS_READ = "82e64a83756745bbbb1c9c2701bf816b";
     const DNS_WRITE = "4755a26eedb94da69e1066d98aa820be";
@@ -85,7 +85,12 @@ export class CloudflareApiToken extends pulumi.ComponentResource {
           { id: DNS_READ },
           { id: DNS_WRITE },
         ],
-        resources: JSON.stringify({ "com.cloudflare.api.account.*": "*" }),
+        resources: pulumi.output(zoneIds).apply(ids => {
+          if (!Array.isArray(ids) || ids.length === 0 || ids.some(id => typeof id !== "string" || !/^[0-9a-f]{32}$/.test(id))) {
+            throw new Error("Cloudflare DNS tokens require explicit zone IDs");
+          }
+          return JSON.stringify(Object.fromEntries(ids.map(id => [`com.cloudflare.api.account.zone.${id}`, "*"])));
+        }),
       },
     ];
   }

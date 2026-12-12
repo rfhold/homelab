@@ -44,6 +44,11 @@ export const DOCKER_IMAGES = {
     description: "Self-hosted authoritative and recursive DNS server with RFC 2136 and clustering support",
   } as DockerImageConfig,
 
+  NEBULA: {
+    image: "docker.io/nebulaoss/nebula:1.12.0@sha256:e683373d49643216e32286c6c09b8fabe2e66d9318296e67a3f0a62739ae17e7",
+    description: "Nebula overlay network peer",
+  } as DockerImageConfig,
+
   /**
    * Ceph distributed storage system
    * @see https://ceph.io/

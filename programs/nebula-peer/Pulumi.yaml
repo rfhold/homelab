@@ -1,0 +1,3 @@
+name: nebula-peer
+runtime: nodejs
+description: Private Nebula peer for a Kubernetes cluster
