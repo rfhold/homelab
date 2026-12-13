@@ -40,6 +40,8 @@ export interface DnsModuleArgs extends WorkloadLabelArgs {
   namespace: pulumi.Input<string>;
   technitiumDns: Omit<TechnitiumDnsArgs, "namespace">;
   zones?: DnsZoneConfig[];
+  publicForwardDomains?: string[];
+  publicForwarder?: string;
   blocklists?: string[];
   dnssecValidation?: boolean;
   dnsServerDomain?: string;
@@ -111,6 +113,7 @@ export class DnsModule extends pulumi.ComponentResource {
 
     let clusterResource: TechnitiumCluster | undefined;
     let clusterCatalogZone: string | undefined;
+    let catalogOptions: TechnitiumCatalogZoneOptions | undefined;
 
     if (args.cluster) {
       clusterCatalogZone = `cluster-catalog.${args.cluster.clusterDomain}`;
@@ -126,7 +129,7 @@ export class DnsModule extends pulumi.ComponentResource {
       }, { parent: this, dependsOn: clusterDeps });
       this.clusterPrimaryUrl = clusterResource.primaryNodeUrl;
 
-      new TechnitiumCatalogZoneOptions(`${name}-cluster-catalog-opts`, {
+      catalogOptions = new TechnitiumCatalogZoneOptions(`${name}-cluster-catalog-opts`, {
         serverUrl: connection.webUiUrl,
         adminPassword: connection.adminPassword,
         zoneName: clusterCatalogZone,
@@ -180,6 +183,31 @@ export class DnsModule extends pulumi.ComponentResource {
         catalog: clusterCatalogZone,
       }, { parent: this, dependsOn: [zoneResource, tsigKey, ...clusterDeps] });
     });
+
+    const publicDomains = args.publicForwardDomains ?? [];
+    if (publicDomains.length > 0) {
+      if (!clusterCatalogZone || !catalogOptions || !args.publicForwarder) {
+        throw new Error("Public DNS forwarding requires a primary cluster catalog and a public resolver");
+      }
+      if (new Set(publicDomains).size !== publicDomains.length) {
+        throw new Error("Public DNS forwarding domains must be unique");
+      }
+      const managedNames = zones.map(zone => zone.name.toLowerCase().replace(/\.$/, ""));
+      for (const domain of publicDomains) {
+        if (typeof domain !== "string" || domain.length > 253 ||
+            !domain.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+            managedNames.includes(domain) || !managedNames.some(zone => domain.endsWith(`.${zone}`))) {
+          throw new Error(`Public DNS forwarding domain must be a lowercase child of a managed zone: ${domain}`);
+        }
+        new TechnitiumZone(`${name}-public-forward-${domain}`, {
+          serverUrl: connection.webUiUrl,
+          adminPassword: connection.adminPassword,
+          zoneName: domain,
+          zoneType: "Forwarder",
+          forwarder: { address: args.publicForwarder, catalog: clusterCatalogZone },
+        }, { parent: this, dependsOn: [catalogOptions] });
+      }
+    }
 
     this.registerOutputs({
       technitiumDns: this.technitiumDns,

@@ -26,6 +26,7 @@ export interface TechnitiumTsigKeyInfo {
 export interface TechnitiumZoneOptionsInfo {
   name: string;
   type: string;
+  catalog?: string;
   disabled: boolean;
   update: string;
   updateNetworkACL: string[];
@@ -116,12 +117,47 @@ async function apiPost<T = unknown>(
   return data.response as T;
 }
 
+export interface TechnitiumForwarderConfig {
+  address: string;
+  catalog: string;
+}
+
 export async function createZone(
   config: TechnitiumClientConfig,
   zone: string,
   type: string,
+  forwarder?: TechnitiumForwarderConfig,
 ): Promise<void> {
-  await apiGet(config, "/api/zones/create", { zone, type });
+  const params = { zone, type };
+  await apiGet(config, "/api/zones/create", forwarder ? {
+    ...params,
+    forwarder: forwarder.address,
+    catalog: forwarder.catalog,
+    protocol: "Udp",
+    dnssecValidation: "false",
+  } : params);
+}
+
+export async function matchesForwarderZone(
+  config: TechnitiumClientConfig,
+  zone: string,
+  forwarder: TechnitiumForwarderConfig,
+): Promise<boolean> {
+  const options = await getZoneOptions(config, zone);
+  if (options.type !== "Forwarder" || options.disabled || options.catalog !== forwarder.catalog) return false;
+  const { records } = await apiGet<{
+    records: Array<{
+      name: string;
+      type: string;
+      disabled: boolean;
+      rData?: { forwarder?: string; protocol?: string; dnssecValidation?: boolean };
+    }>;
+  }>(config, "/api/zones/records/get", { zone, domain: zone, listZone: "true" });
+  const active = records.filter(record => !record.disabled &&
+    !(record.name === zone && (record.type === "SOA" || record.type === "NS")));
+  return active.length === 1 && active[0].type === "FWD" && active[0].name === zone &&
+    active[0].rData?.forwarder === forwarder.address && active[0].rData.protocol === "Udp" &&
+    active[0].rData.dnssecValidation === false;
 }
 
 export async function deleteZone(

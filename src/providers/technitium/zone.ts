@@ -1,11 +1,14 @@
 import * as pulumi from "@pulumi/pulumi";
-import { createZone, deleteZone, listZones, deleteZoneIfExists, TechnitiumClientConfig } from "./client";
+import {
+  createZone, deleteZone, listZones, matchesForwarderZone, TechnitiumClientConfig, TechnitiumForwarderConfig,
+} from "./client";
 
 export interface TechnitiumZoneResourceInputs {
   serverUrl: pulumi.Input<string>;
   adminPassword: pulumi.Input<string>;
   zoneName: pulumi.Input<string>;
   zoneType: pulumi.Input<"Primary" | "Secondary" | "Forwarder" | "Stub">;
+  forwarder?: pulumi.Input<TechnitiumForwarderConfig>;
 }
 
 interface TechnitiumZoneInputs {
@@ -13,6 +16,7 @@ interface TechnitiumZoneInputs {
   adminPassword: string;
   zoneName: string;
   zoneType: "Primary" | "Secondary" | "Forwarder" | "Stub";
+  forwarder?: TechnitiumForwarderConfig;
 }
 
 interface TechnitiumZoneOutputs {
@@ -20,6 +24,7 @@ interface TechnitiumZoneOutputs {
   adminPassword: string;
   zoneName: string;
   zoneType: string;
+  forwarder?: TechnitiumForwarderConfig;
 }
 
 class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
@@ -32,7 +37,9 @@ class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
     const zones = await listZones(client);
     const exists = zones.some(z => z.name === inputs.zoneName);
     if (!exists) {
-      await createZone(client, inputs.zoneName, inputs.zoneType);
+      await createZone(client, inputs.zoneName, inputs.zoneType, inputs.forwarder);
+    } else if (inputs.forwarder && !(await matchesForwarderZone(client, inputs.zoneName, inputs.forwarder))) {
+      throw new Error(`Existing Technitium zone ${inputs.zoneName} does not match the public forwarder configuration`);
     }
 
     return {
@@ -42,6 +49,7 @@ class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
         adminPassword: inputs.adminPassword,
         zoneName: inputs.zoneName,
         zoneType: inputs.zoneType,
+        forwarder: inputs.forwarder,
       },
     };
   }
@@ -55,6 +63,8 @@ class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
 
     if (olds.zoneName !== news.zoneName) replaces.push("zoneName");
     if (olds.zoneType !== news.zoneType) replaces.push("zoneType");
+    if (olds.forwarder?.address !== news.forwarder?.address ||
+        olds.forwarder?.catalog !== news.forwarder?.catalog) replaces.push("forwarder");
 
     return {
       changes: replaces.length > 0 || olds.serverUrl !== news.serverUrl,
@@ -74,6 +84,7 @@ class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
         adminPassword: news.adminPassword,
         zoneName: id,
         zoneType: news.zoneType,
+        forwarder: news.forwarder,
       },
     };
   }
@@ -97,6 +108,12 @@ class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
 
     const zones = await listZones(client);
     const zone = zones.find(z => z.name === props.zoneName);
+    if (props.forwarder) {
+      if (!zone) return { id: undefined };
+      if (!(await matchesForwarderZone(client, props.zoneName, props.forwarder))) {
+        throw new Error(`Technitium zone ${id} no longer matches the public forwarder configuration`);
+      }
+    }
 
     return {
       id,
@@ -105,6 +122,7 @@ class TechnitiumZoneProvider implements pulumi.dynamic.ResourceProvider {
         adminPassword: props.adminPassword,
         zoneName: props.zoneName,
         zoneType: zone?.type ?? props.zoneType,
+        forwarder: props.forwarder,
       },
     };
   }

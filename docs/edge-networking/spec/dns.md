@@ -26,6 +26,16 @@ The primary catalog zone `cluster-catalog.dns.holdenitdown.net` MUST allow zone 
 - When the primary evaluates transfer authorization
 - Then the catalog transfer is allowed without requiring the request source to equal `172.16.3.8`
 
+### Requirement: Public DNS Forwarding
+
+The Romulus primary MUST create a conditional forwarder zone for each child name in `dns:publicForwardDomains`. Each zone MUST use `dns:publicForwarder` and join the cluster catalog for replication to Pantheon. The forwarder zones MUST NOT receive ExternalDNS update policies. The parent zones remain authoritative for names outside the configured child zones.
+
+#### Scenario: An internal client requests a public name
+
+- Given the client uses Romulus or Pantheon and queries a configured name or one of its descendants
+- When the resolver receives the query
+- Then the resolver obtains the answer from the public resolver without an internal address override
+
 ### Requirement: RFC 2136 Updates
 
 ExternalDNS MUST update the managed zones on the Romulus primary through RFC 2136 using the generated `external-dns` HMAC-SHA256 TSIG Secret. The credential MUST remain in secret-bearing Pulumi and Kubernetes values and MUST NOT be placed in documentation or non-secret outputs.

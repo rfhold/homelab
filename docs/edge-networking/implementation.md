@@ -26,6 +26,8 @@ The DNS module creates an `external-dns` HMAC-SHA256 TSIG key, stores its genera
 
 The ingress stacks reference Romulus DNS outputs and configure ExternalDNS's RFC 2136 provider to update the three managed zones at `172.16.4.8`. [`src/components/external-dns.ts`](../../src/components/external-dns.ts) watches Gateway API routes, Ingresses, and Services and reads the TSIG value from a Secret.
 
+Romulus declares `artifacts.rholden.dev` and `faktory.rholden.dev` in `dns:publicForwardDomains`. The DNS module creates a catalog member zone for each entry and forwards its queries to `dns:publicForwarder` (`1.1.1.1`). The parent zones retain their current update policies.
+
 ## Certificates And Aliases
 
 Both ingress stacks define Let's Encrypt production and staging ClusterIssuers using Cloudflare DNS-01. The Pantheon default certificate includes `*.rholden.dev`, allowing local alias routes to use the existing gateway certificate.

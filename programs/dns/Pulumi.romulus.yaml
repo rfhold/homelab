@@ -14,6 +14,10 @@ config:
     - name: holdenitdown.net
     - name: rholden.dev
     - name: rholden.me
+  dns:publicForwardDomains:
+    - artifacts.rholden.dev
+    - faktory.rholden.dev
+  dns:publicForwarder: "1.1.1.1"
   dns:technitiumDns:
     forwarders: "1.0.0.1,8.8.8.8"
     nodeSelector:

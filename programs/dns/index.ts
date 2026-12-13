@@ -53,6 +53,7 @@ const technitiumDnsConfig = config.requireObject<{
 }>("technitiumDns");
 
 const zones = config.getObject<DnsZoneConfig[]>("zones") ?? [];
+const publicForwardDomains = config.getObject<string[]>("publicForwardDomains");
 const blocklists = config.getObject<string[]>("blocklists") ?? [];
 const dnssecValidation = config.getBoolean("dnssecValidation");
 const dnsServerDomain = config.get("dnsServerDomain");
@@ -124,6 +125,10 @@ const dns = new DnsModule("dns", {
     adminPassword: clusterAdminPassword,
   },
   zones,
+  ...(publicForwardDomains?.length ? {
+    publicForwardDomains,
+    publicForwarder: config.require("publicForwarder"),
+  } : {}),
   blocklists,
   dnssecValidation,
   dnsServerDomain,
