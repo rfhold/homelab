@@ -54,7 +54,7 @@ The Kubernetes ServiceAccount, Service, Deployment, PodDisruptionBudget, and HTT
 
 ### Requirement: Agent Gateway Replaces LiteLLM Routing
 
-Client-facing LLM routing MUST use Agent Gateway and MUST NOT require a LiteLLM Deployment or Service. Agent Gateway MUST preserve the ten prior provider identities. It MUST add `vllm-vulkan-embedding` and `llama-cpp-vulkan-small`. No compatibility route for `litellm.holdenitdown.net` is required.
+Client-facing LLM routing MUST use Agent Gateway and MUST NOT require a LiteLLM Deployment or Service. Agent Gateway MUST preserve the ten prior provider identities. It MUST add `vllm-vulkan-embedding` and `bifrost-anthropic`. No compatibility route for `litellm.holdenitdown.net` is required.
 
 | Provider name | Upstream contract | Client model contract | Legacy `traffic.route` API routes |
 | --- | --- | --- | --- |
@@ -64,7 +64,8 @@ Client-facing LLM routing MUST use Agent Gateway and MUST NOT require a LiteLLM 
 | `chutes` | OpenAI-compatible TLS endpoint `llm.chutes.ai:443` with its provider credential | Preserve the exact aliases listed below | Chat completions, models, and passthrough |
 | `codex` | OpenAI-compatible endpoint `codex-proxy.codex-proxy.svc.cluster.local:8080`, without an upstream credential | Remove only `codex/`; preserve the exact Codex aliases below | Responses, chat completions, models, and passthrough |
 | `cerebras` | OpenAI-compatible TLS endpoint `api.cerebras.ai:443` with its provider credential | Map `cerebras/zai-org/zai-glm-4.7` to `zai-glm-4.7` | Chat completions, models, and passthrough |
-| `bifrost` | OpenAI-compatible TLS endpoint `gateway.skysquid.net:443` | Remove only `bifrost/` | `/openai/v1/chat/completions` and passthrough |
+| `bifrost` | OpenAI-compatible TLS endpoint `gateway.skysquid.net:443/openai/v1` with the gateway-held Bifrost credential | Remove only `bifrost/` | Historical `/openai/v1/chat/completions` and passthrough |
+| `bifrost-anthropic` | Native Anthropic TLS endpoint `gateway.skysquid.net:443/anthropic/v1` with the gateway-held Bifrost credential | Remove only `bifrost-anthropic/` | Unsupported; first-class only |
 | `vllm-local-embedding` | OpenAI-compatible Athena endpoint `qwen3-embedding.vllm.svc.cluster.local:8000` | Internal target `local-embedding-athena` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Historical embeddings, models, and passthrough |
 | `vllm-vulkan-embedding` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8001` | Internal target `local-embedding-vulkan` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Unsupported with virtual configuration |
 | `llama-cpp-local-small` | OpenAI-compatible endpoint `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` | Internal target `local-small-mars` for virtual `local-small`, upstream `ternary-bonsai-2.5-27b-heretic` | Historical chat completions, models, and passthrough |
@@ -92,9 +93,9 @@ The Chutes provider MUST preserve these exact client-to-upstream aliases:
 | `chutes/zai-org/GLM-5-TEE` | `zai-org/GLM-5-TEE` |
 | `chutes/Qwen/Qwen3.5-397B-A17B-TEE` | `Qwen/Qwen3.5-397B-A17B-TEE` |
 
-Chutes backend TLS MUST use SNI `llm.chutes.ai`, Cerebras backend TLS MUST use SNI `api.cerebras.ai`, and Bifrost backend TLS MUST use SNI `gateway.skysquid.net`.
+Chutes backend TLS MUST use SNI `llm.chutes.ai`, Cerebras backend TLS MUST use SNI `api.cerebras.ai`, and both Bifrost providers MUST use SNI `gateway.skysquid.net`.
 
-The legacy route column defines behavior while a provider is represented by `traffic.route`. First-class providers and models MUST use Agent Gateway v1.7's fixed LLM route table instead of these per-provider route allowlists. Bifrost MUST remain the sole legacy route in `first-class` mode. Its native `openAI` representation MUST preserve inbound `/openai/v1/chat/completions` and `bifrost/` model-prefix stripping.
+The legacy route column defines behavior while a provider is represented by `traffic.route`. First-class providers and models MUST use Agent Gateway v1.7's fixed LLM route table instead of these per-provider route allowlists. `first-class` mode MUST declare no legacy LLM routes. Its only `traffic.route` MUST be `bifrost-models`: an exact `GET /bifrost/v1/models` match rewritten to Bifrost's `/openai/v1/models` with the gateway-held Bifrost credential and TLS SNI `gateway.skysquid.net`, so clients can list the models Bifrost serves without holding a Bifrost credential. Agent Gateway does not expand `$ENV` references in database-stored routes, so the route MUST read the credential from `/var/run/agent-gateway/credentials/BIFROST_API_KEY`. That file MUST be mounted read-only from the `agent-gateway-env` Secret, projecting only the keys that model-list routes need. Providers opt in with `exposeModels: true`, which requires `first-class` representation and a host. Both Bifrost providers MUST set request header `x-bf-mcp-include-clients: none` so Bifrost does not inject organization MCP tools or instructions into model requests.
 
 #### Scenario: A client sends a model request
 
@@ -111,13 +112,13 @@ The legacy route column defines behavior while a provider is represented by `tra
 
 ### Requirement: Provider Credential Stashes
 
-The program MUST preserve exactly four provider Stashes with token `pulumi:index:Stash`: `openai-api-key`, `anthropic-api-key`, `chutes-api-key`, and `cerebras-api-key`. Their values MUST feed only the corresponding provider Secret references.
+The program MUST preserve the four provider Stashes with token `pulumi:index:Stash`: `openai-api-key`, `anthropic-api-key`, `chutes-api-key`, and `cerebras-api-key`. It MUST add `bifrost-api-key` and `bifrost-anthropic-api-key`, both seeded from `BIFROST_API_KEY`, the Bifrost virtual key. Their values MUST feed only the corresponding provider Secret references.
 
-`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CHUTES_API_KEY`, and `CEREBRAS_API_KEY` MUST seed newly created Stashes. When an environment variable is absent, the program MUST pass a secret empty-string input so an existing Stash can retain its output. Before the program uses a resolved Stash output as a provider Secret value, it MUST require a non-empty, non-blank value. A non-empty retained output MUST remain valid when the environment variable is absent. An empty or blank resolved output MUST fail with a non-secret error that names only the corresponding environment variable and exposes no credential value. Operators MUST supply all four variables when creating fresh Stashes. Credential values MUST NOT appear in documentation, outputs, previews, or operational evidence.
+`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `CHUTES_API_KEY`, `CEREBRAS_API_KEY`, and `BIFROST_API_KEY` MUST seed newly created Stashes. When an environment variable is absent, the program MUST pass a secret empty-string input so an existing Stash can retain its output. Before the program uses a resolved Stash output as a provider Secret value, it MUST require a non-empty, non-blank value. A non-empty retained output MUST remain valid when the environment variable is absent. An empty or blank resolved output MUST fail with a non-secret error that names only the corresponding environment variable and exposes no credential value. Operators MUST supply all five variables when creating fresh Stashes. Credential values MUST NOT appear in documentation, outputs, previews, or operational evidence.
 
 #### Scenario: Retained Stashes are reused
 
-- Given the four existing provider Stashes were excluded from the hard destroy
+- Given the existing provider Stashes were excluded from the hard destroy
 - And each retained Stash output is non-empty
 - When the standalone program is constructed without provider credential environment variables
 - Then each exact Stash identity is retained and supplies only its corresponding provider authentication reference
@@ -141,7 +142,8 @@ The program MUST preserve exactly four provider Stashes with token `pulumi:index
 | `prepare-first-class` before virtual configuration | Ten final routes | Nine | Eighteen | None |
 | Embedding-only `first-class`, phase 1 handoff | Bifrost only | Ten | Twenty | One |
 | Embedding-only `first-class`, phase 2 after verified handoff | Bifrost only | Ten | Nineteen | One |
-| Pantheon `first-class`, Mars-only local-small with concrete alias retained | Bifrost only | Ten | Twenty | Two |
+| Historical Mars-only local-small with concrete alias retained | Bifrost only | Ten | Twenty | Two |
+| Pantheon `first-class` with native Bifrost, Mars-only local-small with concrete alias retained | `bifrost-models` model list only | Twelve | Twenty-two | Two |
 
 Virtual models and concrete model settings MUST require `first-class` representation. Pantheon's virtual configuration MUST fail construction in earlier migration modes. Earlier modes remain available only for configuration without virtual models and model settings; they MUST NOT silently render internal target names as public legacy aliases.
 
@@ -149,21 +151,21 @@ Every representation other than `routes` MUST require `routeStorageMode: databas
 
 After runtime keys exist, operators MUST NOT select legacy-only `routes` mode. Agent Gateway v1.5 requires `llm.policies.apiKey` to materialize persisted database keys. The static mode parser validates selected values, not transition history or database contents. It does not detect a direct backward selection of an otherwise valid initial mode. Pulumi MUST NOT delete runtime keys or add a hidden LLM stub to enable rollback.
 
-The ten `llm.provider` IDs MUST be `openai`, `anthropic`, `claude`, `chutes`, `codex`, `cerebras`, `vllm-local-embedding`, `vllm-vulkan-embedding`, `llama-cpp-local-small`, and `llama-cpp-vulkan`. Bifrost MUST NOT have a first-class provider. Host-derived `baseUrl` values MUST include scheme, host, port, and the `/v1` API prefix. Native `openai` and `anthropic` MUST omit `baseUrl`. Claude Proxy MUST retain native `anthropic` with `baseUrl: http://claude-proxy.claude-proxy.svc.cluster.local:8080/v1`. The four credentialed providers MUST use literal `$OPENAI_API_KEY`, `$ANTHROPIC_API_KEY`, `$CHUTES_API_KEY`, and `$CEREBRAS_API_KEY` placeholders. Chutes and Cerebras MUST retain their explicit TLS SNI hostnames. Wildcard provider defaults MUST remove only the corresponding configured model prefix.
+The twelve `llm.provider` IDs MUST be `openai`, `anthropic`, `claude`, `chutes`, `codex`, `cerebras`, `bifrost`, `bifrost-anthropic`, `vllm-local-embedding`, `vllm-vulkan-embedding`, `llama-cpp-local-small`, and `llama-cpp-vulkan`. Host-derived `baseUrl` values MUST include scheme, host, port, and the provider base path, which defaults to `/v1`. `bifrost` MUST use `https://gateway.skysquid.net:443/openai/v1`; `bifrost-anthropic` MUST use native `anthropic` with `https://gateway.skysquid.net:443/anthropic/v1`. Non-default base paths and provider request headers MUST require `first-class` representation. Native `openai` and `anthropic` MUST omit `baseUrl`. Claude Proxy MUST retain native `anthropic` with `baseUrl: http://claude-proxy.claude-proxy.svc.cluster.local:8080/v1`. The credentialed providers MUST use literal `$OPENAI_API_KEY`, `$ANTHROPIC_API_KEY`, `$CHUTES_API_KEY`, `$CEREBRAS_API_KEY`, and, for both Bifrost providers, `$BIFROST_API_KEY` placeholders. Chutes, Cerebras, and Bifrost MUST retain their explicit TLS SNI hostnames. Wildcard provider defaults MUST remove only the corresponding configured model prefix.
 
 Stack `upstreamFormats` MUST select `provider.custom.formats` entries with these `type` values:
 
 | Providers | Declared formats |
 | --- | --- |
 | `chutes`, `cerebras`, `llama-cpp-local-small`, `llama-cpp-vulkan` | `completions` |
-| `codex` | `responses`, `completions` |
+| `codex`, `bifrost` | `responses`, `completions` |
 | `vllm-local-embedding`, `vllm-vulkan-embedding` | `embeddings` |
 
-These declarations preserve the upstream contracts; they do not establish live capabilities. Native OpenAI, native Anthropic, Claude Proxy, and legacy Bifrost MUST NOT declare custom formats.
+These declarations preserve the upstream contracts; they do not establish live capabilities. Native OpenAI, native Anthropic, Claude Proxy, and `bifrost-anthropic` MUST NOT declare custom formats.
 
-The final twenty `llm.model` IDs MUST comprise:
+The final twenty-two `llm.model` IDs MUST comprise:
 
-- The wildcard families `openai/*`, `anthropic/*`, `claude/*`, and `codex/*`.
+- The wildcard families `openai/*`, `anthropic/*`, `claude/*`, `codex/*`, `bifrost/*`, and `bifrost-anthropic/*`.
 - The Codex aliases `dreamer`, `workhorse`, and `turbo`.
 - The seven exact Chutes aliases listed above.
 - `cerebras/zai-org/zai-glm-4.7`.
@@ -171,9 +173,9 @@ The final twenty `llm.model` IDs MUST comprise:
 
 Every concrete model's `id` and `name` MUST equal its resource ID and reference a declared first-class provider ID. Exact aliases MUST set `params.model` to the declared upstream model; wildcard models MUST rely on their provider's prefix-removal default. The public alias `local-embedding` MUST use kind `llm.virtualModel`. During the phase 1 handoff, its unchanged prior concrete alias MUST coexist until the separately authorized phase 2 cleanup.
 
-In every non-`routes` representation, the file bootstrap MUST attach first-class LLM routing to gateway `default` with `llm.gateways: [default]`, retain an empty file-owned `llm.models` list, and own a `600s` timeout policy targeting internal route `internal/llm:request`. Body-model extraction into `x-model` MUST remain because legacy routes coexist during preparation and Bifrost remains legacy after activation.
+In every non-`routes` representation, the file bootstrap MUST attach first-class LLM routing to gateway `default` with `llm.gateways: [default]`, retain an empty file-owned `llm.models` list, and own a `600s` timeout policy targeting internal route `internal/llm:request`. Body-model extraction into `x-model` MUST remain because legacy routes coexist during preparation.
 
-Pantheon's first-class bootstrap MUST set `llm.discovery: catalog`. When the reusable discovery input is omitted, the bootstrap MUST preserve `disabled`. Agent Gateway's first-class `/v1/models` MUST return public exact and virtual aliases, exclude internal targets, and expand Pantheon's wildcard families using the release's built-in catalog. The expansion MUST preserve each client-facing prefix: `openai/` and `codex/` use the OpenAI catalog namespace; `anthropic/` and `claude/` use the Anthropic namespace. Inventory requests MUST NOT contact upstream providers. First-class models MUST accept Agent Gateway v1.7's fixed LLM route surface rather than the legacy per-provider route allowlists. In the UI, Bifrost MUST be the only entry represented as a Legacy Backend when `first-class` is selected.
+Pantheon's first-class bootstrap MUST set `llm.discovery: catalog`. When the reusable discovery input is omitted, the bootstrap MUST preserve `disabled`. Agent Gateway's first-class `/v1/models` MUST return public exact and virtual aliases, exclude internal targets, and expand Pantheon's wildcard families using the release's built-in catalog. The expansion MUST preserve each client-facing prefix: `openai/` and `codex/` use the OpenAI catalog namespace; `anthropic/`, `claude/`, and `bifrost-anthropic/` use the Anthropic namespace. Inventory requests MUST NOT contact upstream providers. First-class models MUST accept Agent Gateway v1.7's fixed LLM route surface rather than the legacy per-provider route allowlists. In the UI, no entry MUST be represented as a Legacy Backend when `first-class` is selected.
 
 Pulumi MUST own the selected representation's declared `traffic.route`, `llm.provider`, `llm.model`, and `llm.virtualModel` IDs. Undeclared IDs and kinds MUST remain UI-owned. The resource sets MUST reconcile after the chart and HTTPRoute: providers before concrete models, concrete models before virtual models, and virtual models before legacy routes. Configuration API responses MUST contain the requested kind, and resource kinds and IDs, including wildcard and slash model IDs, MUST be encoded as strict URL path segments.
 
@@ -191,7 +193,7 @@ Pulumi MUST own the selected representation's declared `traffic.route`, `llm.pro
 - And no virtual model configuration exists yet
 - When a separately authorized update selects `first-class`
 - Then the nine providers and eighteen models remain
-- And Bifrost becomes the sole legacy route
+- And Bifrost becomes the sole legacy route until native Bifrost providers replace it
 - And `/v1/models` returns the configured local inventory instead of forwarding upstream
 
 ### Requirement: Local Embedding Health And Latency Selection
@@ -200,7 +202,7 @@ The forward handoff MUST use two separately authorized phases. Phase 1 MUST reta
 
 The typed virtual-model migration option `retainConcreteAlias: true` MUST explicitly permit the same-name exact concrete alias during phase 1. Validation MUST reject that flag without a same-name concrete alias. It MUST reject accidental collisions, duplicate virtual names, and wildcard shadow conflicts even with the flag. The flag MUST NOT appear in the upstream virtual resource value. Pinned v1.5 resolves the virtual model before the concrete model during their coexistence.
 
-Before phase 2, operators MUST independently verify virtual resource creation and both replicas' configuration reloads. A separately authorized source change MUST then remove only the retained concrete `local-embedding` alias and `retainConcreteAlias` flag. The virtual resource value MUST remain unchanged. Phase 2 MUST leave nineteen concrete models and preserve the public virtual alias. A failed phase 1 virtual-set update MUST NOT remove the prior concrete alias. Neither phase implies deployment authorization or verified live state.
+Before phase 2, operators MUST independently verify virtual resource creation and both replicas' configuration reloads. A separately authorized source change MUST then remove only the retained concrete `local-embedding` alias and `retainConcreteAlias` flag. The virtual resource value MUST remain unchanged. Phase 2 MUST leave twenty-one concrete models and preserve the public virtual alias. A failed phase 1 virtual-set update MUST NOT remove the prior concrete alias. Neither phase implies deployment authorization or verified live state.
 
 These phase counts describe the embedding-only handoff. Pantheon's tracked configuration omits the retained concrete embedding alias and migration flag. The Mars-only `local-small` configuration adds one net concrete model and one virtual model.
 
@@ -248,7 +250,7 @@ Agent Gateway MUST support forward hybrid configuration migration. Pulumi MUST o
 | --- | --- | --- | --- |
 | `file` | `readonly` | Ten final routes | None |
 | `prepare-database` | `database` | Ten final routes | Ten semantically equivalent temporary routes named `pulumi-migration-<final-id>` |
-| `database` | `database` | None | The selected final legacy routes: ten in `routes` or `prepare-first-class`; Bifrost only in `first-class` |
+| `database` | `database` | None | The selected final legacy routes: ten in `routes` or `prepare-first-class`; only `bifrost-models` in `first-class` |
 
 The supported forward sequence MUST be `file -> prepare-database -> database`. Reverse route-storage migration MUST remain unsupported. The parser MUST reject the removed `prepare-file` mode. These forward transitions MUST use `routingRepresentationMode: routes` in non-`database` storage states. Operators MUST NOT skip transition states. The initial `file` and `prepare-database` states are not rollback targets after first-class activation or runtime key creation. For an in-place resource-set update, the dynamic provider MUST upsert the complete desired set and validate that the response contains every expected ID with a canonically equal value before deleting removed Pulumi-owned IDs. A missing ID, mismatched returned value, or failed upsert MUST prevent deletion of the old owned IDs.
 
@@ -296,7 +298,7 @@ Raw `/api/config` MUST remain the read-only, file-backed configuration view. Per
 
 Every non-`routes` representation MUST attach `llm.policies.apiKey` with `mode: permissive` and an empty file-owned `keys` list. This file policy permits PostgreSQL `llm.apiKey` resources to merge into the first-class LLM configuration. The policy MUST NOT use `optional` or `strict` mode. Requests without keys and requests with invalid placeholder keys MUST retain open access.
 
-Valid repository keys MUST supply metadata `name: opencode:<repo>`, `user: rfhold`, and `group: <repo>` for request attribution. Repository identity MUST use `group`; this contract MUST NOT introduce budgets or model restrictions. Legacy routes, including Bifrost, MUST remain unchanged; this LLM policy does not promise attribution for legacy routes.
+Valid repository keys MUST supply metadata `name: opencode:<repo>`, `user: rfhold`, and `group: <repo>` for request attribution. Repository identity MUST use `group`; this contract MUST NOT introduce budgets or model restrictions. Legacy routes MUST remain unchanged; this LLM policy does not promise attribution for legacy routes. Bifrost requests carry the policy's attribution at Agent Gateway but use the gateway-held Bifrost virtual key upstream.
 
 Self-service clients MUST use the private hostname's `PUT /api/config/resources/llm.apiKey` collection API with this shape:
 
@@ -366,7 +368,7 @@ The v1.7.0 catalog lacks the GPT-6.2 model IDs behind `dreamer` and `workhorse`.
 
 ### Requirement: Stable Stack Outputs
 
-The `routeUrl`, `uiRouteUrl`, and `backendNames` outputs MUST preserve their meanings. `routeUrl` MUST identify the production model URL. `uiRouteUrl` MUST identify the production UI at `/ui/`. `backendNames` MUST retain the ten prior provider identities and include `vllm-vulkan-embedding` and `llama-cpp-vulkan-small`: twelve entries total.
+The `routeUrl`, `uiRouteUrl`, and `backendNames` outputs MUST preserve their meanings. `routeUrl` MUST identify the production model URL. `uiRouteUrl` MUST identify the production UI at `/ui/`. `backendNames` MUST retain the ten prior provider identities and include `vllm-vulkan-embedding` and `bifrost-anthropic`: twelve entries total.
 
 The `gateway` output MUST identify `default-gateway`. The `gatewayNamespace` output MUST identify `ingress`.
 

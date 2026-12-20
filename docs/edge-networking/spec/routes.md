@@ -18,7 +18,7 @@ The Agent Gateway program MUST NOT create a dedicated Gateway, GatewayClass, con
 - When its request reaches the route
 - Then the request is evaluated by Agent Gateway model routing rather than a LiteLLM endpoint
 
-When first-class provider/model routing is selected, Agent Gateway MUST use its fixed v1.7 LLM route surface. `/v1/models` MUST return the public inventory through the private hostname without forwarding the request to an upstream provider. Bifrost MUST remain the sole legacy route so inbound `/openai/v1/chat/completions` and `bifrost/` model-prefix stripping are preserved. The [model gateway specification](../../kubernetes-workloads/spec/model-gateway.md) owns the representation states, upstream API prefixes, custom formats, and catalog discovery behavior.
+When first-class provider/model routing is selected, Agent Gateway MUST use its fixed v1.7 LLM route surface. `/v1/models` MUST return the public inventory through the private hostname without forwarding the request to an upstream provider. No legacy LLM routes MUST remain; Bifrost MUST use first-class providers on the same fixed route surface. The only added route MUST be the read-only `GET /bifrost/v1/models` listing of Bifrost's served models. The [model gateway specification](../../kubernetes-workloads/spec/model-gateway.md) owns the representation states, upstream API prefixes, custom formats, and catalog discovery behavior.
 
 #### Scenario: A client lists first-class models
 

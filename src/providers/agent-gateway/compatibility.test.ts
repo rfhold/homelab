@@ -91,7 +91,6 @@ it("declares upstream wire capabilities independently of the inbound route surfa
     "vllm-local-embedding": ["embeddings"],
     "vllm-vulkan-embedding": ["embeddings"],
     "llama-cpp-local-small": ["completions"],
-    "llama-cpp-vulkan-small": ["completions"],
     "llama-cpp-vulkan": ["completions"],
   };
   for (const [name, types] of Object.entries(formats)) {

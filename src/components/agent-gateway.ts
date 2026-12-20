@@ -16,6 +16,9 @@ export interface AgentGatewayProviderConfig {
   provider: Record<string, unknown>;
   policies?: Record<string, unknown>;
   modelSettings?: Record<string, AgentGatewayModelSettings>;
+  requestHeaders?: Record<string, string>;
+  /** Exposes the upstream's own model list at `GET /<name>/v1/models` with the gateway-held credential. */
+  exposeModels?: boolean;
   secret?: {
     value: pulumi.Input<string>;
   };
@@ -52,6 +55,9 @@ export const AGENT_GATEWAY_REPLICAS = 2;
 export const AGENT_GATEWAY_TERMINATION_GRACE_PERIOD_SECONDS = 660;
 export const AGENT_GATEWAY_CONNECTION_TERMINATION_DEADLINE = "600s";
 export const AGENT_GATEWAY_TRACE_HOST = "telemetry.holdenitdown.net:4317";
+// Database-stored routes do not expand $ENV references, so model-list routes read credentials from mounted files.
+export const AGENT_GATEWAY_CREDENTIAL_DIR = "/var/run/agent-gateway/credentials";
+const AGENT_GATEWAY_CREDENTIAL_VOLUME = "model-route-credentials";
 export const AGENT_GATEWAY_MIGRATION_ROUTE_PREFIX = "pulumi-migration-";
 export const CLOUD_NATIVE_PG_CLUSTER_RESOURCE_TOKEN = "kubernetes:postgresql.cnpg.io/v1:Cluster";
 
@@ -114,6 +120,22 @@ interface AgentGatewayProvider {
   modelAliases?: Record<string, string>;
   modelPrefix?: string;
   tlsHostname?: string;
+  basePath?: string;
+  requestHeaders?: Record<string, string>;
+  exposeModels?: boolean;
+}
+
+export interface AgentGatewayModelListRoute {
+  name: string;
+  gateways: string[];
+  matches: Array<{ path: { exact: string }; method: "GET" }>;
+  policies: {
+    timeout: { requestTimeout: string };
+    urlRewrite: { path: { full: string } };
+    backendAuth?: { key: { value: { file: string } } };
+    backendTLS?: { hostname: string };
+  };
+  backends: Array<{ host: string }>;
 }
 
 export interface AgentGatewayRoute {
@@ -247,6 +269,11 @@ export function validateAgentGatewayModels(
       (virtualModels.length > 0 || providers.some((provider) => provider.modelSettings))) {
     throw new Error("Agent Gateway virtual models and model settings require first-class representation");
   }
+  if (routingRepresentationMode !== "first-class" &&
+      providers.some((provider) => provider.requestHeaders || provider.exposeModels !== undefined ||
+        provider.provider.basePath !== undefined)) {
+    throw new Error("Agent Gateway provider base paths, request headers, and model routes require first-class representation");
+  }
   const models = generateAgentGatewayModelResources(providers);
   const names = new Set(models.map(({ id }) => id));
   const virtualNames = new Set<string>();
@@ -354,8 +381,11 @@ export function generateAgentGatewayRouteResources(
   requestTimeout: string = AGENT_GATEWAY_CONNECTION_TERMINATION_DEADLINE
 ): AgentGatewayConfigResourceInput[] {
   if (routeStorageMode === "file") return [];
+  if (routingRepresentationMode === "first-class") {
+    return generateAgentGatewayModelListRoutes(providers, requestTimeout)
+      .map((route) => ({ id: route.name, value: route as unknown as JsonValue }));
+  }
   return generateAgentGatewayRoutes(providers, requestTimeout)
-    .filter((route) => routingRepresentationMode !== "first-class" || route.name === "bifrost")
     .map((route) => {
     const name = routeStorageMode === "prepare-database"
       ? `${AGENT_GATEWAY_MIGRATION_ROUTE_PREFIX}${route.name}`
@@ -367,11 +397,11 @@ export function generateAgentGatewayRouteResources(
 export function generateAgentGatewayProviderResources(
   providers: AgentGatewayProviderConfig[]
 ): AgentGatewayConfigResourceInput[] {
-  return providers.map(convertProvider).filter(({ name }) => name !== "bifrost").map((provider) => {
+  return providers.map(convertProvider).map((provider) => {
     const params = {
       ...(provider.credentialEnvVar ? { apiKey: `$${provider.credentialEnvVar}` } : {}),
       ...(provider.host ? {
-        baseUrl: `${provider.tlsHostname ? "https" : "http"}://${provider.host}:${provider.port}/v1`,
+        baseUrl: `${provider.tlsHostname ? "https" : "http"}://${provider.host}:${provider.port}${provider.basePath ?? "/v1"}`,
       } : {}),
     };
     const defaults = {
@@ -381,6 +411,7 @@ export function generateAgentGatewayProviderResources(
         },
       } : {}),
       ...(provider.tlsHostname ? { tls: { hostname: provider.tlsHostname } } : {}),
+      ...(provider.requestHeaders ? { requestHeaders: { set: provider.requestHeaders } } : {}),
     };
     const value = {
       name: provider.name,
@@ -396,7 +427,7 @@ export function generateAgentGatewayModelResources(
   providers: AgentGatewayProviderConfig[]
 ): Array<AgentGatewayConfigResourceInput & { id: string }> {
   const names = new Set<string>();
-  return providers.filter(({ name }) => name !== "bifrost").flatMap((config) => {
+  return providers.flatMap((config) => {
     const provider = convertProvider(config);
     const models = [
       ...(provider.modelPrefix ? [{ name: `${provider.modelPrefix}*`, model: undefined }] : []),
@@ -586,6 +617,9 @@ export class AgentGateway extends pulumi.ComponentResource {
     }, { parent: this });
 
     const envNames = ["DATABASE_URL_REMAINDER", ...Object.keys(credentialData)];
+    const modelRouteCredentials = [...new Set(args.providers
+      .filter((provider) => provider.exposeModels && provider.credentialEnvVar)
+      .map((provider) => provider.credentialEnvVar!))];
     this.chart = new k8s.helm.v4.Chart(`${name}-chart`, {
       ...createHelmChartArgs(HELM_CHARTS.AGENTGATEWAY_STANDALONE, args.namespace),
       name,
@@ -629,6 +663,16 @@ export class AgentGateway extends pulumi.ComponentResource {
             },
           },
         })),
+        ...(modelRouteCredentials.length > 0 ? {
+          extraVolumes: [{
+            name: AGENT_GATEWAY_CREDENTIAL_VOLUME,
+            secret: {
+              secretName: this.secret.metadata.name,
+              items: modelRouteCredentials.map((key) => ({ key, path: key })),
+            },
+          }],
+          extraVolumeMounts: [{ name: AGENT_GATEWAY_CREDENTIAL_VOLUME, mountPath: AGENT_GATEWAY_CREDENTIAL_DIR, readOnly: true }],
+        } : {}),
       },
     }, {
       parent: this,
@@ -766,6 +810,18 @@ function convertProvider(provider: AgentGatewayProviderConfig): AgentGatewayProv
   if (provider.providerOverride !== undefined && (!provider.upstreamFormats || !provider.providerOverride.trim())) {
     throw new Error(`Invalid custom provider override for ${provider.name}`);
   }
+  const basePath = providerConfig.basePath;
+  if (basePath !== undefined && (typeof basePath !== "string" || !providerConfig.host ||
+      !/^(\/[A-Za-z0-9._~-]+)+$/.test(basePath))) {
+    throw new Error(`Invalid base path for ${provider.name}`);
+  }
+  if (provider.requestHeaders && Object.entries(provider.requestHeaders).some(([header, value]) =>
+      !/^[A-Za-z0-9-]+$/.test(header) || typeof value !== "string")) {
+    throw new Error(`Invalid request headers for ${provider.name}`);
+  }
+  if (provider.exposeModels !== undefined && (provider.exposeModels !== true || !providerConfig.host)) {
+    throw new Error(`Invalid model route for ${provider.name}`);
+  }
 
   return {
     name: provider.name,
@@ -786,6 +842,9 @@ function convertProvider(provider: AgentGatewayProviderConfig): AgentGatewayProv
     ...(typeof asRecord(provider.policies?.tls)?.sni === "string" ? {
       tlsHostname: asRecord(provider.policies?.tls)?.sni as string,
     } : {}),
+    ...(typeof basePath === "string" ? { basePath } : {}),
+    ...(provider.requestHeaders ? { requestHeaders: provider.requestHeaders } : {}),
+    ...(provider.exposeModels ? { exposeModels: true } : {}),
   };
 }
 
@@ -797,6 +856,26 @@ function customProviderConfig(provider: AgentGatewayProvider): Record<string, un
       ...(provider.providerOverride ? { providerOverride: provider.providerOverride } : {}),
     },
   };
+}
+
+function generateAgentGatewayModelListRoutes(
+  providers: AgentGatewayProviderConfig[],
+  requestTimeout: string
+): AgentGatewayModelListRoute[] {
+  return providers.map(convertProvider).filter((provider) => provider.exposeModels).map((provider) => ({
+    name: `${provider.name}-models`,
+    gateways: ["default"],
+    matches: [{ path: { exact: `/${provider.name}/v1/models` }, method: "GET" }],
+    policies: {
+      timeout: { requestTimeout },
+      urlRewrite: { path: { full: `${provider.basePath ?? "/v1"}/models` } },
+      ...(provider.credentialEnvVar
+        ? { backendAuth: { key: { value: { file: `${AGENT_GATEWAY_CREDENTIAL_DIR}/${provider.credentialEnvVar}` } } } }
+        : {}),
+      ...(provider.tlsHostname ? { backendTLS: { hostname: provider.tlsHostname } } : {}),
+    },
+    backends: [{ host: `${provider.host}:${provider.port}` }],
+  }));
 }
 
 function generateAgentGatewayRoutes(

@@ -95,11 +95,11 @@ Review the exact proposed source and authorized preview against these invariants
 | Provider formats | Custom providers declare actual upstream capabilities; Messages conversion does not select unsupported Responses |
 | Provider catalog identities | Native OpenAI and Anthropic semantics remain; Claude Proxy retains its Anthropic contract; Codex keeps its custom formats with `providerOverride: openai` |
 | Model inventory | `llm.discovery: catalog` expands Pantheon's wildcard families from the built-in release catalog; `config.modelCatalog` is absent |
-| Resource ownership | Eleven first-class providers, 21 concrete models, two virtual models, and one legacy Bifrost route |
+| Resource ownership | Thirteen first-class providers, 23 concrete models, two virtual models, and one `bifrost-models` route; the preview deletes the legacy `bifrost` route and creates `bifrost-models` |
 | Migration phases | Embedding phase 2 remains; local-small phase 1 retains its concrete alias and `retainConcreteAlias` |
 | UI resources | Undeclared IDs and kinds, especially `llm.apiKey`, survive reconciliation |
-| Credentials | Four retained Stashes supply Secret-backed provider references; proxies gain no credential |
-| Bifrost | Legacy `/openai/v1/chat/completions` and `bifrost/` prefix removal remain |
+| Credentials | Four retained Stashes plus `bifrost-api-key` and `bifrost-anthropic-api-key`, seeded from `BIFROST_API_KEY`, supply Secret-backed provider references; proxies gain no credential |
+| Bifrost | `bifrost` targets `/openai/v1` with Responses and chat completions; `bifrost-anthropic` targets `/anthropic/v1` with native Messages; both strip their prefixes and set `x-bf-mcp-include-clients: none` |
 | Retry scope | Only `POST /v1/embeddings` with parsed `llm.requestModel == "local-embedding"`; at most two runtime attempts |
 | Retry policy | `attempts: 1`, `100ms` backoff, status codes `500`, `502`, `503`, `504`; `600s` header timeout |
 | First-class response idle timeout | `120s` between upstream body frames; no change to legacy or HTTPRoute timeouts |

@@ -250,19 +250,19 @@ describe("Agent Gateway config", () => {
     const providerResources = generateAgentGatewayProviderResources(providers);
     const modelResources = generateAgentGatewayModelResources(providers);
     const expectedProviderIds = [
-      "openai", "anthropic", "claude", "chutes", "codex", "cerebras",
+      "openai", "anthropic", "claude", "chutes", "codex", "cerebras", "bifrost",
       "vllm-local-embedding", "llama-cpp-local-small", "llama-cpp-vulkan",
     ];
     const expectedModelIds = [
       "openai/*", "anthropic/*", "claude/*",
       ...Object.keys(chutesAliases),
-      "codex/*", ...Object.keys(cerebrasAliases),
+      "codex/*", ...Object.keys(cerebrasAliases), "bifrost/*",
       "local-embedding", "local-small", "local-medium",
     ];
     assert.deepEqual(providerResources.map(({ id }) => id), expectedProviderIds);
     assert.deepEqual(modelResources.map(({ id }) => id), expectedModelIds);
-    assert.equal(providerResources.length, 9);
-    assert.equal(modelResources.length, 15);
+    assert.equal(providerResources.length, 10);
+    assert.equal(modelResources.length, 16);
 
     const providerValues = Object.fromEntries(
       providerResources.map(({ id, value }) => [id, value])
@@ -285,7 +285,7 @@ describe("Agent Gateway config", () => {
       providerValues.codex.defaults.transformation.model,
       'llmRequest.model.stripPrefix("codex/")'
     );
-    assert.ok(!("bifrost" in providerValues));
+    assert.equal(providerValues.bifrost.params.baseUrl, "https://gateway.skysquid.net:443/v1");
     assert.deepEqual(
       Object.fromEntries(expectedProviderIds.flatMap((id) =>
         providerValues[id].params?.apiKey ? [[id, providerValues[id].params.apiKey]] : []
@@ -315,7 +315,7 @@ describe("Agent Gateway config", () => {
     const preparing = generateAgentGatewayRouteResources(providers, "database", "prepare-first-class");
     const active = generateAgentGatewayRouteResources(providers, "database", "first-class");
     assert.deepEqual(preparing, routes);
-    assert.deepEqual(active, [routes.find(({ id }) => id === "bifrost")]);
+    assert.deepEqual(active, []);
 
     const bootstrap = generateAgentGatewayBootstrapConfig(providers, "database", "first-class", [], "615s");
     assert.deepEqual(bootstrap.llm, {
@@ -337,8 +337,8 @@ describe("Agent Gateway config", () => {
     const configuredProviders: AgentGatewayProviderConfig[] = stack.config["agent-gateway:providers"];
     const expectedProviders = generateAgentGatewayProviderResources(configuredProviders);
     const expectedModels = generateAgentGatewayModelResources(configuredProviders);
-    assert.equal(expectedProviders.length, 10);
-    assert.equal(expectedModels.length, 20);
+    assert.equal(expectedProviders.length, 12);
+    assert.equal(expectedModels.length, 22);
 
     for (const mode of ["prepare-first-class", "first-class"] as const) {
       const config = generateAgentGatewayBootstrapConfig(configuredProviders, "database", mode);
@@ -410,8 +410,8 @@ describe("Agent Gateway config", () => {
         value: { id, name: id, provider: { reference: "codex" }, params: { model } },
       })),
     ]);
-    assert.equal(generateAgentGatewayProviderResources(configuredProviders).length, 10);
-    assert.equal(generateAgentGatewayModelResources(configuredProviders).length, 20);
+    assert.equal(generateAgentGatewayProviderResources(configuredProviders).length, 12);
+    assert.equal(generateAgentGatewayModelResources(configuredProviders).length, 22);
     const bootstrap = generateAgentGatewayBootstrapConfig(configuredProviders, "database", "first-class",
       [], undefined, undefined, { modelDiscovery: stack.config["agent-gateway:modelDiscovery"] });
     assert.deepEqual(bootstrap.llm, {
@@ -425,6 +425,70 @@ describe("Agent Gateway config", () => {
     const routes = generateAgentGatewayRouteResources([codex], "database", "routes");
     assertPrefix(routes[0].value, "codex/");
     assertAliases(routes[0].value, codexAliases);
+  });
+
+  it("renders native Bifrost providers with gateway-held credentials and MCP injection disabled", () => {
+    const stack = parse(readFileSync("programs/agent-gateway/Pulumi.pantheon.yaml", "utf8"));
+    const configuredProviders: AgentGatewayProviderConfig[] = stack.config["agent-gateway:providers"].map(
+      (provider: AgentGatewayProviderConfig & { envVar?: string }) => ({ ...provider, credentialEnvVar: provider.envVar })
+    );
+    const bifrost = configuredProviders.filter(({ name }) => name.startsWith("bifrost"));
+    const providerValues = Object.fromEntries(
+      generateAgentGatewayProviderResources(bifrost).map(({ id, value }) => [id, value])
+    );
+    const shared = {
+      apiKey: "$BIFROST_API_KEY",
+      defaults: { tls: { hostname: "gateway.skysquid.net" }, requestHeaders: { set: { "x-bf-mcp-include-clients": "none" } } },
+    };
+    assert.deepEqual(providerValues, {
+      "bifrost-anthropic": {
+        name: "bifrost-anthropic",
+        provider: "anthropic",
+        params: { apiKey: shared.apiKey, baseUrl: "https://gateway.skysquid.net:443/anthropic/v1" },
+        defaults: { transformation: { model: 'llmRequest.model.stripPrefix("bifrost-anthropic/")' }, ...shared.defaults },
+      },
+      bifrost: {
+        name: "bifrost",
+        provider: { custom: { formats: [{ type: "responses" }, { type: "completions" }], providerOverride: "openai" } },
+        params: { apiKey: shared.apiKey, baseUrl: "https://gateway.skysquid.net:443/openai/v1" },
+        defaults: { transformation: { model: 'llmRequest.model.stripPrefix("bifrost/")' }, ...shared.defaults },
+      },
+    });
+    assert.deepEqual(generateAgentGatewayModelResources(bifrost).map(({ id }) => id), ["bifrost-anthropic/*", "bifrost/*"]);
+    assert.deepEqual(generateAgentGatewayRouteResources(configuredProviders, "database", "first-class"), [{
+      id: "bifrost-models",
+      value: {
+        name: "bifrost-models",
+        gateways: ["default"],
+        matches: [{ path: { exact: "/bifrost/v1/models" }, method: "GET" }],
+        policies: {
+          timeout: { requestTimeout: "600s" },
+          urlRewrite: { path: { full: "/openai/v1/models" } },
+          backendAuth: { key: { value: { file: "/var/run/agent-gateway/credentials/BIFROST_API_KEY" } } },
+          backendTLS: { hostname: "gateway.skysquid.net" },
+        },
+        backends: [{ host: "gateway.skysquid.net:443" }],
+      },
+    }]);
+
+    for (const mode of ["routes", "prepare-first-class"] as const) {
+      assert.throws(() => validateAgentGatewayModels(bifrost, [], mode), /request headers, and model routes require first-class/);
+    }
+    const [anthropicBifrost] = bifrost;
+    assert.throws(() => generateAgentGatewayProviderResources([{
+      ...anthropicBifrost, exposeModels: false,
+    }]), /Invalid model route/);
+    for (const basePath of ["anthropic/v1", "/anthropic/v1/", "/a b", 1]) {
+      assert.throws(() => generateAgentGatewayProviderResources([{
+        ...anthropicBifrost, provider: { ...anthropicBifrost.provider, basePath },
+      }]), /Invalid base path/);
+    }
+    assert.throws(() => generateAgentGatewayProviderResources([{
+      ...anthropicBifrost, provider: { anthropic: {}, basePath: "/anthropic/v1" },
+    }]), /Invalid base path/);
+    assert.throws(() => generateAgentGatewayProviderResources([{
+      ...anthropicBifrost, requestHeaders: { "bad header": "none" },
+    }]), /Invalid request headers/);
   });
 
   it("pins the standalone chart and production Gateway parent", () => {
@@ -476,8 +540,8 @@ describe("Agent Gateway config", () => {
       ? { ...virtual, retainConcreteAlias: true } : virtual);
     const stagedConcrete = generateAgentGatewayModelResources(stagedProviders);
     assert.equal(JSON.stringify(stagedConcrete.find(({ id }) => id === "local-embedding")), JSON.stringify(previousAlias));
-    assert.equal(stagedConcrete.length, 21);
-    assert.equal(concrete.length, 20);
+    assert.equal(stagedConcrete.length, 23);
+    assert.equal(concrete.length, 22);
     assert.deepEqual(concrete, stagedConcrete.filter(({ id }) => id !== "local-embedding"));
     assert.deepEqual(
       generateAgentGatewayVirtualModelResources(stagedProviders, stagedVirtualModels),
@@ -488,8 +552,9 @@ describe("Agent Gateway config", () => {
       name: "vllm-vulkan-embedding", provider: { custom: { formats: [{ type: "embeddings" }] } }, params: { baseUrl: "http://vulkan.holdenitdown.net:8001/v1" },
     });
     assert.deepEqual(
-      generateAgentGatewayProviderResources(configuredProviders.filter(({ name }) => !["vllm-vulkan-embedding", "llama-cpp-vulkan-small"].includes(name))),
-      generateAgentGatewayProviderResources(providers)
+      generateAgentGatewayProviderResources(configuredProviders.filter(({ name }) =>
+        !["vllm-vulkan-embedding", "llama-cpp-vulkan-small", "bifrost", "bifrost-anthropic"].includes(name))),
+      generateAgentGatewayProviderResources(providers.filter(({ name }) => name !== "bifrost"))
     );
     const bootstrap = generateAgentGatewayBootstrapConfig(configuredProviders, "database", "first-class", [], undefined, retry, {
       responseIdleTimeout: config["agent-gateway:responseIdleTimeout"],
@@ -520,8 +585,9 @@ describe("Agent Gateway config", () => {
     assert.ok(legacy.routes?.length);
     assert.ok(legacy.routes.every(({ policies }) =>
       policies.timeout.requestTimeout === "600s" && !("responseIdleTimeout" in policies.timeout)));
-    assert.deepEqual(generateAgentGatewayRouteResources(configuredProviders, "database", "first-class"),
-      generateAgentGatewayRouteResources(providers, "database", "first-class"));
+    assert.deepEqual(generateAgentGatewayRouteResources(configuredProviders, "database", "first-class").map(({ id }) => id),
+      ["bifrost-models"]);
+    assert.deepEqual(generateAgentGatewayRouteResources(providers, "database", "first-class"), []);
     assert.ok(concrete.filter(({ id }) => !id.startsWith("local-embedding-") && !id.startsWith("local-small-")).every(({ value }: any) => !value.health && !value.visibility));
     for (const mode of ["routes", "prepare-first-class"] as const) {
       assert.throws(() => validateAgentGatewayModels(configuredProviders, virtualModels, mode), /require first-class/);
@@ -535,10 +601,10 @@ describe("Agent Gateway config", () => {
     validateAgentGatewayModels(configuredProviders, virtualModels, "first-class");
     const concrete = generateAgentGatewayModelResources(configuredProviders);
     const providerResources = generateAgentGatewayProviderResources(configuredProviders);
-    assert.equal(configuredProviders.length, 11);
-    assert.equal(new Set(configuredProviders.map(({ name }) => name)).size, 11);
-    assert.equal(providerResources.length, 10);
-    assert.equal(concrete.length, 20);
+    assert.equal(configuredProviders.length, 12);
+    assert.equal(new Set(configuredProviders.map(({ name }) => name)).size, 12);
+    assert.equal(providerResources.length, 12);
+    assert.equal(concrete.length, 22);
     assert.equal(new Set(concrete.map(({ id }) => id)).size, concrete.length);
     const retainedSmall = concrete.find(({ id }) => id === "local-small");
     assert.deepEqual(retainedSmall, {
@@ -559,7 +625,7 @@ describe("Agent Gateway config", () => {
     const finalVirtualModels = virtualModels.map(({ retainConcreteAlias, ...virtual }) => virtual);
     validateAgentGatewayModels(finalProviders, finalVirtualModels, "first-class");
     const finalConcrete = generateAgentGatewayModelResources(finalProviders);
-    assert.equal(finalConcrete.length, 19);
+    assert.equal(finalConcrete.length, 21);
     assert.deepEqual(finalConcrete, concrete.filter(({ id }) => id !== "local-small"));
     assert.deepEqual(generateAgentGatewayVirtualModelResources(finalProviders, finalVirtualModels),
       generateAgentGatewayVirtualModelResources(configuredProviders, virtualModels));
@@ -646,6 +712,7 @@ describe("Agent Gateway config", () => {
           ANTHROPIC_API_KEY: "synthetic-validation",
           CHUTES_API_KEY: "synthetic-validation",
           CEREBRAS_API_KEY: "synthetic-validation",
+          BIFROST_API_KEY: "synthetic-validation",
         },
       }
     );
@@ -931,7 +998,8 @@ describe("Agent Gateway config", () => {
       const balancedGateway = new AgentGateway("agent-gateway-balanced", {
         namespace: "agentgateway-system",
         hostname: "agent-gateway.holdenitdown.net",
-        providers: stackConfig["agent-gateway:providers"],
+        providers: stackConfig["agent-gateway:providers"].map(({ envVar, ...provider }: AgentGatewayProviderConfig & { envVar?: string }) =>
+          envVar ? { ...provider, credentialEnvVar: envVar, secret: { value: pulumi.secret("synthetic") } } : provider),
         virtualModels: stackConfig["agent-gateway:virtualModels"],
         requestRetry: stackConfig["agent-gateway:requestRetry"],
         modelDiscovery: stackConfig["agent-gateway:modelDiscovery"],
@@ -1094,6 +1162,12 @@ describe("Agent Gateway config", () => {
       requestTimeout: "600s", responseIdleTimeout: "120s",
     });
     assert.deepEqual(balancedChart.inputs.values.config.frontendPolicies.accessLog, { database: { llm: "metadata" } });
+    assert.deepEqual(balancedChart.inputs.values.extraVolumeMounts, [{
+      name: "model-route-credentials", mountPath: "/var/run/agent-gateway/credentials", readOnly: true,
+    }]);
+    assert.deepEqual(balancedChart.inputs.values.extraVolumes[0].secret.items, [{ key: "BIFROST_API_KEY", path: "BIFROST_API_KEY" }]);
+    assert.equal(balancedChart.inputs.values.extraVolumes[0].name, "model-route-credentials");
+    assert.ok(!("extraVolumes" in chart.inputs.values));
     const balancedHttpRoute = resources.find((resource) => resource.name === "agent-gateway-balanced-httproute");
     assert.ok(balancedHttpRoute);
     assert.deepEqual(balancedHttpRoute.inputs.spec.rules[0].timeouts, { request: "600s" });
@@ -1106,8 +1180,8 @@ describe("Agent Gateway config", () => {
     assert.equal(firstClassProviders.inputs.kind, "llm.provider");
     assert.equal(firstClassModels.inputs.kind, "llm.model");
     assert.equal(firstClassRoutes.inputs.kind, "traffic.route");
-    assert.equal(firstClassProviders.inputs.resources.length, 9);
-    assert.equal(firstClassModels.inputs.resources.length, 15);
+    assert.equal(firstClassProviders.inputs.resources.length, 10);
+    assert.equal(firstClassModels.inputs.resources.length, 16);
     assert.equal(firstClassRoutes.inputs.resources.length, 10);
 
     const activeFirstClassRoutes = resources.find((resource) =>
@@ -1122,7 +1196,7 @@ describe("Agent Gateway config", () => {
     assert.ok(activeFirstClassRoutes);
     assert.ok(activeFirstClassProviders);
     assert.ok(activeFirstClassModels);
-    assert.deepEqual(activeFirstClassRoutes.inputs.resources.map(({ id }: { id: string }) => id), ["bifrost"]);
+    assert.deepEqual(activeFirstClassRoutes.inputs.resources, []);
     const balancedVirtuals = resources.find((resource) => resource.name === "agent-gateway-balanced-virtual-models");
     assert.ok(balancedVirtuals);
     assert.equal(balancedVirtuals.inputs.kind, "llm.virtualModel");

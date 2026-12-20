@@ -71,6 +71,8 @@ const providers: AgentGatewayProviderConfig[] = providersConfig.map((provider) =
     provider: provider.provider,
     policies: provider.policies,
     modelSettings: provider.modelSettings,
+    requestHeaders: provider.requestHeaders,
+    exposeModels: provider.exposeModels,
     secret: stash && provider.envVar
       ? {
         value: stash.output.apply((value) => validateResolvedProviderCredential(value, provider.envVar!)),
