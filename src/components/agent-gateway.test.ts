@@ -337,8 +337,8 @@ describe("Agent Gateway config", () => {
     const configuredProviders: AgentGatewayProviderConfig[] = stack.config["agent-gateway:providers"];
     const expectedProviders = generateAgentGatewayProviderResources(configuredProviders);
     const expectedModels = generateAgentGatewayModelResources(configuredProviders);
-    assert.equal(expectedProviders.length, 11);
-    assert.equal(expectedModels.length, 21);
+    assert.equal(expectedProviders.length, 10);
+    assert.equal(expectedModels.length, 20);
 
     for (const mode of ["prepare-first-class", "first-class"] as const) {
       const config = generateAgentGatewayBootstrapConfig(configuredProviders, "database", mode);
@@ -410,8 +410,8 @@ describe("Agent Gateway config", () => {
         value: { id, name: id, provider: { reference: "codex" }, params: { model } },
       })),
     ]);
-    assert.equal(generateAgentGatewayProviderResources(configuredProviders).length, 11);
-    assert.equal(generateAgentGatewayModelResources(configuredProviders).length, 21);
+    assert.equal(generateAgentGatewayProviderResources(configuredProviders).length, 10);
+    assert.equal(generateAgentGatewayModelResources(configuredProviders).length, 20);
     const bootstrap = generateAgentGatewayBootstrapConfig(configuredProviders, "database", "first-class",
       [], undefined, undefined, { modelDiscovery: stack.config["agent-gateway:modelDiscovery"] });
     assert.deepEqual(bootstrap.llm, {
@@ -476,8 +476,8 @@ describe("Agent Gateway config", () => {
       ? { ...virtual, retainConcreteAlias: true } : virtual);
     const stagedConcrete = generateAgentGatewayModelResources(stagedProviders);
     assert.equal(JSON.stringify(stagedConcrete.find(({ id }) => id === "local-embedding")), JSON.stringify(previousAlias));
-    assert.equal(stagedConcrete.length, 22);
-    assert.equal(concrete.length, 21);
+    assert.equal(stagedConcrete.length, 21);
+    assert.equal(concrete.length, 20);
     assert.deepEqual(concrete, stagedConcrete.filter(({ id }) => id !== "local-embedding"));
     assert.deepEqual(
       generateAgentGatewayVirtualModelResources(stagedProviders, stagedVirtualModels),
@@ -528,24 +528,24 @@ describe("Agent Gateway config", () => {
     }
   });
 
-  it("renders shared local-small with internal Mars and optional Vulkan targets", () => {
+  it("renders local-small on Mars only", () => {
     const config = parse(readFileSync("programs/agent-gateway/Pulumi.pantheon.yaml", "utf8")).config;
     const configuredProviders: AgentGatewayProviderConfig[] = config["agent-gateway:providers"];
     const virtualModels: AgentGatewayVirtualModelConfig[] = config["agent-gateway:virtualModels"];
     validateAgentGatewayModels(configuredProviders, virtualModels, "first-class");
     const concrete = generateAgentGatewayModelResources(configuredProviders);
     const providerResources = generateAgentGatewayProviderResources(configuredProviders);
-    assert.equal(configuredProviders.length, 12);
-    assert.equal(new Set(configuredProviders.map(({ name }) => name)).size, 12);
-    assert.equal(providerResources.length, 11);
-    assert.equal(concrete.length, 21);
+    assert.equal(configuredProviders.length, 11);
+    assert.equal(new Set(configuredProviders.map(({ name }) => name)).size, 11);
+    assert.equal(providerResources.length, 10);
+    assert.equal(concrete.length, 20);
     assert.equal(new Set(concrete.map(({ id }) => id)).size, concrete.length);
     const retainedSmall = concrete.find(({ id }) => id === "local-small");
     assert.deepEqual(retainedSmall, {
       id: "local-small",
       value: {
         id: "local-small", name: "local-small", provider: { reference: "llama-cpp-local-small" },
-        params: { model: "qwen3.5-9b-hauhaucs-aggressive" },
+        params: { model: "ternary-bonsai-2.5-27b-heretic" },
       },
     });
     assert.equal(virtualModels.find(({ name }) => name === "local-small")?.retainConcreteAlias, true);
@@ -553,13 +553,13 @@ describe("Agent Gateway config", () => {
       if (provider.name !== "llama-cpp-local-small") return provider;
       const ai = provider.policies!.ai as Record<string, unknown>;
       const { "local-small": retained, ...modelAliases } = ai.modelAliases as Record<string, string>;
-      assert.equal(retained, "qwen3.5-9b-hauhaucs-aggressive");
+      assert.equal(retained, "ternary-bonsai-2.5-27b-heretic");
       return { ...provider, policies: { ...provider.policies, ai: { ...ai, modelAliases } } };
     });
     const finalVirtualModels = virtualModels.map(({ retainConcreteAlias, ...virtual }) => virtual);
     validateAgentGatewayModels(finalProviders, finalVirtualModels, "first-class");
     const finalConcrete = generateAgentGatewayModelResources(finalProviders);
-    assert.equal(finalConcrete.length, 20);
+    assert.equal(finalConcrete.length, 19);
     assert.deepEqual(finalConcrete, concrete.filter(({ id }) => id !== "local-small"));
     assert.deepEqual(generateAgentGatewayVirtualModelResources(finalProviders, finalVirtualModels),
       generateAgentGatewayVirtualModelResources(configuredProviders, virtualModels));
@@ -567,24 +567,23 @@ describe("Agent Gateway config", () => {
       id: "local-small",
       value: { name: "local-small", routing: { failover: { targets: [
         { model: "local-small-mars", priority: 0 },
-        { model: "local-small-vulkan", priority: 0 },
       ] } } },
     });
-    for (const [name, reference, baseUrl] of [
-      ["local-small-mars", "llama-cpp-local-small", "http://qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000/v1"],
-      ["local-small-vulkan", "llama-cpp-vulkan-small", "http://vulkan.holdenitdown.net:8002/v1"],
-    ]) {
-      assert.deepEqual(concrete.find(({ id }) => id === name), {
-        id: name,
-        value: {
-          id: name, name, provider: { reference }, params: { model: "qwen3.5-9b-hauhaucs-aggressive" },
-          visibility: "internal", health: { eviction: { consecutiveFailures: 1, duration: "30s" } },
-        },
-      });
-      assert.deepEqual(providerResources.find(({ id }) => id === reference)?.value, {
-        name: reference, provider: { custom: { formats: [{ type: "completions" }] } }, params: { baseUrl },
-      });
-    }
+    assert.deepEqual(concrete.find(({ id }) => id === "local-small-mars"), {
+      id: "local-small-mars",
+      value: {
+        id: "local-small-mars", name: "local-small-mars", provider: { reference: "llama-cpp-local-small" },
+        params: { model: "ternary-bonsai-2.5-27b-heretic" },
+        visibility: "internal", health: { eviction: { consecutiveFailures: 1, duration: "30s" } },
+      },
+    });
+    assert.deepEqual(providerResources.find(({ id }) => id === "llama-cpp-local-small")?.value, {
+      name: "llama-cpp-local-small",
+      provider: { custom: { formats: [{ type: "completions" }] } },
+      params: { baseUrl: "http://qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000/v1" },
+    });
+    assert.ok(!concrete.some(({ id }) => id === "local-small-vulkan"));
+    assert.ok(!providerResources.some(({ id }) => id === "llama-cpp-vulkan-small"));
     const publicLocalIds = [
       ...finalConcrete.filter(({ id, value }: any) => id.startsWith("local-") && value.visibility !== "internal").map(({ id }) => id),
       ...generateAgentGatewayVirtualModelResources(configuredProviders, virtualModels).map(({ id }) => id),

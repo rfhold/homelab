@@ -36,8 +36,6 @@ config:
       targets:
         - model: local-small-mars
           priority: 0
-        - model: local-small-vulkan
-          priority: 0
   agent-gateway:requestRetry:
     attempts: 1
     codes: [500, 502, 503, 504]
@@ -216,29 +214,8 @@ config:
             /v1/models: Models
             "*": Passthrough
           modelAliases:
-            local-small: qwen3.5-9b-hauhaucs-aggressive
-            local-small-mars: qwen3.5-9b-hauhaucs-aggressive
-    - name: llama-cpp-vulkan-small
-      upstreamFormats: [completions]
-      provider:
-        host: vulkan.holdenitdown.net
-        port: 8002
-        openai: {}
-      modelSettings:
-        local-small-vulkan:
-          visibility: internal
-          health:
-            eviction:
-              consecutiveFailures: 1
-              duration: 30s
-      policies:
-        ai:
-          routes:
-            /v1/chat/completions: Completions
-            /v1/models: Models
-            "*": Passthrough
-          modelAliases:
-            local-small-vulkan: qwen3.5-9b-hauhaucs-aggressive
+            local-small: ternary-bonsai-2.5-27b-heretic
+            local-small-mars: ternary-bonsai-2.5-27b-heretic
     - name: llama-cpp-vulkan
       upstreamFormats: [completions]
       provider:

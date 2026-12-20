@@ -5,11 +5,11 @@ config:
     name: qwen3-8-27b-llama-cpp
     namespace: llama-cpp
     createNamespace: false
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b10630
+    image: ghcr.io/ggml-org/llama.cpp:server-cuda-b13186@sha256:70e728349485052fab2736f1b0c168834557e599a118f7b549d4ad5427d8c3a1
     model:
-      name: qwen3.5-9b-hauhaucs-aggressive
-      huggingFaceRepo: HauhauCS/Qwen3.5-9B-Uncensored-HauhauCS-Aggressive
-      huggingFaceFile: Qwen3.5-9B-Uncensored-HauhauCS-Aggressive-Q8_0.gguf
+      name: ternary-bonsai-2.5-27b-heretic
+      huggingFaceRepo: OS-Software/Ternary-Bonsai-2.5-27B-Uncensored-Heretic-GGUF
+      huggingFaceFile: Ternary-Bonsai-2.5-27B-Uncensored-Heretic-Q2_0.gguf
     inference:
       contextSize: 262144
       gpuLayers: 999

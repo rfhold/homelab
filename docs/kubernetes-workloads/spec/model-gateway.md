@@ -67,8 +67,7 @@ Client-facing LLM routing MUST use Agent Gateway and MUST NOT require a LiteLLM 
 | `bifrost` | OpenAI-compatible TLS endpoint `gateway.skysquid.net:443` | Remove only `bifrost/` | `/openai/v1/chat/completions` and passthrough |
 | `vllm-local-embedding` | OpenAI-compatible Athena endpoint `qwen3-embedding.vllm.svc.cluster.local:8000` | Internal target `local-embedding-athena` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Historical embeddings, models, and passthrough |
 | `vllm-vulkan-embedding` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8001` | Internal target `local-embedding-vulkan` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Unsupported with virtual configuration |
-| `llama-cpp-local-small` | OpenAI-compatible endpoint `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` | Internal target `local-small-mars` for virtual `local-small`, upstream `qwen3.5-9b-hauhaucs-aggressive` | Historical chat completions, models, and passthrough |
-| `llama-cpp-vulkan-small` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8002` | Internal target `local-small-vulkan` for virtual `local-small`, upstream `qwen3.5-9b-hauhaucs-aggressive` | Unsupported with virtual configuration |
+| `llama-cpp-local-small` | OpenAI-compatible endpoint `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` | Internal target `local-small-mars` for virtual `local-small`, upstream `ternary-bonsai-2.5-27b-heretic` | Historical chat completions, models, and passthrough |
 | `llama-cpp-vulkan` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8000` | Map `local-medium` to `qwen4-35b-a3b` | Chat completions, models, and passthrough |
 
 The Codex provider MUST preserve these exact client-to-upstream aliases alongside `codex/*`:
@@ -142,8 +141,7 @@ The program MUST preserve exactly four provider Stashes with token `pulumi:index
 | `prepare-first-class` before virtual configuration | Ten final routes | Nine | Eighteen | None |
 | Embedding-only `first-class`, phase 1 handoff | Bifrost only | Ten | Twenty | One |
 | Embedding-only `first-class`, phase 2 after verified handoff | Bifrost only | Ten | Nineteen | One |
-| Pantheon `first-class`, local-small phase 1 handoff | Bifrost only | Eleven | Twenty-one | Two |
-| `first-class`, local-small phase 2 after verified handoff | Bifrost only | Eleven | Twenty | Two |
+| Pantheon `first-class`, Mars-only local-small with concrete alias retained | Bifrost only | Ten | Twenty | Two |
 
 Virtual models and concrete model settings MUST require `first-class` representation. Pantheon's virtual configuration MUST fail construction in earlier migration modes. Earlier modes remain available only for configuration without virtual models and model settings; they MUST NOT silently render internal target names as public legacy aliases.
 
@@ -151,13 +149,13 @@ Every representation other than `routes` MUST require `routeStorageMode: databas
 
 After runtime keys exist, operators MUST NOT select legacy-only `routes` mode. Agent Gateway v1.5 requires `llm.policies.apiKey` to materialize persisted database keys. The static mode parser validates selected values, not transition history or database contents. It does not detect a direct backward selection of an otherwise valid initial mode. Pulumi MUST NOT delete runtime keys or add a hidden LLM stub to enable rollback.
 
-The eleven `llm.provider` IDs MUST be `openai`, `anthropic`, `claude`, `chutes`, `codex`, `cerebras`, `vllm-local-embedding`, `vllm-vulkan-embedding`, `llama-cpp-local-small`, `llama-cpp-vulkan-small`, and `llama-cpp-vulkan`. Bifrost MUST NOT have a first-class provider. Host-derived `baseUrl` values MUST include scheme, host, port, and the `/v1` API prefix. Native `openai` and `anthropic` MUST omit `baseUrl`. Claude Proxy MUST retain native `anthropic` with `baseUrl: http://claude-proxy.claude-proxy.svc.cluster.local:8080/v1`. The four credentialed providers MUST use literal `$OPENAI_API_KEY`, `$ANTHROPIC_API_KEY`, `$CHUTES_API_KEY`, and `$CEREBRAS_API_KEY` placeholders. Chutes and Cerebras MUST retain their explicit TLS SNI hostnames. Wildcard provider defaults MUST remove only the corresponding configured model prefix.
+The ten `llm.provider` IDs MUST be `openai`, `anthropic`, `claude`, `chutes`, `codex`, `cerebras`, `vllm-local-embedding`, `vllm-vulkan-embedding`, `llama-cpp-local-small`, and `llama-cpp-vulkan`. Bifrost MUST NOT have a first-class provider. Host-derived `baseUrl` values MUST include scheme, host, port, and the `/v1` API prefix. Native `openai` and `anthropic` MUST omit `baseUrl`. Claude Proxy MUST retain native `anthropic` with `baseUrl: http://claude-proxy.claude-proxy.svc.cluster.local:8080/v1`. The four credentialed providers MUST use literal `$OPENAI_API_KEY`, `$ANTHROPIC_API_KEY`, `$CHUTES_API_KEY`, and `$CEREBRAS_API_KEY` placeholders. Chutes and Cerebras MUST retain their explicit TLS SNI hostnames. Wildcard provider defaults MUST remove only the corresponding configured model prefix.
 
 Stack `upstreamFormats` MUST select `provider.custom.formats` entries with these `type` values:
 
 | Providers | Declared formats |
 | --- | --- |
-| `chutes`, `cerebras`, `llama-cpp-local-small`, `llama-cpp-vulkan-small`, `llama-cpp-vulkan` | `completions` |
+| `chutes`, `cerebras`, `llama-cpp-local-small`, `llama-cpp-vulkan` | `completions` |
 | `codex` | `responses`, `completions` |
 | `vllm-local-embedding`, `vllm-vulkan-embedding` | `embeddings` |
 
@@ -169,7 +167,7 @@ The final twenty `llm.model` IDs MUST comprise:
 - The Codex aliases `dreamer`, `workhorse`, and `turbo`.
 - The seven exact Chutes aliases listed above.
 - `cerebras/zai-org/zai-glm-4.7`.
-- Internal targets `local-embedding-athena`, `local-embedding-vulkan`, `local-small-mars`, and `local-small-vulkan`, plus public `local-medium`.
+- Internal targets `local-embedding-athena`, `local-embedding-vulkan`, and `local-small-mars`, plus public `local-medium` and the retained concrete `local-small` alias.
 
 Every concrete model's `id` and `name` MUST equal its resource ID and reference a declared first-class provider ID. Exact aliases MUST set `params.model` to the declared upstream model; wildcard models MUST rely on their provider's prefix-removal default. The public alias `local-embedding` MUST use kind `llm.virtualModel`. During the phase 1 handoff, its unchanged prior concrete alias MUST coexist until the separately authorized phase 2 cleanup.
 
@@ -204,7 +202,7 @@ The typed virtual-model migration option `retainConcreteAlias: true` MUST explic
 
 Before phase 2, operators MUST independently verify virtual resource creation and both replicas' configuration reloads. A separately authorized source change MUST then remove only the retained concrete `local-embedding` alias and `retainConcreteAlias` flag. The virtual resource value MUST remain unchanged. Phase 2 MUST leave nineteen concrete models and preserve the public virtual alias. A failed phase 1 virtual-set update MUST NOT remove the prior concrete alias. Neither phase implies deployment authorization or verified live state.
 
-These phase counts describe the embedding-only handoff before shared `local-small`. Pantheon's tracked configuration omits the retained concrete embedding alias and migration flag. Shared `local-small` adds one provider, one net concrete model, and one virtual model. Source selection does not prove cleanup deployment.
+These phase counts describe the embedding-only handoff. Pantheon's tracked configuration omits the retained concrete embedding alias and migration flag. The Mars-only `local-small` configuration adds one net concrete model and one virtual model.
 
 The public `local-embedding` virtual model MUST target `local-embedding-athena` and `local-embedding-vulkan` at equal failover priority `0`. Both concrete models MUST use `visibility: internal` and upstream model `Qwen/Qwen3-Embedding-0.6B`. Public `/v1/models` MUST exclude the concrete target names. Athena MUST retain provider `vllm-local-embedding`; Vulkan embeddings MUST use `vllm-vulkan-embedding` at port `8001`. Embedding changes MUST preserve the Vulkan inference service on port `8000`.
 
@@ -226,27 +224,15 @@ This contract MUST NOT add global retries for other models, a separate route, pe
 - And Agent Gateway permits at most one retry after `100ms`
 - And other model requests receive no additional attempts
 
-### Requirement: Shared Local-Small Health And Latency Selection
+### Requirement: Mars-Only Local-Small
 
-The public `local-small` alias MUST use `llm.virtualModel` with equal-priority `0` targets `local-small-mars` and `local-small-vulkan`. Both concrete targets MUST use upstream model `qwen3.5-9b-hauhaucs-aggressive` and `visibility: internal`. Public `/v1/models` MUST exclude both concrete target names.
+The public `local-small` virtual alias MUST target only `local-small-mars` with priority `0`. The target MUST use `visibility: internal` and upstream model `ternary-bonsai-2.5-27b-heretic`. Public `/v1/models` MUST exclude the internal target.
 
-The local-small handoff MUST use two separately authorized phases. Tracked phase 1 MUST preserve the prior concrete `local-small` alias unchanged through provider `llama-cpp-local-small`. Its upstream model MUST remain `qwen3.5-9b-hauhaucs-aggressive`. The virtual configuration MUST set `retainConcreteAlias: true` during coexistence. Virtual-first resolution selects the virtual alias; the flag MUST NOT enter the upstream resource value. Phase 1 MUST declare twenty-one concrete models, two virtual models, eleven first-class providers, and twelve `backendNames` entries. If virtual-set reconciliation fails, the prior concrete alias MUST remain available.
+The configuration MUST retain the same-name concrete alias through provider `llama-cpp-local-small` with the same Heretic upstream model. The virtual configuration MUST set `retainConcreteAlias: true`, and the flag MUST NOT enter the upstream resource value.
 
-Before phase 2, operators MUST independently verify virtual resource creation and both replicas' configuration reloads. A separately authorized cleanup MUST remove only the retained concrete `local-small` alias and its migration flag. The virtual resource value MUST remain unchanged. Phase 2 MUST leave twenty concrete models, two virtual models, eleven first-class providers, and twelve `backendNames` entries. Neither phase MUST alter the selected phase 2 embedding configuration. Tracked source selects local-small phase 1; it does not prove deployment or authorize cleanup.
+Mars MUST retain its existing Service at `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000`. The gateway MUST omit `local-small-vulkan` and provider `llama-cpp-vulkan-small` on port `8002`. Vulkan inference on port `8000` and embeddings on port `8001` retain their separate routes.
 
-Mars MUST retain provider `llama-cpp-local-small` at `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000`. Vulkan MUST use provider `llama-cpp-vulkan-small` at plaintext endpoint `http://vulkan.holdenitdown.net:8002`. The optional Vulkan host serves the same Qwen3.5-9B model on its RX7900XTX. Changes to `local-small` MUST preserve inference on port `8000` and embeddings on port `8001`.
-
-Both targets MUST set `health.eviction.consecutiveFailures: 1` and base `duration: 30s`. Selection MUST use Agent Gateway passive health and latency scores. This mechanism does not actively probe an absent Vulkan service. A request can fail before passive eviction affects later selections. Repeated failures can extend the base eviction duration.
-
-The retry policy MUST remain exclusive to the `local-embedding` embeddings endpoint. Chat and Responses requests MUST NOT gain automatic retries because replay risks duplicate generation and partial streams. This contract does not guarantee transparent first-failure fallback. Host deployment, protocol compatibility, recovery, and sustained behavior require separate verification.
-
-#### Scenario: Vulkan Qwen is absent
-
-- Given a client requests `local-small`
-- When Agent Gateway selects the absent Vulkan target
-- Then that request can fail without an automatic retry
-- And passive health can evict Vulkan from later selections after a qualifying failure
-- And the Mars target remains eligible
+The Mars target MUST retain passive eviction after one consecutive failure with a base duration of `30s`. The retry policy MUST remain exclusive to the `local-embedding` embeddings endpoint.
 
 ### Requirement: Standalone UI And Configuration
 
@@ -502,10 +488,10 @@ Agent Gateway's local model inventory MUST expose only `local-embedding`, `local
 | Client alias | Upstream model | Target |
 | --- | --- | --- |
 | `local-embedding` | `Qwen/Qwen3-Embedding-0.6B` | Equal-priority Athena `qwen3-embedding.vllm.svc.cluster.local:8000` and Vulkan `vulkan.holdenitdown.net:8001` |
-| `local-small` | `qwen3.5-9b-hauhaucs-aggressive` | Equal-priority Mars `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` and Vulkan `vulkan.holdenitdown.net:8002` |
+| `local-small` | `ternary-bonsai-2.5-27b-heretic` | Mars `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` |
 | `local-medium` | `qwen4-35b-a3b` | `vulkan.holdenitdown.net:8000` |
 
-The Mars `local-small` target MUST retain provider identity `llama-cpp-local-small` and its historical Service hostname. Its selected backend accepts text and image inputs through the same model repository's automatically discovered BF16 projector. This contract does not promise video support. Its [standalone inference contract](standalone-inference.md#requirement-request-controlled-reasoning) defines reasoning off by default, explicit request enablement, and optional token budgets. Gateway policies MUST NOT force reasoning or duplicate backend sampling defaults. The Vulkan target MUST preserve the same model identity; its host contract owns runtime configuration and hardware selection.
+The Mars `local-small` target supports text and image inputs through the model repository's `Q8_0` projector. This contract does not promise video support. Its [standalone inference contract](standalone-inference.md#requirement-request-controlled-reasoning) defines reasoning off by default, explicit request enablement, and optional token budgets. Gateway policies MUST NOT force reasoning or duplicate backend sampling defaults.
 
 The `local-medium` provider MUST retain identity `llama-cpp-vulkan`. Its stack input MUST retain OpenAI-compatible plaintext host and port configuration with `upstreamFormats: [completions]`. Its first-class representation MUST use custom `completions` with `baseUrl: http://vulkan.holdenitdown.net:8000/v1`. Its legacy route representation MUST provide chat completions, models, and passthrough. Its first-class representation MUST use Agent Gateway's fixed LLM route surface. Agent Gateway does not check this static provider's reachability or protocol compatibility. It does not withdraw the provider when unavailable. The old model-specific embedding, Gemma, and GPT-OSS aliases and providers MUST be absent. The rollback-only Qwen3.6 llama.cpp Service and Qwen3.8 FP8 vLLM Service MUST NOT appear in the model inventory. Agent Gateway MUST NOT advertise the retired self-hosted model `zai-org/GLM-4.7-Flash`. This exclusion does not apply to the external Chutes model `chutes/zai-org/GLM-5-TEE`.
 
@@ -516,7 +502,7 @@ The `local-medium` provider MUST retain identity `llama-cpp-vulkan`. Its stack i
 - Then only `local-embedding`, `local-small`, and `local-medium` are present
 - And each retains its exact upstream model name
 - And `local-embedding` selects between its two internal targets
-- And `local-small` selects between its internal Mars and Vulkan targets with upstream `qwen3.5-9b-hauhaucs-aggressive`
+- And `local-small` selects only its internal Mars target with upstream `ternary-bonsai-2.5-27b-heretic`
 - And Mars preserves its provider, Service hostname, and text and image support
 - And `local-medium` maps to `qwen4-35b-a3b` at `vulkan.holdenitdown.net:8000` through provider `llama-cpp-vulkan`
 - And the static `llama-cpp-vulkan` provider has no configured reachability check, protocol compatibility check, or health-aware withdrawal

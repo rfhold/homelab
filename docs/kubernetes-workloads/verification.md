@@ -2,7 +2,11 @@
 
 These items remain unresolved. Tracked source is evidence of repository implementation, not proof of rendered output or live cluster state. The 2026-09-11 observations below remain historical. Authorized 2026-09-12 applies and verification establish the database-backed preparation and final first-class states described below. Authorized 2026-09-14 recovery establishes the fronting timeout and ConfigMap evidence recorded below. None of that evidence verifies the tracked v1.7.0 upgrade.
 
-The selected Mars target now supports text and image inputs with `qwen3.5-9b-hauhaucs-aggressive` Q8_0 and the same repository's BF16 projector. It replaces the prior petruhonk distillation and historical 27B models. Prior template, MTP, vision, context, memory, and throughput evidence does not verify this target. Publisher speed and refusal claims lack independent verification.
+On 2026-12-13, the targeted Mars apply installed Heretic 27B `Q2_0` on CUDA llama.cpp `b13186`. Startup logs confirmed automatic use of the `Q8_0` projector. Direct checks verified the `262144`-token slot, text with reasoning off by default, a solid-color image, and a forced tool call. A request with 260,027 prompt tokens returned `READY`. Varied images, general reasoning controls, and sustained performance remain unverified.
+
+The same cutover switched Pantheon's public `local-small` to Mars only. A gateway chat request returned the Heretic model ID and `READY`. Live inventory showed 10 providers, 20 concrete models, and two virtual models. The Vulkan `8002` provider and model were absent; the `8000` and `8001` providers remained.
+
+The HauhauCS and petruhonk entries below describe earlier Mars deployments. The shared Mars/Vulkan entry and related inventory counts describe the previous routing design.
 
 | Topic | Source evidence | Unresolved verification |
 | --- | --- | --- |
