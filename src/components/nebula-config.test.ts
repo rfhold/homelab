@@ -2,7 +2,7 @@ import assert = require("node:assert/strict");
 import { test } from "node:test";
 import { parse } from "yaml";
 import { renderCloudInit } from "../../programs/nebula-lighthouse/cloud-init";
-import { lighthouseConfig, peerConfig, validateNebulaAddresses } from "./nebula-config";
+import { lighthouseConfig, nebulaGateways, peerConfig, validateNebulaAddresses, type NebulaDevice } from "./nebula-config";
 
 test("requires canonical overlay ranges and distinct usable addresses", () => {
   const plan = { cidr: "192.0.2.0/24", lighthouse: "192.0.2.1", pantheon: "192.0.2.2", romulus: "192.0.2.3" };
@@ -10,14 +10,35 @@ test("requires canonical overlay ranges and distinct usable addresses", () => {
   assert.throws(() => validateNebulaAddresses({ ...plan, cidr: "192.0.2.1/24" }));
   assert.throws(() => validateNebulaAddresses({ ...plan, romulus: plan.pantheon }));
   assert.throws(() => validateNebulaAddresses({ ...plan, romulus: "192.0.2.255" }));
+  const device: NebulaDevice = {
+    name: "laptop", address: "192.0.2.10", access: "admin",
+    publicKey: "-----BEGIN NEBULA X25519 PUBLIC KEY-----\nfixture\n-----END NEBULA X25519 PUBLIC KEY-----\n",
+  };
+  assert.equal(validateNebulaAddresses(plan, [device]), 24);
+  for (const invalid of [
+    { address: plan.pantheon }, { address: "192.0.3.10" }, { name: "pantheon" }, { access: "cluster-peer" },
+    { publicKey: "-----BEGIN NEBULA X25519 PRIVATE KEY-----\n" },
+  ]) assert.throws(() => validateNebulaAddresses(plan, [{ ...device, ...invalid } as NebulaDevice]));
+  assert.throws(() => validateNebulaAddresses(plan, [device, { ...device, address: "192.0.2.11" }]));
 });
 
-test("peer config uses DNS bootstrap and relay without routes", () => {
-  const config = peerConfig("192.0.2.1", "nebula.example.net", 4242) as Record<string, unknown>;
+test("peer config uses DNS bootstrap and relay and scopes device access", () => {
+  const config = peerConfig("pantheon", "192.0.2.1", "nebula.example.net", 4242) as Record<string, unknown>;
   assert.deepEqual(config.static_host_map, { "192.0.2.1": ["nebula.example.net:4242"] });
   assert.deepEqual(config.relay, { relays: ["192.0.2.1"], use_relays: true });
   assert.deepEqual(config.tun, { dev: "nebula0" });
   assert.deepEqual((lighthouseConfig() as Record<string, unknown>).relay, { am_relay: true });
+  for (const peer of ["pantheon", "romulus"] as const) {
+    const { firewall } = peerConfig(peer, "192.0.2.1", "nebula.example.net", 4242) as {
+      firewall: { inbound: { port: unknown; proto: string; group: string; local_cidr?: string }[] };
+    };
+    const { inbound } = firewall;
+    assert.deepEqual(inbound.filter(rule => rule.group === "cluster-peer"), [{ port: "any", proto: "icmp", group: "cluster-peer" }]);
+    assert.ok(inbound.filter(rule => rule.group === "services" && rule.proto !== "icmp")
+      .every(rule => typeof rule.port === "number" && rule.local_cidr?.endsWith("/32")));
+    assert.deepEqual(inbound.filter(rule => rule.group === "admin" && rule.local_cidr).map(rule => rule.local_cidr),
+      nebulaGateways[peer].routes);
+  }
 });
 
 test("machine init pins its binary and restricts SSH without private material", () => {

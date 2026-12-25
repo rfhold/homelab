@@ -1,6 +1,6 @@
 import assert = require("node:assert/strict");
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -59,11 +59,26 @@ test("issues distinct identities, renews a leaf, and validates lighthouse and pe
   assert.deepEqual(await leafProvider.diff(peer.id, peer.outs, leaf), { changes: false, replaces: [] });
   await assert.rejects(leafProvider.create({ ...leaf, network: "198.51.100.2/24" }), /sign failed/);
 
+  assert.deepEqual(await leafProvider.diff(peer.id, peer.outs, { ...leaf, unsafeNetworks: "198.51.100.0/24" }), {
+    changes: true, replaces: ["unsafeNetworks"],
+  });
+
   const dir = mkdtempSync(join(tmpdir(), "nebula-config-test-"));
   try {
+    execFileSync(binary, ["keygen", "-out-key", join(dir, "device.key"), "-out-pub", join(dir, "device.pub")]);
+    const device = await leafProvider.create({
+      ...leaf, certName: "laptop", network: "192.0.2.10/24", group: "admin",
+      publicKey: readFileSync(join(dir, "device.pub"), "utf8"),
+    });
+    const gateway = await leafProvider.create({ ...leaf, unsafeNetworks: "198.51.100.0/24,203.0.113.5/32" });
+    assert.ok(device.outs && gateway.outs);
+    assert.equal(device.outs.privateKey, "");
+    writeFileSync(join(dir, "gateway.crt"), gateway.outs.certificate);
+    const [{ details }] = JSON.parse(execFileSync(binary, ["print", "-json", "-path", join(dir, "gateway.crt")], { encoding: "utf8" }));
+    assert.deepEqual(details.unsafeNetworks, ["198.51.100.0/24", "203.0.113.5/32"]);
     for (const [config, identity] of [
       [lighthouseConfig(), lh.outs],
-      [peerConfig("192.0.2.1", "localhost", 4242), peer.outs],
+      [peerConfig("pantheon", "192.0.2.1", "localhost", 4242), peer.outs],
     ] as const) {
       const pki = { ca: join(dir, "ca.crt"), cert: join(dir, "host.crt"), key: join(dir, "host.key") };
       writeFileSync(pki.ca, ca.outs.certificate, { mode: 0o600 });

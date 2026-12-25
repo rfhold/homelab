@@ -39,7 +39,7 @@ const configMap = new k8s.core.v1.ConfigMap("peer-config", {
   metadata: { name: "nebula-config", namespace: namespace.metadata.name },
   data: {
     "config.yml": pulumi.all([lighthouseIp, endpointHost, endpointPort, bootstrap]).apply(([ip, host, port]) =>
-      stringify(peerConfig(ip, host, port))),
+      stringify(peerConfig(peer, ip, host, port))),
   },
 });
 const secret = new k8s.core.v1.Secret("peer-identity", {
@@ -52,6 +52,10 @@ const secret = new k8s.core.v1.Secret("peer-identity", {
   }))),
 }, { additionalSecretOutputs: ["data"] });
 
+const securityContext = {
+  runAsUser: 0, runAsGroup: 0, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true,
+  capabilities: { drop: ["ALL"], add: ["NET_ADMIN"] },
+};
 const deployment = new k8s.apps.v1.Deployment("nebula-peer", {
   metadata: { name: "nebula-peer", namespace: namespace.metadata.name, labels: selectorLabels },
   spec: {
@@ -71,13 +75,17 @@ const deployment = new k8s.apps.v1.Deployment("nebula-peer", {
         automountServiceAccountToken: false,
         securityContext: { seccompProfile: { type: "RuntimeDefault" } },
         nodeSelector: { "kubernetes.io/os": "linux" },
+        initContainers: [{
+          name: "gateway-nat", image: DOCKER_IMAGES.DISTROLESS_IPTABLES.image,
+          command: ["/usr/sbin/iptables-nft"],
+          args: ["-t", "nat", "-A", "POSTROUTING", "-o", "eth0", "-j", "MASQUERADE"],
+          securityContext,
+          resources: { requests: { cpu: "10m", memory: "16Mi" }, limits: { memory: "64Mi" } },
+        }],
         containers: [{
           name: "nebula", image: DOCKER_IMAGES.NEBULA.image,
           args: ["-config", `${peerConfigDir}/config.yml`],
-          securityContext: {
-            runAsUser: 0, runAsGroup: 0, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true,
-            capabilities: { drop: ["ALL"], add: ["NET_ADMIN"] },
-          },
+          securityContext,
           resources: { requests: { cpu: "25m", memory: "32Mi" }, limits: { memory: "128Mi" } },
           volumeMounts: [
             { name: "config", mountPath: peerConfigDir, readOnly: true },

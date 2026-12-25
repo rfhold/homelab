@@ -8,7 +8,43 @@ config:
   nebula-lighthouse:adminCidrs:
     secure: v1:VPlpzjajrLiAg8Xp:mqnygtC34/qNVHs5laKT8l4Uq+Y8MavnCSQv0z5f7mNQfb0dnQ==
   nebula-lighthouse:addresses: '{"cidr":"10.77.77.0/24","lighthouse":"10.77.77.1","pantheon":"10.77.77.2","romulus":"10.77.77.3"}'
-  nebula-lighthouse:nebulaCertPath: /private/var/folders/vf/7pykx5sn1mv2126vc_6mgks80000gn/T/opencode/nebula-cert-v1.12.0
+  nebula-lighthouse:devices:
+    - name: robert-macbook
+      address: 10.77.77.10
+      access: admin
+      publicKey: |
+        -----BEGIN NEBULA X25519 PUBLIC KEY-----
+        rCOjR6a/Ay/szo5wTiFk/paa8mwoSHQyWK+COvD2bUA=
+        -----END NEBULA X25519 PUBLIC KEY-----
+    - name: robert-pixel
+      address: 10.77.77.11
+      access: services
+      publicKey: |
+        -----BEGIN NEBULA X25519 PUBLIC KEY-----
+        0z5ATeGUA3gutXF6VXwj6PbNpQqx5utQjYzP7T/j+GY=
+        -----END NEBULA X25519 PUBLIC KEY-----
+    - name: zoe-iphone
+      address: 10.77.77.12
+      access: services
+      publicKey: |
+        -----BEGIN NEBULA X25519 PUBLIC KEY-----
+        B8KbyaQeWTiCnU/CDAq5U83H0/s7wpMyK9hE9ESIl0g=
+        -----END NEBULA X25519 PUBLIC KEY-----
+    - name: robert-thinkpad
+      address: 10.77.77.13
+      access: admin
+      publicKey: |
+        -----BEGIN NEBULA X25519 PUBLIC KEY-----
+        4ZERU13ANwdJFC7VHwDb2pxx//KIXKjaaXESs/3fQW0=
+        -----END NEBULA X25519 PUBLIC KEY-----
+    - name: robert-vulkan
+      address: 10.77.77.14
+      access: admin
+      publicKey: |
+        -----BEGIN NEBULA X25519 PUBLIC KEY-----
+        nFb04QBCKmUbpsncLpfNAe1HOCPauWfOJ6sp0LvlS3c=
+        -----END NEBULA X25519 PUBLIC KEY-----
+  nebula-lighthouse:nebulaCertPath: /Users/rfhold/.local/share/nebula/1.12.0/nebula-cert
   nebula-lighthouse:sshHostKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEALNlA6lAyYgbqKQ3c0V+7nZ5FUfhMMYol5WrNvOjX0
   nebula-lighthouse:publicZoneId: b7038794a700a8e4d03a9660fbcfab64
 encryptionsalt: v1:fC+N2XNdJko=:v1:dIIqH3GbIKLiEAvk:u/nWEBS9IWYGhhEfBSKujtzF0qTGOw==

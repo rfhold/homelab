@@ -25,6 +25,8 @@ export interface CaInputs extends SigningInputs {}
 export interface LeafInputs extends SigningInputs {
   group: string;
   renewal: number;
+  unsafeNetworks?: string;
+  publicKey?: string;
   caCertificate: string;
   caPrivateKey: string;
 }
@@ -56,12 +58,20 @@ function issue(inputs: CaInputs | LeafInputs): IdentityOutputs {
     };
     const args = [
       "-name", inputs.certName, "-networks", inputs.network, "-duration", inputs.duration,
-      "-version", "2", "-out-crt", "identity.crt", "-out-key", "identity.key",
+      "-version", "2", "-out-crt", "identity.crt",
     ];
+    const publicKey = "publicKey" in inputs ? inputs.publicKey : undefined;
+    if (publicKey) {
+      writeFileSync(join(dir, "identity.pub"), publicKey, { mode: 0o600 });
+      args.push("-in-pub", "identity.pub");
+    } else {
+      args.push("-out-key", "identity.key");
+    }
     if ("caCertificate" in inputs) {
       writeFileSync(join(dir, "ca.crt"), inputs.caCertificate, { mode: 0o600 });
       writeFileSync(join(dir, "ca.key"), inputs.caPrivateKey, { mode: 0o600 });
-      run(["sign", ...args, "-groups", inputs.group]);
+      run(["sign", ...args, "-groups", inputs.group,
+        ...(inputs.unsafeNetworks ? ["-unsafe-networks", inputs.unsafeNetworks] : [])]);
       run(["verify", "-ca", "ca.crt", "-crt", "identity.crt"]);
     } else {
       run(["ca", ...args]);
@@ -70,7 +80,7 @@ function issue(inputs: CaInputs | LeafInputs): IdentityOutputs {
     if (!fingerprint || !/^[0-9a-f]{64}$/.test(fingerprint)) throw new Error("Invalid Nebula certificate fingerprint");
     return {
       certificate: readFileSync(join(dir, "identity.crt"), "utf8"),
-      privateKey: readFileSync(join(dir, "identity.key"), "utf8"),
+      privateKey: publicKey ? "" : readFileSync(join(dir, "identity.key"), "utf8"),
       fingerprint,
     };
   } finally {
@@ -85,7 +95,7 @@ export class NebulaIdentityProvider<T extends CaInputs | LeafInputs> implements 
   }
 
   async diff(_id: string, previous: T, next: T): Promise<pulumi.dynamic.DiffResult> {
-    const keys = ["certName", "network", "duration", "group", "renewal", "caCertificate", "caPrivateKey"];
+    const keys = ["certName", "network", "duration", "group", "renewal", "unsafeNetworks", "publicKey", "caCertificate", "caPrivateKey"];
     const replaces = keys.filter(key => {
       return next[key as keyof T] !== previous[key as keyof T];
     });

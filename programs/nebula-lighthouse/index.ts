@@ -6,13 +6,14 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { CloudflareApiToken, CloudflareTokenUsage } from "../../src/components/cloudflare-account-token";
-import { lighthouseConfig, nebulaPort, validateNebulaAddresses, validateSshCidrs, type NebulaAddressPlan } from "../../src/components/nebula-config";
+import { lighthouseConfig, nebulaPort, validateNebulaAddresses, validateSshCidrs, nebulaGateways, type NebulaAddressPlan, type NebulaDevice } from "../../src/components/nebula-config";
 import { NebulaCa, NebulaLeaf } from "../../src/providers/nebula/identity";
 import { renderCloudInit } from "./cloud-init";
 
 const config = new pulumi.Config();
 const addresses = config.requireObject<NebulaAddressPlan>("addresses");
-const prefix = validateNebulaAddresses(addresses);
+const devices = config.getObject<NebulaDevice[]>("devices") ?? [];
+const prefix = validateNebulaAddresses(addresses, devices);
 const location = config.require("location");
 const adminCidrs = config.requireSecretObject<string[]>("adminCidrs").apply(cidrs => {
   validateSshCidrs(cidrs);
@@ -65,6 +66,7 @@ function leaf(name: "pantheon" | "romulus" | "lighthouse"): NebulaLeaf {
     group: name === "lighthouse" ? "lighthouse" : "cluster-peer",
     duration: "8760h",
     renewal,
+    ...(name === "lighthouse" ? {} : { unsafeNetworks: nebulaGateways[name].routes.join(",") }),
     caCertificate: ca.certificate,
     caPrivateKey: ca.privateKey,
   });
@@ -73,6 +75,11 @@ function leaf(name: "pantheon" | "romulus" | "lighthouse"): NebulaLeaf {
 const vmIdentity = leaf("lighthouse");
 const pantheon = leaf("pantheon");
 const romulus = leaf("romulus");
+const deviceIdentities = devices.map(device => [device.name, new NebulaLeaf(`${device.name}-device`, {
+  binary, certName: device.name, network: `${device.address}/${prefix}`,
+  group: device.access, duration: "8760h", renewal: device.renewal ?? 0, publicKey: device.publicKey,
+  caCertificate: ca.certificate, caPrivateKey: ca.privateKey,
+})] as const);
 export const endpointHost = config.require("endpointHost");
 export const endpointPort = nebulaPort;
 export const lighthouseOverlayIp = addresses.lighthouse;
@@ -90,6 +97,8 @@ export const pantheonIdentity = peerIdentity(pantheon);
 export const romulusIdentity = peerIdentity(romulus);
 export const pantheonFingerprint = pantheon.fingerprint;
 export const romulusFingerprint = romulus.fingerprint;
+export const deviceCertificates = Object.fromEntries(deviceIdentities.map(([name, identity]) =>
+  [name, { certificate: identity.certificate, fingerprint: identity.fingerprint }]));
 
 let record: cloudflare.DnsRecord | undefined;
 if (hostKey) {
