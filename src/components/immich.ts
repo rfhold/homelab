@@ -270,7 +270,7 @@ export class Immich extends pulumi.ComponentResource {
           containers: {
             main: {
               image: {
-                tag: args.imageTag || "v2.3.1",
+                tag: args.imageTag || "v4.0.1",
               },
               env: {
                 DB_HOSTNAME: args.postgresql.host,
@@ -305,7 +305,7 @@ export class Immich extends pulumi.ComponentResource {
             containers: {
               main: {
                 image: {
-                  tag: args.imageTag || "v2.3.1",
+                  tag: args.imageTag || "v4.0.1",
                 },
                 resources: args.server?.resources,
                 env: {
@@ -335,7 +335,7 @@ export class Immich extends pulumi.ComponentResource {
             containers: {
               main: {
                 image: {
-                  tag: args.imageTag || "v2.3.1",
+                  tag: args.imageTag || "v4.0.1",
                 },
                 resources: mlConfig.resources,
                 env: {

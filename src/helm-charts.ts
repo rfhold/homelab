@@ -320,7 +320,7 @@ export const HELM_CHARTS = {
    */
   IMMICH: {
     chart: "oci://ghcr.io/immich-app/immich-charts/immich",
-    version: "0.10.3",
+    version: "0.14.0",
   } as HelmChartConfig,
 
   /**
