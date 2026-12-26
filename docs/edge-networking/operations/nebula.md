@@ -18,6 +18,8 @@ This procedure describes the [desired overlay](../spec/nebula.md), not live stat
 4. Set each peer's `lighthouseStack` to the fully qualified lighthouse stack name. Preview and apply Pantheon first. Confirm the private A record, ExternalDNS TXT ownership, and both cluster DNS answers. Apply Romulus after both resolvers return the correct address.
 5. From each pod's network namespace, check `nebula0`, authenticated ICMP to the other peer, and public HTTPS egress. Temporarily prevent direct peer UDP for a controlled relay test. Preserve UDP to Hetzner and restore the test restriction after the check. Record each observed egress IP; two pods do not prove two separate WAN links.
 
+A peer update can delete the Deployment before it creates the replacement. Before you apply one, make sure the Pulumi runner does not reach that cluster's API through the same peer. Disconnect Nebula on the runner and use the local network or WireGuard.
+
 ## Enroll a device
 
 1. Generate the key pair on the device. Mobile Nebula shows its public key when you add a site; on a computer, use `nebula-cert keygen`. Never copy the private key off the device.

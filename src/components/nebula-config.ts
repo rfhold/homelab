@@ -23,6 +23,13 @@ export interface NebulaDevice {
   renewal?: number;
 }
 
+export interface NebulaDeviceSite {
+  hostname: string;
+  device: string;
+  address: string;
+  port: number;
+}
+
 interface GatewayService {
   cidr: string;
   proto: "tcp" | "udp";
@@ -108,7 +115,26 @@ export function lighthouseConfig(): object {
   };
 }
 
-export function peerConfig(peer: NebulaPeer, lighthouseIp: string, endpointHost: string, port: number): object {
+export function deviceSitePort(site: NebulaDeviceSite): number {
+  return 20000 + (ipv4Number(site.address) % 256);
+}
+
+export function deviceSiteRules(sites: readonly NebulaDeviceSite[]): string {
+  const ports = sites.map(deviceSitePort);
+  if (new Set(ports).size !== ports.length) throw new Error("Expected one site per device address");
+  return [
+    "*nat",
+    ...sites.map((site, index) =>
+      `-A PREROUTING -i eth0 -p tcp --dport ${ports[index]} -j DNAT --to-destination ${site.address}:${site.port}`),
+    "-A POSTROUTING -o nebula0 -j MASQUERADE",
+    "COMMIT",
+    "",
+  ].join("\n");
+}
+
+export function peerConfig(
+  peer: NebulaPeer, lighthouseIp: string, endpointHost: string, port: number, sites: readonly NebulaDeviceSite[] = [],
+): object {
   const { routes, services } = nebulaGateways[peer];
   return {
     pki: {
@@ -128,7 +154,10 @@ export function peerConfig(peer: NebulaPeer, lighthouseIp: string, endpointHost:
         ...services.map(({ cidr, proto, port }) => ({ port, proto, group: "services", local_cidr: cidr })),
         ...routes.map(route => ({ port: "any", proto: "any", group: "admin", local_cidr: route })),
       ],
-      outbound: [{ port: "any", proto: "icmp", group: "cluster-peer" }],
+      outbound: [
+        { port: "any", proto: "icmp", group: "cluster-peer" },
+        ...sites.map(site => ({ port: site.port, proto: "tcp", host: site.device })),
+      ],
     },
   };
 }

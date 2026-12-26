@@ -2,7 +2,7 @@ import assert = require("node:assert/strict");
 import { test } from "node:test";
 import { parse } from "yaml";
 import { renderCloudInit } from "../../programs/nebula-lighthouse/cloud-init";
-import { lighthouseConfig, nebulaGateways, peerConfig, validateNebulaAddresses, type NebulaDevice } from "./nebula-config";
+import { deviceSitePort, deviceSiteRules, lighthouseConfig, nebulaGateways, peerConfig, validateNebulaAddresses, type NebulaDevice } from "./nebula-config";
 
 test("requires canonical overlay ranges and distinct usable addresses", () => {
   const plan = { cidr: "192.0.2.0/24", lighthouse: "192.0.2.1", pantheon: "192.0.2.2", romulus: "192.0.2.3" };
@@ -39,6 +39,19 @@ test("peer config uses DNS bootstrap and relay and scopes device access", () => 
     assert.deepEqual(inbound.filter(rule => rule.group === "admin" && rule.local_cidr).map(rule => rule.local_cidr),
       nebulaGateways[peer].routes);
   }
+});
+
+test("device sites forward one port to one named device", () => {
+  const site = { hostname: "laptop.example.net", device: "laptop", address: "192.0.2.10", port: 8080 };
+  assert.equal(deviceSitePort(site), 20010);
+  assert.match(deviceSiteRules([site]), /--dport 20010 -j DNAT --to-destination 192\.0\.2\.10:8080\n/);
+  assert.throws(() => deviceSiteRules([site, { ...site, hostname: "other.example.net" }]));
+  const outbound = (sites?: typeof site[]): unknown => (peerConfig("pantheon", "192.0.2.1", "nebula.example.net", 4242, sites) as {
+    firewall: { outbound: unknown };
+  }).firewall.outbound;
+  const ping = { port: "any", proto: "icmp", group: "cluster-peer" };
+  assert.deepEqual(outbound(), [ping]);
+  assert.deepEqual(outbound([site]), [ping, { port: 8080, proto: "tcp", host: "laptop" }]);
 });
 
 test("machine init pins its binary and restricts SSH without private material", () => {

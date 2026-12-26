@@ -19,6 +19,8 @@ Each peer is also a gateway to its own site's private networks. [`nebula-config.
 
 The firewall matches addresses and ports, not hostnames. A `services` device can reach the sign-in page of any site behind a permitted web address, including administrative sites.
 
+Pantheon can also publish one port of a device as a private HTTPS site. Each `deviceSites` entry gives a hostname on the default gateway, which forwards through the peer pod to that device over Nebula. The peer's outbound firewall names the device certificate, and the device must accept the port from `pantheon`. TLS ends at the gateway. Anyone who can reach the gateway can reach the site, so the application must authenticate its users.
+
 Each device generates its own private key. The issuer signs only its public key, so Pulumi state holds no device private key. Devices send only the routed networks through Nebula; other internet traffic stays direct.
 
-Router WireGuard stays enabled as break-glass access that depends on neither cluster nor the lighthouse VM. The router management network is not routed through Nebula. The Plex port forward stays until its remote users have enrolled devices. This phase excludes gateway failover, default routes, proxies, and Agent Gateway changes. The lighthouse and relay share one VM.
+Router WireGuard stays enabled as break-glass access that depends on neither cluster nor the lighthouse VM. The router management network is not routed through Nebula. The Plex port forward stays until its remote users have enrolled devices. This phase excludes gateway failover, default routes, and Agent Gateway changes. The lighthouse and relay share one VM.

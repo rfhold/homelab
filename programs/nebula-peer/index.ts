@@ -2,7 +2,9 @@ import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { createHash } from "node:crypto";
 import { stringify } from "yaml";
-import { peerConfig, peerConfigDir, peerIdentityDir } from "../../src/components/nebula-config";
+import {
+  deviceSitePort, deviceSiteRules, peerConfig, peerConfigDir, peerIdentityDir, type NebulaDeviceSite,
+} from "../../src/components/nebula-config";
 import { DOCKER_IMAGES } from "../../src/docker-images";
 import { withWorkloadLabels } from "../../src/types";
 
@@ -30,6 +32,8 @@ const bootstrap = lighthouse.requireOutput("bootstrapConfigured").apply(value =>
   return value;
 });
 
+const deviceSites = config.getObject<NebulaDeviceSite[]>("deviceSites") ?? [];
+const siteRules: Record<string, string> = deviceSites.length > 0 ? { "device-sites.rules": deviceSiteRules(deviceSites) } : {};
 const selectorLabels = { "app.kubernetes.io/name": "nebula-peer" };
 const workloadLabels = config.getObject<Record<string, Record<string, string>>>("workloadLabels") ?? {};
 const namespace = new k8s.core.v1.Namespace("nebula", {
@@ -39,7 +43,8 @@ const configMap = new k8s.core.v1.ConfigMap("peer-config", {
   metadata: { name: "nebula-config", namespace: namespace.metadata.name },
   data: {
     "config.yml": pulumi.all([lighthouseIp, endpointHost, endpointPort, bootstrap]).apply(([ip, host, port]) =>
-      stringify(peerConfig(peer, ip, host, port))),
+      stringify(peerConfig(peer, ip, host, port, deviceSites))),
+    ...siteRules,
   },
 });
 const secret = new k8s.core.v1.Secret("peer-identity", {
@@ -68,7 +73,7 @@ const deployment = new k8s.apps.v1.Deployment("nebula-peer", {
         annotations: {
           "rholden.dev/nebula-identity": fingerprint,
           "rholden.dev/nebula-config": configMap.data.apply(data =>
-            createHash("sha256").update(data["config.yml"]).digest("hex")),
+            createHash("sha256").update(data["config.yml"] + (data["device-sites.rules"] ?? "")).digest("hex")),
         },
       },
       spec: {
@@ -81,7 +86,14 @@ const deployment = new k8s.apps.v1.Deployment("nebula-peer", {
           args: ["-t", "nat", "-A", "POSTROUTING", "-o", "eth0", "-j", "MASQUERADE"],
           securityContext,
           resources: { requests: { cpu: "10m", memory: "16Mi" }, limits: { memory: "64Mi" } },
-        }],
+        }, ...(deviceSites.length > 0 ? [{
+          name: "device-sites-nat", image: DOCKER_IMAGES.DISTROLESS_IPTABLES.image,
+          command: ["/usr/sbin/iptables-nft-restore"],
+          args: ["--noflush", `${peerConfigDir}/device-sites.rules`],
+          securityContext,
+          resources: { requests: { cpu: "10m", memory: "16Mi" }, limits: { memory: "64Mi" } },
+          volumeMounts: [{ name: "config", mountPath: peerConfigDir, readOnly: true }],
+        }] : [])],
         containers: [{
           name: "nebula", image: DOCKER_IMAGES.NEBULA.image,
           args: ["-config", `${peerConfigDir}/config.yml`],
@@ -102,6 +114,24 @@ const deployment = new k8s.apps.v1.Deployment("nebula-peer", {
     },
   },
 }, withWorkloadLabels({}, workloadLabels["nebula-peer"]));
+
+for (const site of deviceSites) {
+  const name = `${site.device}-site`;
+  const service = new k8s.core.v1.Service(name, {
+    metadata: { name, namespace: namespace.metadata.name },
+    spec: { selector: selectorLabels, ports: [{ name: "http", port: 80, targetPort: deviceSitePort(site) }] },
+  });
+  new k8s.apiextensions.CustomResource(`${name}-route`, {
+    apiVersion: "gateway.networking.k8s.io/v1",
+    kind: "HTTPRoute",
+    metadata: { name, namespace: namespace.metadata.name },
+    spec: {
+      parentRefs: [{ name: "default-gateway", namespace: "ingress", sectionName: "https-0" }],
+      hostnames: [site.hostname],
+      rules: [{ backendRefs: [{ name: service.metadata.name, port: 80 }] }],
+    },
+  });
+}
 
 if (publishPrivateDns) {
   new k8s.core.v1.Service("lighthouse-dns-source", {
