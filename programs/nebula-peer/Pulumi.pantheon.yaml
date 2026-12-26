@@ -22,6 +22,7 @@ config:
       device: robert-vulkan
       address: 10.77.77.14
       port: 49374
+  nebula-peer:homeAddress: 172.16.3.69
   nebula-peer:publishPrivateDns: "true"
   nebula-peer:lighthouseStack: organization/nebula-lighthouse/hetzner
 encryptionsalt: v1:hUQ+2yuy3BA=:v1:NJD/ygh23qfGXLj2:hIQXfmZC+w0EfURTZPOFmYWIUqEW2w==

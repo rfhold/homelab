@@ -54,6 +54,19 @@ test("device sites forward one port to one named device", () => {
   assert.deepEqual(outbound([site]), [ping, { port: 8080, proto: "tcp", host: "laptop" }]);
 });
 
+test("a home address gives the peer one fixed, advertised port", () => {
+  const network = (homeAddress?: string): unknown => {
+    const { listen, lighthouse } = peerConfig("romulus", "192.0.2.1", "nebula.example.net", 4242, [], homeAddress) as Record<string, unknown>;
+    return { listen, lighthouse };
+  };
+  assert.deepEqual(network(), { listen: { host: "0.0.0.0", port: 0 }, lighthouse: { hosts: ["192.0.2.1"] } });
+  assert.deepEqual(network("198.51.100.5"), {
+    listen: { host: "0.0.0.0", port: 4242 },
+    lighthouse: { hosts: ["192.0.2.1"], advertise_addrs: ["198.51.100.5:4242"] },
+  });
+  assert.throws(() => network("gateway.example.net"));
+});
+
 test("machine init pins its binary and restricts SSH without private material", () => {
   const key = "ssh-ed25519 AAAATEST fixture";
   const init = renderCloudInit(["192.0.2.4/32"], key);

@@ -3,7 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import { createHash } from "node:crypto";
 import { stringify } from "yaml";
 import {
-  deviceSitePort, deviceSiteRules, peerConfig, peerConfigDir, peerIdentityDir, type NebulaDeviceSite,
+  deviceSitePort, deviceSiteRules, nebulaPort, peerConfig, peerConfigDir, peerIdentityDir, type NebulaDeviceSite,
 } from "../../src/components/nebula-config";
 import { DOCKER_IMAGES } from "../../src/docker-images";
 import { withWorkloadLabels } from "../../src/types";
@@ -33,6 +33,7 @@ const bootstrap = lighthouse.requireOutput("bootstrapConfigured").apply(value =>
 });
 
 const deviceSites = config.getObject<NebulaDeviceSite[]>("deviceSites") ?? [];
+const homeAddress = config.get("homeAddress");
 const siteRules: Record<string, string> = deviceSites.length > 0 ? { "device-sites.rules": deviceSiteRules(deviceSites) } : {};
 const selectorLabels = { "app.kubernetes.io/name": "nebula-peer" };
 const workloadLabels = config.getObject<Record<string, Record<string, string>>>("workloadLabels") ?? {};
@@ -43,7 +44,7 @@ const configMap = new k8s.core.v1.ConfigMap("peer-config", {
   metadata: { name: "nebula-config", namespace: namespace.metadata.name },
   data: {
     "config.yml": pulumi.all([lighthouseIp, endpointHost, endpointPort, bootstrap]).apply(([ip, host, port]) =>
-      stringify(peerConfig(peer, ip, host, port, deviceSites))),
+      stringify(peerConfig(peer, ip, host, port, deviceSites, homeAddress))),
     ...siteRules,
   },
 });
@@ -114,6 +115,21 @@ const deployment = new k8s.apps.v1.Deployment("nebula-peer", {
     },
   },
 }, withWorkloadLabels({}, workloadLabels["nebula-peer"]));
+
+if (homeAddress) {
+  new k8s.core.v1.Service("home-endpoint", {
+    metadata: {
+      name: "nebula-home", namespace: namespace.metadata.name,
+      annotations: { "metallb.io/loadBalancerIPs": homeAddress },
+    },
+    spec: {
+      type: "LoadBalancer",
+      allocateLoadBalancerNodePorts: false,
+      selector: selectorLabels,
+      ports: [{ name: "nebula", port: nebulaPort, targetPort: nebulaPort, protocol: "UDP" }],
+    },
+  });
+}
 
 for (const site of deviceSites) {
   const name = `${site.device}-site`;

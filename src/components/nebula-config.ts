@@ -134,15 +134,20 @@ export function deviceSiteRules(sites: readonly NebulaDeviceSite[]): string {
 
 export function peerConfig(
   peer: NebulaPeer, lighthouseIp: string, endpointHost: string, port: number, sites: readonly NebulaDeviceSite[] = [],
+  homeAddress?: string,
 ): object {
   const { routes, services } = nebulaGateways[peer];
+  if (homeAddress !== undefined && !isIPv4(homeAddress)) throw new Error("Expected an IPv4 home address");
   return {
     pki: {
       ca: `${peerIdentityDir}/ca.crt`, cert: `${peerIdentityDir}/host.crt`, key: `${peerIdentityDir}/host.key`,
     },
     static_host_map: { [lighthouseIp]: [`${endpointHost}:${port}`] },
-    lighthouse: { hosts: [lighthouseIp] },
-    listen: { host: "0.0.0.0", port: 0 },
+    lighthouse: {
+      hosts: [lighthouseIp],
+      ...(homeAddress ? { advertise_addrs: [`${homeAddress}:${nebulaPort}`] } : {}),
+    },
+    listen: { host: "0.0.0.0", port: homeAddress ? nebulaPort : 0 },
     punchy: { punch: true },
     relay: { relays: [lighthouseIp], use_relays: true },
     tun: { dev: "nebula0" },
