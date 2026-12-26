@@ -92,7 +92,7 @@ const providers: AgentGatewayProviderConfig[] = ([
   }, "gateway.skysquid.net")),
   provider("vllm-local-embedding", { host: "qwen3-embedding.vllm.svc.cluster.local", port: 8000, openai: {} }, aliases(embeddingAliases, undefined, embeddingRoutes)),
   provider("llama-cpp-local-small", { host: "qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local", port: 8000, openai: {} }, aliases(smallAliases)),
-  provider("llama-cpp-vulkan", { host: "vulkan.holdenitdown.net", port: 8000, openai: {} }, aliases(mediumAliases)),
+  provider("llama-cpp-vulkan", { host: "vulkan-lan.holdenitdown.net", port: 8000, openai: {} }, aliases(mediumAliases)),
 ] as AgentGatewayProviderConfig[]).map((config) => ({
   ...config,
   ...(["chutes", "cerebras", "llama-cpp-local-small", "llama-cpp-vulkan"].includes(config.name)
@@ -166,7 +166,7 @@ describe("Agent Gateway config", () => {
     assert.equal(routes.bifrost.backends[0].ai.hostOverride, "gateway.skysquid.net:443");
     assert.equal(routes["vllm-local-embedding"].backends[0].ai.hostOverride, "qwen3-embedding.vllm.svc.cluster.local:8000");
     assert.equal(routes["llama-cpp-local-small"].backends[0].ai.hostOverride, "qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000");
-    assert.equal(routes["llama-cpp-vulkan"].backends[0].ai.hostOverride, "vulkan.holdenitdown.net:8000");
+    assert.equal(routes["llama-cpp-vulkan"].backends[0].ai.hostOverride, "vulkan-lan.holdenitdown.net:8000");
     assert.equal(routes.cerebras.backends[0].policies.backendTLS?.hostname, "api.cerebras.ai");
     assert.equal(routes.bifrost.backends[0].policies.backendTLS?.hostname, "gateway.skysquid.net");
     assert.deepEqual(
@@ -280,7 +280,7 @@ describe("Agent Gateway config", () => {
     assert.equal(providerValues.cerebras.defaults.tls.hostname, "api.cerebras.ai");
     assert.equal(providerValues["vllm-local-embedding"].params.baseUrl, "http://qwen3-embedding.vllm.svc.cluster.local:8000/v1");
     assert.equal(providerValues["llama-cpp-local-small"].params.baseUrl, "http://qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000/v1");
-    assert.equal(providerValues["llama-cpp-vulkan"].params.baseUrl, "http://vulkan.holdenitdown.net:8000/v1");
+    assert.equal(providerValues["llama-cpp-vulkan"].params.baseUrl, "http://vulkan-lan.holdenitdown.net:8000/v1");
     assert.equal(
       providerValues.codex.defaults.transformation.model,
       'llmRequest.model.stripPrefix("codex/")'
@@ -369,7 +369,7 @@ describe("Agent Gateway config", () => {
     const configuredProviders: AgentGatewayProviderConfig[] = stack.config["agent-gateway:providers"];
     const vulkan = configuredProviders.find(({ name }) => name === "llama-cpp-vulkan");
     assert.ok(vulkan);
-    assert.deepEqual(vulkan.provider, { host: "vulkan.holdenitdown.net", port: 8000, openai: {} });
+    assert.deepEqual(vulkan.provider, { host: "vulkan-lan.holdenitdown.net", port: 8000, openai: {} });
     assert.deepEqual(vulkan.policies, aliases(mediumAliases));
     assert.deepEqual(generateAgentGatewayModelResources([vulkan]), [{
       id: "local-medium",
@@ -549,7 +549,7 @@ describe("Agent Gateway config", () => {
     );
     const vulkan = generateAgentGatewayProviderResources(configuredProviders).find(({ id }) => id === "vllm-vulkan-embedding");
     assert.deepEqual(vulkan?.value, {
-      name: "vllm-vulkan-embedding", provider: { custom: { formats: [{ type: "embeddings" }] } }, params: { baseUrl: "http://vulkan.holdenitdown.net:8001/v1" },
+      name: "vllm-vulkan-embedding", provider: { custom: { formats: [{ type: "embeddings" }] } }, params: { baseUrl: "http://vulkan-lan.holdenitdown.net:8001/v1" },
     });
     assert.deepEqual(
       generateAgentGatewayProviderResources(configuredProviders.filter(({ name }) =>

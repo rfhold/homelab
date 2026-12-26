@@ -14,6 +14,15 @@ config:
     - name: holdenitdown.net
     - name: rholden.dev
     - name: rholden.me
+  dns:addressRecords:
+    - name: macbook.holdenitdown.net
+      address: 10.77.77.10
+    - name: thinkpad.holdenitdown.net
+      address: 10.77.77.13
+    - name: vulkan.holdenitdown.net
+      address: 10.77.77.14
+    - name: vulkan-lan.holdenitdown.net
+      address: 172.16.1.43
   dns:publicForwardDomains:
     - artifacts.rholden.dev
     - faktory.rholden.dev

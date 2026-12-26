@@ -67,9 +67,9 @@ Client-facing LLM routing MUST use Agent Gateway and MUST NOT require a LiteLLM 
 | `bifrost` | OpenAI-compatible TLS endpoint `gateway.skysquid.net:443/openai/v1` with the gateway-held Bifrost credential | Remove only `bifrost/` | Historical `/openai/v1/chat/completions` and passthrough |
 | `bifrost-anthropic` | Native Anthropic TLS endpoint `gateway.skysquid.net:443/anthropic/v1` with the gateway-held Bifrost credential | Remove only `bifrost-anthropic/` | Unsupported; first-class only |
 | `vllm-local-embedding` | OpenAI-compatible Athena endpoint `qwen3-embedding.vllm.svc.cluster.local:8000` | Internal target `local-embedding-athena` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Historical embeddings, models, and passthrough |
-| `vllm-vulkan-embedding` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8001` | Internal target `local-embedding-vulkan` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Unsupported with virtual configuration |
+| `vllm-vulkan-embedding` | OpenAI-compatible endpoint `vulkan-lan.holdenitdown.net:8001` | Internal target `local-embedding-vulkan` for virtual `local-embedding`, with upstream `Qwen/Qwen3-Embedding-0.6B` | Unsupported with virtual configuration |
 | `llama-cpp-local-small` | OpenAI-compatible endpoint `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` | Internal target `local-small-mars` for virtual `local-small`, upstream `ternary-bonsai-2.5-27b-heretic` | Historical chat completions, models, and passthrough |
-| `llama-cpp-vulkan` | OpenAI-compatible endpoint `vulkan.holdenitdown.net:8000` | Map `local-medium` to `qwen4-35b-a3b` | Chat completions, models, and passthrough |
+| `llama-cpp-vulkan` | OpenAI-compatible endpoint `vulkan-lan.holdenitdown.net:8000` | Map `local-medium` to `qwen4-35b-a3b` | Chat completions, models, and passthrough |
 
 The Codex provider MUST preserve these exact client-to-upstream aliases alongside `codex/*`:
 
@@ -401,7 +401,7 @@ Before the Agent Gateway destroy, separately authorized work in each workload re
 
 ### Requirement: Standalone Backend Ownership
 
-Active local model routing MUST target the corresponding standalone vLLM or llama.cpp Service, except the Vulkan targets. Vulkan uses `vulkan.holdenitdown.net` ports `8000` for `local-medium`, `8001` for embeddings, and `8002` for Qwen. Active local model routing MUST NOT depend on the legacy `ai-inference` namespace, its model Services, or a rollback-only model Service.
+Active local model routing MUST target the corresponding standalone vLLM or llama.cpp Service, except the Vulkan targets. Vulkan uses `vulkan-lan.holdenitdown.net` ports `8000` for `local-medium`, `8001` for embeddings, and `8002` for Qwen. Active local model routing MUST NOT depend on the legacy `ai-inference` namespace, its model Services, or a rollback-only model Service.
 
 #### Scenario: Local backends are rendered
 
@@ -489,13 +489,13 @@ Agent Gateway's local model inventory MUST expose only `local-embedding`, `local
 
 | Client alias | Upstream model | Target |
 | --- | --- | --- |
-| `local-embedding` | `Qwen/Qwen3-Embedding-0.6B` | Equal-priority Athena `qwen3-embedding.vllm.svc.cluster.local:8000` and Vulkan `vulkan.holdenitdown.net:8001` |
+| `local-embedding` | `Qwen/Qwen3-Embedding-0.6B` | Equal-priority Athena `qwen3-embedding.vllm.svc.cluster.local:8000` and Vulkan `vulkan-lan.holdenitdown.net:8001` |
 | `local-small` | `ternary-bonsai-2.5-27b-heretic` | Mars `qwen3-8-27b-llama-cpp.llama-cpp.svc.cluster.local:8000` |
-| `local-medium` | `qwen4-35b-a3b` | `vulkan.holdenitdown.net:8000` |
+| `local-medium` | `qwen4-35b-a3b` | `vulkan-lan.holdenitdown.net:8000` |
 
 The Mars `local-small` target supports text and image inputs through the model repository's `Q8_0` projector. This contract does not promise video support. Its [standalone inference contract](standalone-inference.md#requirement-request-controlled-reasoning) defines reasoning off by default, explicit request enablement, and optional token budgets. Gateway policies MUST NOT force reasoning or duplicate backend sampling defaults.
 
-The `local-medium` provider MUST retain identity `llama-cpp-vulkan`. Its stack input MUST retain OpenAI-compatible plaintext host and port configuration with `upstreamFormats: [completions]`. Its first-class representation MUST use custom `completions` with `baseUrl: http://vulkan.holdenitdown.net:8000/v1`. Its legacy route representation MUST provide chat completions, models, and passthrough. Its first-class representation MUST use Agent Gateway's fixed LLM route surface. Agent Gateway does not check this static provider's reachability or protocol compatibility. It does not withdraw the provider when unavailable. The old model-specific embedding, Gemma, and GPT-OSS aliases and providers MUST be absent. The rollback-only Qwen3.6 llama.cpp Service and Qwen3.8 FP8 vLLM Service MUST NOT appear in the model inventory. Agent Gateway MUST NOT advertise the retired self-hosted model `zai-org/GLM-4.7-Flash`. This exclusion does not apply to the external Chutes model `chutes/zai-org/GLM-5-TEE`.
+The `local-medium` provider MUST retain identity `llama-cpp-vulkan`. Its stack input MUST retain OpenAI-compatible plaintext host and port configuration with `upstreamFormats: [completions]`. Its first-class representation MUST use custom `completions` with `baseUrl: http://vulkan-lan.holdenitdown.net:8000/v1`. Its legacy route representation MUST provide chat completions, models, and passthrough. Its first-class representation MUST use Agent Gateway's fixed LLM route surface. Agent Gateway does not check this static provider's reachability or protocol compatibility. It does not withdraw the provider when unavailable. The old model-specific embedding, Gemma, and GPT-OSS aliases and providers MUST be absent. The rollback-only Qwen3.6 llama.cpp Service and Qwen3.8 FP8 vLLM Service MUST NOT appear in the model inventory. Agent Gateway MUST NOT advertise the retired self-hosted model `zai-org/GLM-4.7-Flash`. This exclusion does not apply to the external Chutes model `chutes/zai-org/GLM-5-TEE`.
 
 #### Scenario: Stable local aliases are rendered
 
@@ -506,7 +506,7 @@ The `local-medium` provider MUST retain identity `llama-cpp-vulkan`. Its stack i
 - And `local-embedding` selects between its two internal targets
 - And `local-small` selects only its internal Mars target with upstream `ternary-bonsai-2.5-27b-heretic`
 - And Mars preserves its provider, Service hostname, and text and image support
-- And `local-medium` maps to `qwen4-35b-a3b` at `vulkan.holdenitdown.net:8000` through provider `llama-cpp-vulkan`
+- And `local-medium` maps to `qwen4-35b-a3b` at `vulkan-lan.holdenitdown.net:8000` through provider `llama-cpp-vulkan`
 - And the static `llama-cpp-vulkan` provider has no configured reachability check, protocol compatibility check, or health-aware withdrawal
 
 #### Scenario: Retired self-hosted GLM is excluded

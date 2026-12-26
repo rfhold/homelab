@@ -160,6 +160,45 @@ export async function matchesForwarderZone(
     active[0].rData.dnssecValidation === false;
 }
 
+export interface TechnitiumAddress {
+  address: string;
+  ttl: number;
+}
+
+export async function getAddressRecords(
+  config: TechnitiumClientConfig,
+  zone: string,
+  domain: string,
+): Promise<TechnitiumAddress[]> {
+  const { records } = await apiGet<{
+    records: Array<{ name: string; type: string; ttl: number; disabled: boolean; rData?: { ipAddress?: string } }>;
+  }>(config, "/api/zones/records/get", { zone, domain });
+  return records
+    .filter(record => record.type === "A" && record.name === domain && !record.disabled)
+    .map(record => ({ address: record.rData?.ipAddress ?? "", ttl: record.ttl }));
+}
+
+export async function setAddressRecord(
+  config: TechnitiumClientConfig,
+  zone: string,
+  domain: string,
+  address: string,
+  ttl: number,
+): Promise<void> {
+  await apiGet(config, "/api/zones/records/add", {
+    zone, domain, type: "A", ipAddress: address, ttl: String(ttl), overwrite: "true",
+  });
+}
+
+export async function deleteAddressRecord(
+  config: TechnitiumClientConfig,
+  zone: string,
+  domain: string,
+  address: string,
+): Promise<void> {
+  await apiGet(config, "/api/zones/records/delete", { zone, domain, type: "A", ipAddress: address });
+}
+
 export async function deleteZone(
   config: TechnitiumClientConfig,
   zone: string,

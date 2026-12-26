@@ -3,6 +3,7 @@ import * as random from "@pulumi/random";
 import * as k8s from "@pulumi/kubernetes";
 import { TechnitiumDns, TechnitiumDnsArgs } from "../components/technitium-dns";
 import {
+  TechnitiumAddressRecord,
   TechnitiumZone,
   TechnitiumTsigKey,
   TechnitiumZoneOptions,
@@ -18,6 +19,11 @@ import { WorkloadLabelArgs, withWorkloadLabels } from "../types";
 export interface DnsZoneConfig {
   name: string;
   type?: "Primary" | "Secondary" | "Forwarder" | "Stub";
+}
+
+export interface DnsAddressRecordConfig {
+  name: string;
+  address: string;
 }
 
 export interface DnsClusterConfig {
@@ -40,6 +46,7 @@ export interface DnsModuleArgs extends WorkloadLabelArgs {
   namespace: pulumi.Input<string>;
   technitiumDns: Omit<TechnitiumDnsArgs, "namespace">;
   zones?: DnsZoneConfig[];
+  addressRecords?: DnsAddressRecordConfig[];
   publicForwardDomains?: string[];
   publicForwarder?: string;
   blocklists?: string[];
@@ -160,6 +167,8 @@ export class DnsModule extends pulumi.ComponentResource {
     const zones = args.zones ?? [];
     const clusterDeps = clusterResource ? [clusterResource] : [];
 
+    const zoneResources = new Map<string, TechnitiumZone>();
+
     zones.forEach(zone => {
       const zoneResource = new TechnitiumZone(`${name}-zone-${zone.name}`, {
         serverUrl: connection.webUiUrl,
@@ -167,6 +176,8 @@ export class DnsModule extends pulumi.ComponentResource {
         zoneName: zone.name,
         zoneType: zone.type ?? "Primary",
       }, { parent: this, dependsOn: [this.technitiumDns.deployment, ...clusterDeps] });
+
+      zoneResources.set(zone.name, zoneResource);
 
       const policies: UpdateSecurityPolicy[] = [
         { tsigKeyName: "external-dns", domain: zone.name, allowedTypes: ["ANY"] },
@@ -183,6 +194,21 @@ export class DnsModule extends pulumi.ComponentResource {
         catalog: clusterCatalogZone,
       }, { parent: this, dependsOn: [zoneResource, tsigKey, ...clusterDeps] });
     });
+
+    for (const record of args.addressRecords ?? []) {
+      const zone = [...zoneResources.keys()].find(zoneName => record.name.endsWith(`.${zoneName}`));
+      if (!zone) {
+        throw new Error(`Address record must be a child of a managed zone: ${record.name}`);
+      }
+      new TechnitiumAddressRecord(`${name}-address-${record.name}`, {
+        serverUrl: connection.webUiUrl,
+        adminPassword: connection.adminPassword,
+        zoneName: zone,
+        domain: record.name,
+        address: record.address,
+        ttl: 300,
+      }, { parent: this, dependsOn: [zoneResources.get(zone)!] });
+    }
 
     const publicDomains = args.publicForwardDomains ?? [];
     if (publicDomains.length > 0) {

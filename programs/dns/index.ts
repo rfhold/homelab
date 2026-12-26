@@ -1,6 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as k8s from "@pulumi/kubernetes";
-import { DnsModule, DnsZoneConfig, DnsClusterConfig, DnsClusterSecondaryConfig } from "../../src/modules/dns";
+import { DnsModule, DnsAddressRecordConfig, DnsZoneConfig, DnsClusterConfig, DnsClusterSecondaryConfig } from "../../src/modules/dns";
 
 const config = new pulumi.Config();
 
@@ -53,6 +53,7 @@ const technitiumDnsConfig = config.requireObject<{
 }>("technitiumDns");
 
 const zones = config.getObject<DnsZoneConfig[]>("zones") ?? [];
+const addressRecords = config.getObject<DnsAddressRecordConfig[]>("addressRecords");
 const publicForwardDomains = config.getObject<string[]>("publicForwardDomains");
 const blocklists = config.getObject<string[]>("blocklists") ?? [];
 const dnssecValidation = config.getBoolean("dnssecValidation");
@@ -125,6 +126,7 @@ const dns = new DnsModule("dns", {
     adminPassword: clusterAdminPassword,
   },
   zones,
+  addressRecords,
   ...(publicForwardDomains?.length ? {
     publicForwardDomains,
     publicForwarder: config.require("publicForwarder"),

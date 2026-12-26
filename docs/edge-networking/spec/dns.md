@@ -26,6 +26,18 @@ The primary catalog zone `cluster-catalog.dns.holdenitdown.net` MUST allow zone 
 - When the primary evaluates transfer authorization
 - Then the catalog transfer is allowed without requiring the request source to equal `172.16.3.8`
 
+### Requirement: Device Address Records
+
+The Romulus primary MUST own each A record in `dns:addressRecords`. A device that roams between networks SHOULD use its Nebula address, which stays the same on wired, wireless, and outside networks. Such a name works only for clients connected to Nebula. ExternalDNS MUST NOT publish the same names.
+
+A device that serves the clusters over the home network MUST have a second name for its home address. Cluster workloads MUST use that name, because cluster traffic does not use Nebula. Vulkan uses `vulkan-lan.holdenitdown.net` for the model gateway.
+
+#### Scenario: A roaming device changes networks
+
+- Given the device and its client are both connected to Nebula
+- When the device moves from the home network to another one
+- Then its name keeps resolving to the same reachable address
+
 ### Requirement: Public DNS Forwarding
 
 The Romulus primary MUST create a conditional forwarder zone for each child name in `dns:publicForwardDomains`. Each zone MUST use `dns:publicForwarder` and join the cluster catalog for replication to Pantheon. The forwarder zones MUST NOT receive ExternalDNS update policies. The parent zones remain authoritative for names outside the configured child zones.

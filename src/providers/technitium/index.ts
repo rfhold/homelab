@@ -1,6 +1,9 @@
 export { TechnitiumZone } from "./zone";
 export type { TechnitiumZoneResourceInputs } from "./zone";
 
+export { TechnitiumAddressRecord } from "./address-record";
+export type { TechnitiumAddressRecordResourceInputs } from "./address-record";
+
 export { TechnitiumTsigKey } from "./tsig-key";
 export type { TechnitiumTsigKeyResourceInputs, TsigAlgorithm } from "./tsig-key";
 

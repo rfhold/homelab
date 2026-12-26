@@ -201,7 +201,7 @@ config:
     - name: vllm-vulkan-embedding
       upstreamFormats: [embeddings]
       provider:
-        host: vulkan.holdenitdown.net
+        host: vulkan-lan.holdenitdown.net
         port: 8001
         openai: {}
       modelSettings:
@@ -244,7 +244,7 @@ config:
     - name: llama-cpp-vulkan
       upstreamFormats: [completions]
       provider:
-        host: vulkan.holdenitdown.net
+        host: vulkan-lan.holdenitdown.net
         port: 8000
         openai: {}
       policies:
