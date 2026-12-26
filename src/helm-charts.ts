@@ -102,6 +102,12 @@ export const HELM_CHARTS = {
    * Rook Ceph - Cloud-native storage operator for Kubernetes
    * @see https://rook.io/
    */
+  CEPH_CSI_DRIVERS: {
+    chart: "ceph-csi-drivers",
+    version: "1.1.1",
+    repository: "https://ceph.github.io/ceph-csi-operator",
+  } as HelmChartConfig,
+
   ROOK_CEPH: {
     chart: "rook-ceph",
     version: "v1.17.5",

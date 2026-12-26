@@ -50,6 +50,8 @@ export interface RookCephClusterArgs {
   namespace: pulumi.Input<string>;
   /** Ceph container image to use */
   cephImage?: pulumi.Input<string>;
+  rookMgrEnabled?: pulumi.Input<boolean>;
+  cephxKeyGeneration?: number;
   /** Host path for storing cluster data */
   dataDirHostPath?: pulumi.Input<string>;
   /** Storage configuration for the cluster */
@@ -135,7 +137,7 @@ export class RookCephCluster extends pulumi.ComponentResource {
             modules: [
               {
                 name: "rook",
-                enabled: true,
+                enabled: args.rookMgrEnabled ?? true,
               },
               {
                 name: "prometheus",
@@ -148,6 +150,14 @@ export class RookCephCluster extends pulumi.ComponentResource {
           },
           resources: args.resources,
           cephConfig: args.cephConfig,
+          security: args.cephxKeyGeneration === undefined ? undefined : {
+            cephx: {
+              daemon: {
+                keyRotationPolicy: "KeyGeneration",
+                keyGeneration: args.cephxKeyGeneration,
+              },
+            },
+          },
           storage: this.buildStorageSpec(args.storage),
           placement: args.monNodeAffinity || args.osdTolerations || args.monCount === 1 || args.mgrCount === 1 ? {
             mon: args.monNodeAffinity ? {

@@ -8,6 +8,9 @@ const config = new pulumi.Config();
 
 interface CephClusterConfig {
   clusterName: string;
+  cephImage?: string;
+  rookMgrEnabled?: boolean;
+  cephxKeyGeneration?: number;
   monitorCount: number;
   mgrCount?: number;
   allowMultipleMonPerNode?: boolean;
@@ -48,10 +51,16 @@ const storage = new StorageModule("storage", {
   namespace: namespace.metadata.name,
   workloadLabels: workloadLabels["storage"],
   storageImplementation: StorageImplementation.ROOK_CEPH,
+  rookVersion: config.get("rook-version"),
+  csiDriversVersion: config.get("csi-drivers-version"),
+  csiPluginTag: config.get("csi-plugin-tag"),
 
   // Ceph cluster configuration from stack config
   cephCluster: {
     clusterName: cephClusterConfig.clusterName,
+    cephImage: cephClusterConfig.cephImage,
+    rookMgrEnabled: cephClusterConfig.rookMgrEnabled,
+    cephxKeyGeneration: cephClusterConfig.cephxKeyGeneration,
     storage: cephClusterConfig.storage,
     resources: cephClusterConfig.resources,
     cephConfig: cephClusterConfig.cephConfig,
@@ -74,7 +83,7 @@ const storage = new StorageModule("storage", {
   ingress: ingressConfig,
 
   // Toolbox configuration from stack config
-  toolbox: toolboxConfig,
+  toolbox: { image: cephClusterConfig.cephImage, ...toolboxConfig },
 
   // CSI plugin tolerations from stack config
   csiPluginTolerations: csiPluginTolerations,
