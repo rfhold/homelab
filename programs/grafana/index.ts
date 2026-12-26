@@ -1,8 +1,10 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as k8s from "@pulumi/kubernetes";
 import { GrafanaStack, ObjectStorageImplementation } from "../../src/modules/grafana-stack";
+import { getStackOutput } from "../../src/adapters/stack-reference";
 
 const config = new pulumi.Config("grafana");
+const akvoradoStack = { organization: pulumi.getOrganization(), project: "akvorado", stack: "pantheon" };
 
 interface IngressConfig {
   enabled: boolean;
@@ -221,6 +223,7 @@ const grafanaStack = new GrafanaStack("grafana-stack", {
       "grafana-lokiexplore-app@2.4.0",
       "grafana-metricsdrilldown-app@2.3.0",
       "grafana-pyroscope-app@2.2.0",
+      "grafana-clickhouse-datasource@4.26.0",
     ],
     disabledPlugins: "elasticsearch,zipkin,grafana-advisor-app",
     alertingHa: {
@@ -240,6 +243,10 @@ const grafanaStack = new GrafanaStack("grafana-stack", {
     memoryLimit: resourceConfig.limits.memory,
     cpuLimit: resourceConfig.limits.cpu,
     ...(imageRendererConfig && { imageRenderer: imageRendererConfig }),
+  },
+  clickhouseFlow: {
+    host: "clickhouse-akvorado.akvorado.svc.cluster.local",
+    password: getStackOutput<string>(akvoradoStack, "grafanaClickhousePassword"),
   },
   mimir: {
     ...(mimirConfig?.limits && { limits: mimirConfig.limits }),

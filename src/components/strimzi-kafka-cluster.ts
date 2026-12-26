@@ -222,6 +222,17 @@ export class StrimziKafkaCluster extends pulumi.ComponentResource {
     const replicas = args.replicas ?? 3;
     const minInSyncReplicas = pulumi.output(replicas).apply(value => Math.max(1, value - 1));
     const metricsEnabled = args.metrics?.enabled ?? false;
+    const nodeAffinity = args.nodeSelector && pulumi.output(args.nodeSelector).apply(selector => ({
+      nodeAffinity: {
+        requiredDuringSchedulingIgnoredDuringExecution: {
+          nodeSelectorTerms: [{
+            matchExpressions: Object.entries(selector).map(([key, value]) => ({
+              key, operator: "In", values: [value],
+            })),
+          }],
+        },
+      },
+    }));
 
     if (metricsEnabled) {
       this.metricsConfig = new k8s.core.v1.ConfigMap(`${name}-metrics`, {
@@ -270,7 +281,7 @@ export class StrimziKafkaCluster extends pulumi.ComponentResource {
             template: {
               pod: {
                 ...(args.tolerations && { tolerations: args.tolerations }),
-                ...(args.nodeSelector && { nodeSelector: args.nodeSelector }),
+                ...(nodeAffinity && { affinity: nodeAffinity }),
               },
             },
           }),
@@ -348,17 +359,27 @@ export class StrimziKafkaCluster extends pulumi.ComponentResource {
           entityOperator: {
             topicOperator: {},
             userOperator: {},
+            ...((args.tolerations || args.nodeSelector) && {
+              template: {
+                pod: {
+                  ...(args.tolerations && { tolerations: args.tolerations }),
+                  ...(nodeAffinity && { affinity: nodeAffinity }),
+                },
+              },
+            }),
           },
           ...(metricsEnabled && {
             kafkaExporter: {
               topicRegex: ".*",
               groupRegex: ".*",
               template: {
-                pod: {
-                  metadata: {
-                    annotations: metricsAnnotations("strimzi-kafka-exporter", "9404"),
+                  pod: {
+                    metadata: {
+                      annotations: metricsAnnotations("strimzi-kafka-exporter", "9404"),
+                    },
+                    ...(args.tolerations && { tolerations: args.tolerations }),
+                    ...(nodeAffinity && { affinity: nodeAffinity }),
                   },
-                },
               },
             },
           }),

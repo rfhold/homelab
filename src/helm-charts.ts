@@ -53,6 +53,11 @@ export function createHelmChartArgs(
  * Helm chart configurations for all components
  */
 export const HELM_CHARTS = {
+  ALTINITY_CLICKHOUSE_OPERATOR: {
+    chart: "altinity-clickhouse-operator",
+    version: "0.26.3",
+    repository: "https://helm.altinity.com",
+  } as HelmChartConfig,
   /**
    * MetalLB - Load balancer for bare metal Kubernetes clusters
    * @see https://metallb.universe.tf/

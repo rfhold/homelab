@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "uid": "akvorado-destination-fanout",
+    "folderUid": "network"
+  },
+  "options": {
+    "overwrite": true
+  },
+  "spec": {
+    "annotations": {
+      "description": "Internal source {{ $labels.source }} contacted {{ printf \"%.0f\" $value }} distinct unclassified destinations in 10 minutes. Inspect Akvorado flows before interpreting them as external traffic.",
+      "summary": "Unusual destination fan-out in exported CCR flows."
+    },
+    "execErrState": "Error",
+    "expressions": {
+      "A": "{\"model\":{\"datasource\":{\"type\":\"grafana-clickhouse-datasource\",\"uid\":\"akvorado-clickhouse\"},\"editorType\":\"sql\",\"pluginVersion\":\"4.26.0\",\"rawSql\":\"SELECT toString(SrcAddr) AS source, uniqExact(DstAddr) AS value FROM default.flows WHERE $__timeFilter(TimeReceived) AND TimeReceived >= now() - INTERVAL 10 MINUTE AND ExporterName = 'ccr2004' AND SrcNetRole IN ('internal', 'host', 'service') AND DstNetRole = '' GROUP BY SrcAddr HAVING value > 250 ORDER BY value DESC LIMIT 20\",\"refId\":\"A\"},\"datasource_uid\":\"akvorado-clickhouse\",\"query_type\":\"\",\"relative_time_range\":{\"from\":\"15m0s\",\"to\":\"0s\"}}",
+      "B": "{\"model\":{\"datasource\":{\"type\":\"__expr__\",\"uid\":\"__expr__\"},\"expression\":\"A\",\"intervalMs\":1000,\"maxDataPoints\":1000,\"refId\":\"B\",\"reducer\":\"last\",\"settings\":{\"mode\":\"dropNN\"},\"type\":\"reduce\"},\"source\":true,\"datasource_uid\":\"__expr__\",\"query_type\":\"\"}"
+    },
+    "for": "5m0s",
+    "labels": {
+      "severity": "warning"
+    },
+    "noDataState": "Ok",
+    "title": "AkvoradoDestinationFanout",
+    "trigger": {
+      "interval": "1m"
+    }
+  }
+}

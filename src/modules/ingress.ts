@@ -163,6 +163,8 @@ export interface IngressModuleArgs extends WorkloadLabelArgs {
   /** L2 advertisement configurations for VLAN support */
   l2Advertisements?: L2AdvertisementConfig[];
 
+  metalLbSpeakerTolerations?: pulumi.Input<k8s.types.input.core.v1.Toleration[]>;
+
   /** Traefik ingress controller configuration */
   traefik?: {
     /** Service type for Traefik (LoadBalancer, NodePort, ClusterIP) */
@@ -458,6 +460,7 @@ export class IngressModule extends pulumi.ComponentResource {
         // Deploy MetalLB Helm chart
         this.metalLb = new MetalLb(`${name}-lb`, {
           namespace: args.namespace,
+          speakerTolerations: args.metalLbSpeakerTolerations,
         }, { parent: this });
 
         // Create IP address pools

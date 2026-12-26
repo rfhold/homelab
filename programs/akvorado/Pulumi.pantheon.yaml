@@ -1,0 +1,26 @@
+config:
+  kubernetes:clusterIdentifier: pantheon
+  kubernetes:context: pantheon
+  akvorado:hostname: akvorado.holdenitdown.net
+  akvorado:node: mars
+  akvorado:storageClass: database
+  akvorado:clickhouseStorage: 100Gi
+  akvorado:kafkaStorage: 20Gi
+  akvorado:consoleStorage: 1Gi
+  akvorado:kafkaRetentionMs: "86400000"
+  akvorado:flowPorts: [2055, 4739, 6343]
+  akvorado:image: quay.io/akvorado/akvorado:2026.12.0
+  akvorado:clickhouseImage: clickhouse/clickhouse-server:25.8.33.6
+  akvorado:snmpEnabled: "true"
+  akvorado:snmpExporters: [1, 3, 5, 7]
+  akvorado:snmpAuthPassword:
+    secure: v1:pbV3jcEBt0hoiO8D:3zr0Xg8rSCkFLYsPO4SaNx+iy1s269mny2I5iriEnKGPrNcsOqb+EYHXIopKwCctzkTD+/9jr28eE365z5oQXQ==
+  akvorado:snmpPrivacyPassword:
+    secure: v1:BZBeeY1JVLDHMVge:IYfCmvQDHTN0w6+QFJi4QvU2dy/ZoEmwTY/feoVXio0/3YlMaoovQQ/B9cIsFak33i7V060fQv7Fjmkl1JpWxg==
+  akvorado:ipinfoToken:
+    secure: v1:wBpIc6jq3tlUorNO:oq85ZYZWn8qRcAQ9POxZWXmhWDYsf4QF/ujIgRQB
+  akvorado:maxmindAccountId:
+    secure: v1:EhzcfqWaHTMPqlKa:us7Xo3DJ3VdOcrMDUpJF2IHs+2WQ9z4=
+  akvorado:maxmindLicenseKey:
+    secure: v1:qi+EtoxL5Xh/FgDg:Qzzd/knX47gEcSUhE+GZfU3NyvRZvwe/QJrcz38je02m0U+0U9P+KMi7622kCCjd+8Tg0BJhNvo=
+encryptionsalt: v1:OYFSyQyW+mk=:v1:uQoyaq6zegRkJuGU:RZIMBgoC76bZf+a0S2L4eomuivm9yw==

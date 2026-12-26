@@ -21,6 +21,7 @@ const traefikConfig = config.requireObject("traefik");
 const gatewayConfig = config.getObject<NonNullable<IngressModuleArgs["gateway"]>>("gateway");
 const ipAddressPools = config.requireObject("ipAddressPools");
 const l2Advertisements = config.requireObject("l2Advertisements");
+const metalLbSpeakerTolerations = config.getObject<k8s.types.input.core.v1.Toleration[]>("metalLbSpeakerTolerations");
 const dnsProvidersConfig = config.requireObject("dnsProviders");
 const clusterIssuersConfig = config.requireObject("clusterIssuers");
 const defaultCertificateConfig = config.requireObject<NonNullable<IngressModuleArgs["defaultCertificate"]>>("defaultCertificate");
@@ -123,6 +124,7 @@ new IngressModule("cluster-ingress", {
 
   ipAddressPools: ipAddressPools as any,
   l2Advertisements: l2Advertisements as any,
+  metalLbSpeakerTolerations,
 
   traefik: traefikConfig as any,
 

@@ -11,6 +11,11 @@ config:
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: ingress
   ingress:cluster-name: pantheon
+  ingress:metalLbSpeakerTolerations:
+    - key: workload-type
+      operator: Equal
+      value: gpu-inference
+      effect: NoSchedule
   ingress:letsencrypt-email: romulus@rholden.dev
   # Cloudflare Configuration
   ingress:cloudflare:

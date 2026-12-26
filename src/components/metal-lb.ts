@@ -124,6 +124,7 @@ export class L2Advertisement extends pulumi.ComponentResource {
 export interface MetalLbArgs {
   /** Kubernetes namespace to deploy MetalLB into */
   namespace: pulumi.Input<string>;
+  speakerTolerations?: pulumi.Input<k8s.types.input.core.v1.Toleration[]>;
 }
 
 /**
@@ -160,6 +161,7 @@ export class MetalLb extends pulumi.ComponentResource {
           repo: chartConfig.repository,
         },
         values: {
+          ...(args.speakerTolerations && { speaker: { tolerations: args.speakerTolerations } }),
           prometheus: {
             serviceMonitor: {
               enabled: true,

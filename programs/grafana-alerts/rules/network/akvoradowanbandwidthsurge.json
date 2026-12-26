@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "uid": "akvorado-wan-bandwidth-surge",
+    "folderUid": "network"
+  },
+  "options": {
+    "overwrite": true
+  },
+  "spec": {
+    "annotations": {
+      "description": "CCR WAN exported-flow rate exceeded 200 Mbps over the preceding 10-minute window and four times the previous 30-minute rate. A sustained alert may represent legitimate traffic; verify in Akvorado.",
+      "summary": "CCR WAN bandwidth surge relative to its preceding baseline."
+    },
+    "execErrState": "Error",
+    "expressions": {
+      "A": "{\"model\":{\"datasource\":{\"type\":\"grafana-clickhouse-datasource\",\"uid\":\"akvorado-clickhouse\"},\"editorType\":\"sql\",\"pluginVersion\":\"4.26.0\",\"rawSql\":\"SELECT if(previous > 0 AND current > previous * 4 / 3, current * 8.0 / 600000000, 0) AS value FROM (SELECT sumIf(Bytes, TimeReceived >= now() - INTERVAL 11 MINUTE AND TimeReceived < now() - INTERVAL 1 MINUTE) AS current, sumIf(Bytes, TimeReceived >= now() - INTERVAL 41 MINUTE AND TimeReceived < now() - INTERVAL 11 MINUTE) AS previous FROM default.flows WHERE $__timeFilter(TimeReceived) AND TimeReceived >= now() - INTERVAL 41 MINUTE AND TimeReceived < now() - INTERVAL 1 MINUTE AND ExporterName = 'ccr2004' AND (InIfName = 'sfp-sfpplus1' OR OutIfName = 'sfp-sfpplus1')) HAVING value > 200\",\"refId\":\"A\"},\"datasource_uid\":\"akvorado-clickhouse\",\"query_type\":\"\",\"relative_time_range\":{\"from\":\"45m0s\",\"to\":\"0s\"}}",
+      "B": "{\"model\":{\"datasource\":{\"type\":\"__expr__\",\"uid\":\"__expr__\"},\"expression\":\"A\",\"intervalMs\":1000,\"maxDataPoints\":1000,\"refId\":\"B\",\"reducer\":\"last\",\"settings\":{\"mode\":\"dropNN\"},\"type\":\"reduce\"},\"source\":true,\"datasource_uid\":\"__expr__\",\"query_type\":\"\"}"
+    },
+    "for": "5m0s",
+    "labels": {
+      "severity": "warning"
+    },
+    "noDataState": "Ok",
+    "title": "AkvoradoWanBandwidthSurge",
+    "trigger": {
+      "interval": "1m"
+    }
+  }
+}

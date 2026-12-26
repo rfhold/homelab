@@ -45,6 +45,10 @@ export interface GrafanaStackArgs extends WorkloadLabelArgs {
   };
 
   grafana: Omit<GrafanaArgs, "namespace">;
+  clickhouseFlow?: {
+    host: pulumi.Input<string>;
+    password: pulumi.Input<string>;
+  };
   mimir?: Omit<MimirArgs, "namespace" | "s3">;
   loki?: Omit<LokiArgs, "namespace" | "s3">;
   tempo?: Omit<TempoArgs, "namespace" | "s3" | "kafka">;
@@ -469,6 +473,24 @@ export class GrafanaStack extends pulumi.ComponentResource {
         accessMode: "proxy",
         isDefault: false,
         httpHeaders: { "X-Scope-OrgID": "0" },
+      }, { parent: this, provider: this.grafanaProviderInstance, dependsOn: [this.grafana] });
+    }
+
+    if (args.clickhouseFlow) {
+      new grafanaProvider.oss.DataSource(`${name}-datasource-akvorado`, {
+        name: "Akvorado ClickHouse",
+        uid: "akvorado-clickhouse",
+        type: "grafana-clickhouse-datasource",
+        accessMode: "proxy",
+        jsonDataEncoded: pulumi.output(args.clickhouseFlow.host).apply(host => JSON.stringify({
+          host,
+          database: "default",
+          username: "grafana",
+          port: 9000,
+          protocol: "native",
+          defaultDatabase: "default",
+        })),
+        secureJsonDataEncoded: pulumi.output(args.clickhouseFlow.password).apply(password => JSON.stringify({ password })),
       }, { parent: this, provider: this.grafanaProviderInstance, dependsOn: [this.grafana] });
     }
 
