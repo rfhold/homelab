@@ -10,6 +10,10 @@ config:
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
   nebula-peer:deviceSites:
+    - hostname: macbook-code.holdenitdown.net
+      device: robert-macbook
+      address: 10.77.77.10
+      port: 49374
     - hostname: thinkpad-code.holdenitdown.net
       device: robert-thinkpad
       address: 10.77.77.13
