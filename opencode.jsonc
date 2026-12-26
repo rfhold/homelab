@@ -6,10 +6,5 @@
     "firecrawl*": false,
     "searxng*": false,
     "gitea*": false
-  },
-  "permission": {
-    "bash": {
-      "gh *": "deny"
-    }
   }
 }
