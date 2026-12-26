@@ -20,6 +20,30 @@ config:
         interval: "8h"
         onPush: false
         username: rfhold
+    rfhold/beamspeak:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/beamspeak.git
+        branches: [main]
+        interval: "0s"
+        onPush: true
+        username: rfhold
+    rfhold/browser-use:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/browser-use.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
+    rfhold/computer-use:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/computer-use.git
+        branches: [main]
+        interval: "8h"
+        onPush: false
+        username: rfhold
     rfhold/dot:
       private: false
       pushMirror:
@@ -117,6 +141,14 @@ config:
         branches: [main]
         interval: "8h"
         onPush: false
+        username: rfhold
+    rfhold/tivi:
+      private: false
+      pushMirror:
+        url: https://github.com/rfhold/tivi.git
+        branches: [main]
+        interval: "0s"
+        onPush: true
         username: rfhold
     rfhold/waltr:
       private: false
