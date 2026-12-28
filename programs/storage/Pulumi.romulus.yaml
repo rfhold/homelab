@@ -16,6 +16,9 @@ config:
   storage:ceph-cluster:
     clusterName: "storage-cluster"
     monitorCount: 3
+    cephConfig:
+      osd:
+        osd_memory_target: "2147483648"
     obcAllowedAdditionalConfigFields: "maxObjects,maxSize,bucketPolicy,bucketOwner"
     prometheusEndpoint: "https://prometheus.holdenitdown.net/prometheus"
     storage:
