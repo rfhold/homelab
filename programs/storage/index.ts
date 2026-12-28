@@ -11,6 +11,7 @@ interface CephClusterConfig {
   cephImage?: string;
   rookMgrEnabled?: boolean;
   cephxKeyGeneration?: number;
+  mutedHealthWarnings?: string[];
   monitorCount: number;
   mgrCount?: number;
   allowMultipleMonPerNode?: boolean;
@@ -53,7 +54,6 @@ const storage = new StorageModule("storage", {
   storageImplementation: StorageImplementation.ROOK_CEPH,
   rookVersion: config.get("rook-version"),
   csiDriversVersion: config.get("csi-drivers-version"),
-  csiPluginTag: config.get("csi-plugin-tag"),
 
   // Ceph cluster configuration from stack config
   cephCluster: {
@@ -61,6 +61,7 @@ const storage = new StorageModule("storage", {
     cephImage: cephClusterConfig.cephImage,
     rookMgrEnabled: cephClusterConfig.rookMgrEnabled,
     cephxKeyGeneration: cephClusterConfig.cephxKeyGeneration,
+    mutedHealthWarnings: cephClusterConfig.mutedHealthWarnings,
     storage: cephClusterConfig.storage,
     resources: cephClusterConfig.resources,
     cephConfig: cephClusterConfig.cephConfig,

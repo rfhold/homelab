@@ -14,12 +14,15 @@ config:
   # Ceph Cluster Configuration
   storage:rook-version: v1.21.5
   storage:csi-drivers-version: "1.1.1"
-  storage:csi-plugin-tag: v3.18.2-rocky9
   storage:ceph-cluster:
     clusterName: "storage-cluster"
     cephImage: quay.io/ceph/ceph:v20.2.6
     rookMgrEnabled: false
     cephxKeyGeneration: 2
+    mutedHealthWarnings:
+      - AUTH_INSECURE_CLIENT_KEY_TYPE
+      - AUTH_INSECURE_KEYS_ALLOWED
+      - AUTH_INSECURE_KEYS_CREATABLE
     monitorCount: 3
     mgrCount: 2
     allowMultipleMonPerNode: false

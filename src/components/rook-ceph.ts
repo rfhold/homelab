@@ -5,7 +5,6 @@ import { HELM_CHARTS } from "../helm-charts";
 export interface RookCephArgs {
   version?: pulumi.Input<string>;
   csiDriversVersion?: string;
-  csiPluginTag?: string;
   clusterName?: pulumi.Input<string>;
   namespace: pulumi.Input<string>;
   enableCsiDriver?: pulumi.Input<boolean>;
@@ -37,9 +36,6 @@ export class RookCeph extends pulumi.ComponentResource {
         values: {
           csi: args.csiDriversVersion ? {
             installCsiOperator: true,
-            cephcsi: args.csiPluginTag
-              ? { repository: "quay.io/cephcsi/cephcsi", tag: args.csiPluginTag }
-              : undefined,
           } : {
             disableCsiDriver: pulumi.output(args.enableCsiDriver ?? true).apply(enabled => !enabled),
             pluginTolerations: args.csiPluginTolerations,

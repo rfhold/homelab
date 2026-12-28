@@ -96,13 +96,13 @@ export interface StorageModuleArgs extends WorkloadLabelArgs {
   storageImplementation: StorageImplementation;
   rookVersion?: pulumi.Input<string>;
   csiDriversVersion?: string;
-  csiPluginTag?: string;
 
   cephCluster: {
     clusterName?: pulumi.Input<string>;
     cephImage?: pulumi.Input<string>;
     rookMgrEnabled?: pulumi.Input<boolean>;
     cephxKeyGeneration?: number;
+    mutedHealthWarnings?: string[];
     dataDirHostPath?: pulumi.Input<string>;
     storage: StorageConfig;
     resources?: pulumi.Input<Record<string, k8s.types.input.core.v1.ResourceRequirements>>;
@@ -244,7 +244,6 @@ export class StorageModule extends pulumi.ComponentResource {
         rookCephInstance = new RookCeph(`${name}-operator`, {
           version: args.rookVersion,
           csiDriversVersion: args.csiDriversVersion,
-          csiPluginTag: args.csiPluginTag,
           clusterName: args.cephCluster.clusterName,
           namespace: args.namespace,
           enableCsiDriver: true,
@@ -267,6 +266,7 @@ export class StorageModule extends pulumi.ComponentResource {
       cephImage: args.cephCluster.cephImage,
       rookMgrEnabled: args.cephCluster.rookMgrEnabled,
       cephxKeyGeneration: args.cephCluster.cephxKeyGeneration,
+      mutedHealthWarnings: args.cephCluster.mutedHealthWarnings,
       dataDirHostPath: args.cephCluster.dataDirHostPath,
       storage: args.cephCluster.storage,
       resources: args.cephCluster.resources,

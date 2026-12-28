@@ -52,6 +52,7 @@ export interface RookCephClusterArgs {
   cephImage?: pulumi.Input<string>;
   rookMgrEnabled?: pulumi.Input<boolean>;
   cephxKeyGeneration?: number;
+  mutedHealthWarnings?: string[];
   /** Host path for storing cluster data */
   dataDirHostPath?: pulumi.Input<string>;
   /** Storage configuration for the cluster */
@@ -158,6 +159,11 @@ export class RookCephCluster extends pulumi.ComponentResource {
               },
             },
           },
+          healthCheck: args.mutedHealthWarnings ? {
+            muteHealthWarning: Object.fromEntries(
+              args.mutedHealthWarnings.map(code => [code, { policy: "mute" }]),
+            ),
+          } : undefined,
           storage: this.buildStorageSpec(args.storage),
           placement: args.monNodeAffinity || args.osdTolerations || args.monCount === 1 || args.mgrCount === 1 ? {
             mon: args.monNodeAffinity ? {
