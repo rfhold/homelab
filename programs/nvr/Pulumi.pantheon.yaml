@@ -30,7 +30,7 @@ config:
       size: 1Gi
     mediaStorage:
       nfs:
-        server: 172.16.4.10
+        server: 172.16.3.15
         path: /export/nvr/
         readOnly: false
       size: 1Ti
