@@ -10,6 +10,7 @@ Tracked configuration and dated live evidence establish only the states recorded
 | All OSDs are available and all placement groups are active and clean | [`history/2026-07-26-apollo-memory-incident.md`](history/2026-07-26-apollo-memory-incident.md) records only a point-in-time outcome | Authorized current Ceph health inspection |
 | Rook currently enforces the one-unavailable disruption budget | [`../../src/components/rook-ceph-cluster.ts`](../../src/components/rook-ceph-cluster.ts) renders `managePodBudgets: true` | Authorized live disruption-budget inspection |
 | The `database` class supports expansion and cleanup | Live Kafka RBD claims prove binding and active workload use, but no expansion or bounded cleanup was performed | Expand and remove a bounded claim only under separate explicit mutation approval |
+| BeamSpeak backups run and reach the NFS export | [`../../programs/beamspeak-backup/index.ts`](../../programs/beamspeak-backup/index.ts) declares the job, which has not been applied | Authorized apply, one successful job, and a trial restore |
 
 ## 2026-07-27 Live Evidence
 

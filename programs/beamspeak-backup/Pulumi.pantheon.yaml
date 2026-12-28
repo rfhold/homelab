@@ -1,0 +1,17 @@
+config:
+  kubernetes:clusterIdentifier: pantheon
+  kubernetes:context: pantheon
+  beamspeak-backup:workloadLabels:
+    beamspeak-backup:
+      app.kubernetes.io/part-of: backup
+      app.kubernetes.io/managed-by: pulumi
+      rholden.dev/workload-layer: platform
+  beamspeak-backup:host: private.beamspeak.io
+  beamspeak-backup:schedule: "30 3 * * *"
+  beamspeak-backup:keep-days: "30"
+  beamspeak-backup:suspend: "false"
+  beamspeak-backup:host-key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAYjWGLE/L4EonKLE3sn09ugeY8YBypKGEDIbE0oaPoU
+  beamspeak-backup:nfs-server: 172.16.4.10
+  beamspeak-backup:nfs-path: /export/backup/cluster
+  beamspeak-backup:folder: beamspeak
+encryptionsalt: v1:m8Ba9fYGScE=:v1:bjv4neqNCbNrxJy/:1I9mlCrbsofphhIr6p+nT/XlWc+OSA==

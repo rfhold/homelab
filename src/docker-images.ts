@@ -379,6 +379,11 @@ export const DOCKER_IMAGES = {
     description: "Minimal Alpine Linux base image",
   } as DockerImageConfig,
 
+  ALPINE_GIT: {
+    image: "docker.io/alpine/git:v2.49.1",
+    description: "Alpine Linux with Git and an SSH client",
+  } as DockerImageConfig,
+
   GRAFANA_IMAGE_RENDERER: {
     image: "docker.io/grafana/grafana-image-renderer:v5.7.1",
     description: "Grafana image rendering service for panel PNG exports",

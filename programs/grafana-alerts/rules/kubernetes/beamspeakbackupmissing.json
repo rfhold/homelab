@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "uid": "beamspeakbackupmissing",
+    "folderUid": "kubernetes"
+  },
+  "options": {
+    "overwrite": true
+  },
+  "spec": {
+    "annotations": {
+      "description": "No BeamSpeak backup has succeeded for more than two days, or since the job was resumed. Read the logs of the latest jobs of {{ $labels.cronjob }} in namespace {{ $labels.namespace }}. Suspend the job while the BeamSpeak machine is spun down.",
+      "summary": "BeamSpeak backups are missing."
+    },
+    "execErrState": "Error",
+    "expressions": {
+      "A": "{\"model\":{\"datasource\":{\"type\":\"prometheus\",\"uid\":\"mimir\"},\"expr\":\"(time() - (max by (cluster, namespace, cronjob) (kube_cronjob_status_last_successful_time{job=\\\"integrations/kubernetes/kube-state-metrics\\\",namespace=\\\"beamspeak-backup\\\",cronjob=\\\"beamspeak-backup\\\"}) or max by (cluster, namespace, cronjob) (kube_cronjob_created{job=\\\"integrations/kubernetes/kube-state-metrics\\\",namespace=\\\"beamspeak-backup\\\",cronjob=\\\"beamspeak-backup\\\"})) > 108000) and on (cluster, namespace, cronjob) max by (cluster, namespace, cronjob) (kube_cronjob_spec_suspend{job=\\\"integrations/kubernetes/kube-state-metrics\\\",namespace=\\\"beamspeak-backup\\\",cronjob=\\\"beamspeak-backup\\\"}) == 0\",\"instant\":true,\"intervalMs\":60000,\"maxDataPoints\":43200,\"range\":false,\"refId\":\"A\"},\"datasource_uid\":\"mimir\",\"query_type\":\"\",\"relative_time_range\":{\"from\":\"10m0s\",\"to\":\"0s\"}}",
+      "B": "{\"model\":{\"datasource\":{\"type\":\"__expr__\",\"uid\":\"__expr__\"},\"expression\":\"A\",\"intervalMs\":1000,\"maxDataPoints\":43200,\"refId\":\"B\",\"reducer\":\"last\",\"settings\":{\"mode\":\"dropNN\"},\"type\":\"reduce\"},\"source\":true,\"datasource_uid\":\"__expr__\",\"query_type\":\"\"}"
+    },
+    "for": "24h0m0s",
+    "labels": {
+      "severity": "warning"
+    },
+    "noDataState": "Ok",
+    "title": "BeamSpeakBackupMissing",
+    "trigger": {
+      "interval": "1m"
+    }
+  }
+}
