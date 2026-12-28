@@ -267,3 +267,75 @@ for (const name of ["service-build-v1", "service-manifest-v1", "service-promote-
     });
   });
 }
+
+describe("service-build-v1 architecture alias", () => {
+  const definition = parse(readFileSync("src/components/tekton-tasks/service-build-v1.yaml", "utf8"));
+  const script = definition.spec.steps.find((step: any) => step.script?.includes("async function publishPlatform(")).script;
+  const helpers = script.slice(script.indexOf("const E = process.env;"), script.indexOf("repository(E.REPOSITORY); sha("));
+  const repo = "registry.example/rfhold/inbox";
+  const revision = "a".repeat(40);
+  const tag = `${revision}-arm64`;
+  const hash = (text: string): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
+
+  function build(created: string, labelled = revision): { digest: string; text: string; json: any; config: string } {
+    const config = JSON.stringify({
+      created, os: "linux", architecture: "arm64",
+      config: { User: "65532:65532", Labels: { "org.opencontainers.image.revision": labelled } },
+    });
+    const json = {
+      schemaVersion: 2, mediaType: "application/vnd.oci.image.manifest.v1+json",
+      config: { mediaType: "application/vnd.oci.image.config.v1+json", digest: hash(config), size: Buffer.byteLength(config) },
+      layers: [],
+    };
+    const text = JSON.stringify(json);
+    return { digest: hash(text), text, json, config };
+  }
+
+  async function publish(mine: ReturnType<typeof build>, tagged?: ReturnType<typeof build>): Promise<{ digest: string; writes: string[] }> {
+    const store = new Map<string, string>();
+    for (const image of [mine, ...(tagged ? [tagged] : [])]) {
+      store.set(`manifests/${image.digest}`, image.text);
+      store.set(`blobs/${hash(image.config)}`, image.config);
+    }
+    if (tagged) store.set(`manifests/${tag}`, tagged.text);
+    const writes: string[] = [];
+    const api: any = runInNewContext(`${helpers}\n({ publishPlatform })`, {
+      process: { env: {} },
+      readFileSync: () => { throw Object.assign(new Error("absent"), { code: "ENOENT" }); },
+      Buffer, URL, AbortSignal,
+      Bun: { CryptoHasher: function (): ReturnType<typeof createHash> { return createHash("sha256"); } },
+      fetch: async (url: string, options: { method: string; body?: string }) => {
+        const key = String(url).split("/v2/rfhold/inbox/")[1];
+        if (options.method === "PUT") {
+          writes.push(key);
+          store.set(key, options.body ?? "");
+          return new Response("", { status: 201 });
+        }
+        const body = store.get(key);
+        return body === undefined
+          ? new Response(JSON.stringify({ errors: [{ code: "MANIFEST_UNKNOWN" }] }), { status: 404 })
+          : new Response(body);
+      },
+    });
+    return { digest: await api.publishPlatform(repo, tag, mine, "arm64", "65532:65532", revision), writes };
+  }
+
+  it("publishes its own image when the alias is absent", async () => {
+    const mine = build("first");
+    assert.deepEqual(await publish(mine), { digest: mine.digest, writes: [`manifests/${tag}`] });
+  });
+
+  it("keeps an identical alias", async () => {
+    const mine = build("first");
+    assert.deepEqual(await publish(mine, mine), { digest: mine.digest, writes: [] });
+  });
+
+  it("returns a verified alias that appeared during the build", async () => {
+    const other = build("second");
+    assert.deepEqual(await publish(build("first"), other), { digest: other.digest, writes: [] });
+  });
+
+  it("rejects an alias for another revision", async () => {
+    await assert.rejects(() => publish(build("first"), build("second", "b".repeat(40))), /image revision mismatch/);
+  });
+});

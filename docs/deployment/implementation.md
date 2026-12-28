@@ -103,7 +103,7 @@ Workspace `source` is required. Optional read-only workspace `git-credentials` r
 
 Result `image` contains `repository@sha256:DIGEST`. Result `platform` contains `linux/ARCH`. The Task copies the client from the consumer-pinned `docker.io/moby/buildkit:v0.26.3@sha256:5601811fde88bb9e8a577bfe804af82bccb712e1cd07ff94663bded5e628cf75` into a pod-local tool volume. The execution step uses `general-ci:latest` with `Always`.
 
-BuildKit publishes by digest. The Task checks actual config architecture, OS, revision label, and user, then creates `<SHA>-<arch>`. A verified current architecture alias serves retries without another build. The caller owns checkout integrity and native builder selection.
+BuildKit publishes by digest. The Task checks actual config architecture, OS, revision label, and user, then creates `<SHA>-<arch>`. A verified current architecture alias serves retries without another build. If the alias appears during a build, the Task verifies it and returns that image instead of its own. Registry requests time out after 15 minutes, because registry garbage collection can delay them for several minutes. The caller owns checkout integrity and native builder selection.
 
 ### `service-manifest-v1`
 

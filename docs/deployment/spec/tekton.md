@@ -62,7 +62,7 @@ Each service consumer PipelineRun MUST list exactly its referenced shared Tasks 
 
 `service-build-v1` MUST accept an untagged repository, full lowercase 40-character revision, architecture, native builder address, context, Dockerfile, explicit non-test target, expected user, and revision argument name. The argument name MUST be `REVISION` or `OCI_REVISION`. The architecture MUST be `amd64` or `arm64`. The expected user MUST be `65532:65532`, `10001:10001`, or `node`.
 
-The Task MUST publish by digest through BuildKit metadata. It MUST verify actual Linux architecture, revision label, and user before the `<SHA>-<arch>` alias. Its Results MUST expose the immutable image and actual platform. A retry MUST accept a verified current architecture alias; conflicting metadata MUST fail. Optional Git credentials MUST enter BuildKit only through Secret-backed workspace files and secret mounts.
+The Task MUST publish by digest through BuildKit metadata. It MUST verify actual Linux architecture, revision label, and user before the `<SHA>-<arch>` alias. Its Results MUST expose the immutable image and actual platform. A retry MUST accept a verified current architecture alias, including one that appears during its build; conflicting metadata MUST fail. Optional Git credentials MUST enter BuildKit only through Secret-backed workspace files and secret mounts.
 
 ### Commit Index Contract
 
