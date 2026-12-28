@@ -1,7 +1,7 @@
-import re
-
 from pyinfra.context import host
-from pyinfra.operations import apt, files, server
+from pyinfra.operations import apt, files, server, systemd
+
+from deploys.util.systemd import mount_unit
 
 
 mergerfs_config = host.data.get("mergerfs_config")
@@ -24,6 +24,16 @@ for pool in pools:
     mount_point = pool["mount_point"]
     options = pool.get("options", "defaults")
 
+    required_mounts = [*sources]
+    if pool.get("parent_mount"):
+        required_mounts.append(pool["parent_mount"])
+
+    server.shell(
+        name=f"Check the mounts under {pool_name}",
+        commands=[f"mountpoint {path}" for path in required_mounts],
+        _sudo=True,
+    )
+
     files.directory(
         name=f"Ensure mount point {mount_point} exists",
         path=mount_point,
@@ -31,23 +41,32 @@ for pool in pools:
         _sudo=True,
     )
 
-    sources_str = ":".join(sources)
-    fstab_entry = f"{sources_str} {mount_point} mergerfs {options} 0 0"
-
-    files.line(
-        name=f"Ensure {pool_name} pool in /etc/fstab",
-        path="/etc/fstab",
-        line=rf"^[[:blank:]]*[^#[:blank:]][^[:blank:]]*[[:blank:]][[:blank:]]*{re.escape(mount_point)}[[:blank:]][[:blank:]]*mergerfs[[:blank:]].*$",
-        replace=fstab_entry,
-        present=True,
+    unit = mount_unit(mount_point)
+    unit_file = files.template(
+        name=f"Configure {unit}",
+        src="deploys/mergerfs/templates/mergerfs.mount.j2",
+        dest=f"/etc/systemd/system/{unit}",
+        user="root",
+        group="root",
+        mode="644",
+        pool_name=pool_name,
+        sources=sources,
+        mount_point=mount_point,
+        options=options,
+        after_zfs=bool(host.data.get("zfs_config")),
         _sudo=True,
-        backup=True,
     )
 
-    server.mount(
+    systemd.daemon_reload(
+        name=f"Reload systemd for {unit}",
+        _sudo=True,
+        _if=unit_file.did_change,
+    )
+
+    systemd.service(
         name=f"Mount {pool_name} at {mount_point}",
-        path=mount_point,
-        mounted=True,
+        service=unit,
+        running=True,
+        enabled=True,
         _sudo=True,
     )
-

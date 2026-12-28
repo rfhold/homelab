@@ -1,9 +1,10 @@
 [Unit]
 Description=SnapRAID sync
 After=local-fs.target
+RequiresMountsFor={{ required_mounts | join(" ") }}
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/snapraid -q sync
+ExecStart=/usr/bin/snapraid -q sync
 StandardOutput=journal
 StandardError=journal

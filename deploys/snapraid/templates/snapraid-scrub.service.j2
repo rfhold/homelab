@@ -1,9 +1,10 @@
 [Unit]
 Description=SnapRAID scrub
 After=local-fs.target
+RequiresMountsFor={{ required_mounts | join(" ") }}
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/snapraid -q scrub -p {{ schedule.scrub.percentage }}
+ExecStart=/usr/bin/snapraid -q scrub -p {{ schedule.scrub.percentage }}
 StandardOutput=journal
 StandardError=journal

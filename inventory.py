@@ -306,7 +306,7 @@ pantheon = [
         },
     ),
     (
-        "172.16.4.202",
+        "jupiter.holdenitdown.net",
         {
             "k3s_cluster": {
                 "name": "pantheon",
@@ -314,25 +314,16 @@ pantheon = [
                 "api_host": "pantheon.holdenitdown.net",
                 "api_port": 6443,
                 "labels": {
-                    "rholden.dev/vlan-access": "4",
+                    "rholden.dev/vlan-access": "3",
+                },
+                "system_reserved": {
+                    "cpu": "1",
+                    "memory": "28Gi",
                 },
                 "token": "1$2$RorsdcIvajXbasff9ST-yXn8us3Mmern6Trc0Smg70k=$Z0FBQUFBQm92enhpVUZhejE5TkZ1elBTOXRvUkJvcUlVSnJoV3BDbXZleElub0VtcHlLQ2J4Y1I5cEgxWE5seElMbVMyX01wdExkU3VPZEk0a0o0MmhNcWlOYXBqUEpkcjk2Z1RPZ0lTY1RYd1lCVnJXTEdVSFlCMlppdmpLYU00TE9IbUNiUUtkSXRNZEJzSmd3VGIyMi1CUGVfaGNOd2wtYlRZbUUtOUg5REF2c0hOZ1gtWHJRPQ==",
             },
-            "alloy": {
-                "telemetry_host": "telemetry.holdenitdown.net",
-                "unix_exporter_enabled": False,
-                "log_collection_enabled": False,
-                "smartctl_exporter_enabled": False,
-            },
-        },
-    ),
-]
-
-nas = [
-    (
-        "172.16.4.10",
-        {
             "zfs_config": {
+                "arc_max_gib": 16,
                 "pools": {
                     "ssd-pool1": {
                         "devices": [
@@ -342,7 +333,15 @@ nas = [
                         ],
                         "type": "raidz1",
                         "ashift": 12,
-                    }
+                    },
+                    "nvme-pool1": {
+                        "devices": [
+                            "/dev/disk/by-id/nvme-SOLIDIGM_SSDPFKKW020X7_SDC7N43751060782C_1",
+                            "/dev/disk/by-id/nvme-Samsung_SSD_980_PRO_2TB_S6B0NL0W301539K",
+                        ],
+                        "type": "mirror",
+                        "ashift": 12,
+                    },
                 },
                 "datasets": {
                     "ssd-pool1/export": {
@@ -368,22 +367,26 @@ nas = [
                         "quota": "1T",
                         "compression": "on",
                     },
+                    "ssd-pool1/export/books": {
+                        "mountpoint": "/export//books",
+                        "sharenfs": "rw,all_squash,anonuid=0,anongid=0",
+                        "quota": "32G",
+                        "compression": "on",
+                    },
+                    "ssd-pool1/export/cloud": {
+                        "mountpoint": "/export//cloud",
+                        "sharenfs": "rw,all_squash,anonuid=0,anongid=0",
+                        "quota": "512G",
+                        "compression": "on",
+                    },
+                    "ssd-pool1/export/longhorn-backup": {
+                        "mountpoint": "/export//longhorn-backup",
+                        "sharenfs": "rw,all_squash,anonuid=0,anongid=0",
+                        "quota": "1T",
+                        "compression": "on",
+                    },
                 },
             },
-            "alloy": {
-                "telemetry_host": "telemetry.holdenitdown.net",
-                "smartctl_exporter_enabled": True,
-                "smartctl": {
-                    "interval": "60s",
-                    "rescan_interval": "10m",
-                    "device_exclude": "^(loop|ram|sr)",
-                },
-            },
-        },
-    ),
-    (
-        "172.16.4.11",
-        {
             "snapraid_config": {
                 "parity_disks": [
                     {
@@ -448,6 +451,7 @@ nas = [
                     },
                 ],
                 "schedule": {
+                    "timezone": "America/New_York",
                     "sync": {"enabled": True, "time": "06:00", "frequency": "daily"},
                     "scrub": {
                         "enabled": True,
@@ -465,6 +469,7 @@ nas = [
                         "name": "movies",
                         "sources": ["/mnt/hdd1", "/mnt/hdd2", "/mnt/hdd3", "/mnt/hdd4"],
                         "mount_point": "/export/movies",
+                        "parent_mount": "/export",
                         "options": "cache.files=off,dropcacheonclose=false,category.create=mfs",
                     },
                     {
@@ -476,6 +481,7 @@ nas = [
                             "/mnt/hdd14",
                         ],
                         "mount_point": "/export/series",
+                        "parent_mount": "/export",
                         "options": "cache.files=off,dropcacheonclose=false,category.create=mfs",
                     },
                 ],
@@ -484,11 +490,11 @@ nas = [
                     "exports": [
                         {
                             "mount_point": "/export/movies",
-                            "options": "fsid=2,rw,sync,no_subtree_check,all_squash,anonuid=0,anongid=0",
+                            "options": "mountpoint,fsid=2,rw,sync,no_subtree_check,all_squash,anonuid=0,anongid=0",
                         },
                         {
                             "mount_point": "/export/series",
-                            "options": "fsid=1,rw,sync,no_subtree_check,all_squash,anonuid=0,anongid=0",
+                            "options": "mountpoint,fsid=1,rw,sync,no_subtree_check,all_squash,anonuid=0,anongid=0",
                         },
                     ],
                 },
@@ -545,9 +551,22 @@ nas = [
                     "fstype": "xfs",
                 },
             ],
-            "alloy": {"telemetry_host": "telemetry.holdenitdown.net"},
+            "alloy": {
+                "telemetry_host": "telemetry.holdenitdown.net",
+                "unix_exporter_enabled": False,
+                "smartctl_exporter_enabled": True,
+                "smartctl": {
+                    "interval": "60s",
+                    "rescan_interval": "10m",
+                    "device_exclude": "^(loop|ram|sr)",
+                },
+            },
         },
     ),
+]
+
+nas = [
+    ("jupiter.holdenitdown.net"),
 ]
 
 voice = [
@@ -680,10 +699,8 @@ alloy = [
     ("athena.holdenitdown.net"),
     ("artemis.holdenitdown.net"),
     ("mars.holdenitdown.net"),
-    ("172.16.4.202"),
+    ("jupiter.holdenitdown.net"),
     ("phobos.holdenitdown.net"),
     ("deimos.holdenitdown.net"),
-    ("172.16.4.10"),
-    ("172.16.4.11"),
     ("vulkan.holdenitdown.net"),
 ]

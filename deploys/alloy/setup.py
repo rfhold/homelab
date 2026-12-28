@@ -8,6 +8,12 @@ def install() -> None:
     linux_name = host.get_fact(LinuxName)
 
     if linux_name in ("Debian", "Ubuntu"):
+        apt.packages(
+            name="Install Alloy setup tools",
+            packages=["ca-certificates", "curl", "gpg", "wget"],
+            _sudo=True,
+        )
+
         files.directory(
             name="Create APT keyrings directory",
             _sudo=True,

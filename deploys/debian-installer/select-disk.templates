@@ -1,0 +1,4 @@
+Template: jupiter/stopped
+Type: error
+Description: Install stopped. Nothing was erased.
+ ${REASON}

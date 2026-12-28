@@ -2,7 +2,7 @@
 Description=SnapRAID sync timer
 
 [Timer]
-OnCalendar={{ schedule.sync.time }}
+OnCalendar={{ schedule.sync.time }}{% if timezone %} {{ timezone }}{% endif %}
 Persistent=true
 
 [Install]

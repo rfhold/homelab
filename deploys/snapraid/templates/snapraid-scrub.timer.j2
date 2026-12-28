@@ -2,7 +2,7 @@
 Description=SnapRAID scrub timer
 
 [Timer]
-OnCalendar={{ schedule.scrub.day }} {{ schedule.scrub.time }}
+OnCalendar={{ schedule.scrub.day }} {{ schedule.scrub.time }}{% if timezone %} {{ timezone }}{% endif %}
 Persistent=true
 
 [Install]

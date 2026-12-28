@@ -1,0 +1,15 @@
+[Unit]
+Description=mergerfs pool {{ pool_name }}
+{% if after_zfs %}
+After=zfs-mount-order.service
+{% endif %}
+RequiresMountsFor={{ sources | join(" ") }}
+
+[Mount]
+What={{ sources | join(":") }}
+Where={{ mount_point }}
+Type=mergerfs
+Options={{ options }}
+
+[Install]
+WantedBy=multi-user.target

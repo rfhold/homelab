@@ -11,7 +11,7 @@ Deploy ZFS pools and datasets based on host configuration.
 This function creates ZFS pools and datasets idempotently based on the
 zfs_config data in the host inventory. It will:
 
-1. Create ZFS pools if they don't exist
+1. Stop if a pool is not imported, unless its config sets "create": True
 2. Create ZFS datasets/filesystems with specified properties
 3. Ensure mountpoints exist with proper permissions
 """
@@ -23,6 +23,12 @@ existing_pools = host.get_fact(ZfsPools) or []
 
 for pool_name, pool_config in zfs_config.get("pools", {}).items():
     if pool_name not in existing_pools:
+        if not pool_config.get("create", False):
+            exit(
+                f"ZFS pool {pool_name} is not imported. Run deploys/zfs-import.py, "
+                'or set "create": True to create it.'
+            )
+
         devices = " ".join(pool_config["devices"])
         pool_type = pool_config.get("type", "")
         ashift = pool_config.get("ashift")

@@ -27,6 +27,7 @@ def download(version: str) -> None:
         ],
         _env={
             "INSTALL_K3S_SKIP_START": "true",
+            "INSTALL_K3S_SKIP_ENABLE": "true",
             "INSTALL_K3S_VERSION": version,
         },
     )
@@ -244,6 +245,13 @@ def install(version: str = "v1.32.3+k3s1") -> None:
         group="root",
     )
 
+    system_reserved = "".join(
+        f'\n  {resource}: "{quantity}"'
+        for resource, quantity in k3s_config.get("system_reserved", {}).items()
+    )
+    if system_reserved:
+        system_reserved = f"\nsystemReserved:{system_reserved}"
+
     kubelet_config_file = (
         "/etc/rancher/k3s/kubelet-agent.config"
         if is_agent
@@ -256,7 +264,7 @@ def install(version: str = "v1.32.3+k3s1") -> None:
 kind: KubeletConfiguration
 maxPods: 250
 shutdownGracePeriod: {shutdown_grace_period}
-shutdownGracePeriodCriticalPods: {shutdown_grace_period_critical_pods}"""),
+shutdownGracePeriodCriticalPods: {shutdown_grace_period_critical_pods}{system_reserved}"""),
         dest=kubelet_config_file,
         mode="0644",
         user="root",

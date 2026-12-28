@@ -1,9 +1,10 @@
 [Unit]
 Description=SnapRAID SMART check
 After=local-fs.target
+RequiresMountsFor={{ required_mounts | join(" ") }}
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/bin/snapraid -q smart
+ExecStart=/usr/bin/snapraid -q smart
 StandardOutput=journal
 StandardError=journal

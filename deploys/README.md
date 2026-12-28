@@ -29,12 +29,13 @@ PyInfra owns host provisioning in this repository. These guides describe tracked
 | [`raspberry.py`](raspberry.py) | Adds Raspberry Pi cgroup boot arguments and locale packages |
 | [`raspberry-nvme-boot.py`](raspberry-nvme-boot.py) | Destructively repartitions an NVMe device and can clone the boot media |
 | [`raspberry-sd-boot.py`](raspberry-sd-boot.py) | Selects SD boot and can remove PCIe boot settings |
-| [`install-zfs.py`](install-zfs.py) | Installs ZFS and NFS packages |
-| [`zfs.py`](zfs.py) | Creates configured ZFS pools, datasets, and nested mount ordering |
+| [`install-zfs.py`](install-zfs.py) | Installs ZFS and NFS packages, enables Debian `contrib`, and applies the optional ARC limit |
+| [`zfs-import.py`](zfs-import.py) | Imports configured ZFS pools by device ID; stops if a device is missing or a pool is not online |
+| [`zfs.py`](zfs.py) | Configures ZFS datasets and nested mount ordering; stops if a pool is not imported, unless its data sets `create` |
 | [`mount-disks.py`](mount-disks.py) | Adds configured UUID mounts to `fstab` and mounts them |
 | [`mergerfs-deploy.py`](mergerfs-deploy.py) | Configures and mounts mergerfs pools |
 | [`nfs-deploy.py`](nfs-deploy.py) | Renders enabled NFS exports from mergerfs host data |
-| [`snapraid-deploy.py`](snapraid-deploy.py) | Configures SnapRAID and optional systemd timers |
+| [`snapraid-deploy.py`](snapraid-deploy.py) | Installs and configures SnapRAID and optional systemd timers, which require every array disk to be mounted |
 | [`wipe-disk.py`](wipe-disk.py) | Destructively wipes a confirmed, non-protected block device |
 | [`drive-debug.py`](drive-debug.py) | Installs tools and collects host-specific NVMe diagnostics |
 
@@ -55,6 +56,35 @@ uv run pyinfra inventory.py --limit <authorized-nvidia-host> deploys/nvidia-unat
 ```
 
 This command changes only the managed APT fragment. It does not repair a driver/library mismatch. The full NVIDIA deploy also installs server-driver packages; it is not a policy-only substitute. See the [NVIDIA update contract](../docs/host-provisioning/spec/nvidia-updates.md) for package scope and maintenance boundaries.
+
+## Debian Installer
+
+[`debian-installer/`](debian-installer/) builds an unattended Debian 13 installer for Jupiter. It **erases the NVMe drive** whose serial is set in `build.sh`. It stops if that drive is missing or already holds a finished install, unless the `jupiter.reinstall=1` kernel argument is set. SATA and SAS drivers stay disabled during installation. Login uses only the public keys at `github.com/rfhold.keys`, read at build time.
+
+```sh
+deploys/debian-installer/build.sh <output-dir>
+deploys/debian-installer/build-netboot.sh <output-dir>
+```
+
+`build.sh` creates a USB image. `build-netboot.sh` needs the `build.sh` output and creates files to start from an internal EFI partition, under `/jupiter-installer`. Jupiter used the second method because its firmware does not detect USB drives at startup. Both need Docker.
+
+## Storage Host Order
+
+A host that combines ZFS, SnapRAID, mergerfs, NFS, and K3s needs these deploys in order:
+
+1. `install-zfs.py`
+2. `zfs-import.py`
+3. `zfs.py`
+4. `mount-disks.py`
+5. `mergerfs-deploy.py`
+6. `nfs-deploy.py`
+7. `snapraid-deploy.py`
+8. `alloy-node-deploy.py`
+9. `k3s-node.py`
+
+`zfs-import.py` never forces an import. Export each pool on the previous system first. `mergerfs-deploy.py` stops if a source disk or the parent ZFS dataset is not mounted.
+
+## Inventory Data
 
 Do not print or copy complete inventory data into logs or documentation. Inventory can contain secret-bearing values; use [`util/secret.py`](util/secret.py) only where existing source requires encrypted host data.
 

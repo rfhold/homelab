@@ -2,10 +2,6 @@ from pyinfra.context import host
 from pyinfra.operations import apt, files, systemd
 from pyinfra.operations.util import any_changed
 
-SNAPRAID_VERSION = "12.4"
-SNAPRAID_URL = f"https://github.com/amadvance/snapraid/releases/download/v{
-    SNAPRAID_VERSION}/snapraid-{SNAPRAID_VERSION}.tar.gz"
-
 snapraid_config = host.data.get("snapraid_config")
 if not snapraid_config:
     exit("No snapraid_config found in host data")
@@ -24,10 +20,15 @@ if not data_disks:
 
 exclude_patterns = snapraid_config.get("exclude_patterns", [])
 schedule = snapraid_config.get("schedule", {})
+timezone = schedule.get("timezone")
+required_mounts = [
+    *(disk["mount_point"] for disk in parity_disks),
+    *(disk["path"].rstrip("/") for disk in data_disks),
+]
 
 apt.packages(
-    name="Install smartmontools package",
-    packages=["smartmontools"],
+    name="Install SnapRAID and smartmontools",
+    packages=["snapraid", "smartmontools"],
     _sudo=True,
 )
 
@@ -51,6 +52,7 @@ if sync_config.get("enabled", False):
         name="Configure snapraid-sync.service",
         src="deploys/snapraid/templates/snapraid-sync.service.j2",
         dest="/etc/systemd/system/snapraid-sync.service",
+        required_mounts=required_mounts,
         user="root",
         group="root",
         mode="644",
@@ -61,6 +63,7 @@ if sync_config.get("enabled", False):
         name="Configure snapraid-sync.timer",
         src="deploys/snapraid/templates/snapraid-sync.timer.j2",
         dest="/etc/systemd/system/snapraid-sync.timer",
+        timezone=timezone,
         user="root",
         group="root",
         mode="644",
@@ -88,6 +91,7 @@ if scrub_config.get("enabled", False):
         name="Configure snapraid-scrub.service",
         src="deploys/snapraid/templates/snapraid-scrub.service.j2",
         dest="/etc/systemd/system/snapraid-scrub.service",
+        required_mounts=required_mounts,
         user="root",
         group="root",
         mode="644",
@@ -99,6 +103,7 @@ if scrub_config.get("enabled", False):
         name="Configure snapraid-scrub.timer",
         src="deploys/snapraid/templates/snapraid-scrub.timer.j2",
         dest="/etc/systemd/system/snapraid-scrub.timer",
+        timezone=timezone,
         user="root",
         group="root",
         mode="644",
@@ -126,6 +131,7 @@ if smart_config.get("enabled", False):
         name="Configure snapraid-smart.service",
         src="deploys/snapraid/templates/snapraid-smart.service.j2",
         dest="/etc/systemd/system/snapraid-smart.service",
+        required_mounts=required_mounts,
         user="root",
         group="root",
         mode="644",
@@ -136,6 +142,7 @@ if smart_config.get("enabled", False):
         name="Configure snapraid-smart.timer",
         src="deploys/snapraid/templates/snapraid-smart.timer.j2",
         dest="/etc/systemd/system/snapraid-smart.timer",
+        timezone=timezone,
         user="root",
         group="root",
         mode="644",

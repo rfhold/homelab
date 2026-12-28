@@ -1,15 +1,26 @@
 from pyinfra.context import host
-from pyinfra.operations import files, server
+from pyinfra.operations import apt, files, server
+
+from deploys.util import fstab
+
+DEFAULT_OPTIONS = "defaults,nofail,x-systemd.device-timeout=30s"
 
 disk_mounts = host.data.get("disk_mounts")
 if not disk_mounts:
     exit("No disk_mounts found in host data")
 
+if any(mount.get("fstype", "xfs") == "xfs" for mount in disk_mounts):
+    apt.packages(
+        name="Install XFS tools",
+        packages=["xfsprogs"],
+        _sudo=True,
+    )
+
 for mount_config in disk_mounts:
     uuid = mount_config["uuid"]
     mount_point = mount_config["mount"]
     fstype = mount_config.get("fstype", "xfs")
-    options = mount_config.get("options", "defaults")
+    options = mount_config.get("options", DEFAULT_OPTIONS)
 
     files.directory(
         name=f"Ensure mount point {mount_point} exists",
@@ -18,16 +29,7 @@ for mount_config in disk_mounts:
         _sudo=True,
     )
 
-    fstab_entry = f"/dev/disk/by-uuid/{uuid} {mount_point} {fstype} {options} 0 0"
-
-    files.line(
-        name=f"Ensure {mount_point} in /etc/fstab",
-        path="/etc/fstab",
-        line=fstab_entry,
-        present=True,
-        _sudo=True,
-        backup=True,
-    )
+    fstab.ensure_entry(f"/dev/disk/by-uuid/{uuid}", mount_point, fstype, options)
 
     server.mount(
         name=f"Mount {mount_point}",

@@ -2,7 +2,7 @@
 Description=SnapRAID SMART check timer
 
 [Timer]
-OnCalendar={{ schedule.smart.time }}
+OnCalendar={{ schedule.smart.time }}{% if timezone %} {{ timezone }}{% endif %}
 Persistent=true
 
 [Install]

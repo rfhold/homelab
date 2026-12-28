@@ -2,10 +2,17 @@ import io
 
 from pyinfra.context import host
 from pyinfra.operations import apt, files, server, python, systemd
+from pyinfra.facts.server import LinuxName
 from pyinfra.facts.systemd import SystemdStatus
 
 
 def configure():
+    apt.packages(
+        name="Install download tools",
+        _sudo=True,
+        packages=["ca-certificates", "curl"],
+    )
+
     apt.packages(
         name="Add packages for Storage",
         _sudo=True,
@@ -52,6 +59,12 @@ def configure():
         "fs.file-max": 65536,
     }
 
+    sysctl_file = (
+        "/etc/sysctl.d/99-k3s.conf"
+        if host.get_fact(LinuxName) == "Debian"
+        else "/etc/sysctl.conf"
+    )
+
     for key, value in sysctl_options.items():
         server.sysctl(
             name="Set sysctl option {}".format(key),
@@ -59,6 +72,7 @@ def configure():
             key=key,
             value=value,
             persist=True,
+            persist_file=sysctl_file,
         )
 
     status = host.get_fact(SystemdStatus)

@@ -1,5 +1,7 @@
 from pyinfra.context import host
-from pyinfra.operations import apt, files, server
+from pyinfra.operations import apt, files, server, systemd
+
+from deploys.util.systemd import mount_unit
 
 mergerfs_config = host.data.get("mergerfs_config")
 if not mergerfs_config:
@@ -28,6 +30,24 @@ config_changed = files.template(
     mode="644",
     exports=exports,
     _sudo=True,
+)
+
+mount_order = files.template(
+    name="Start the NFS server after its mounts",
+    src="deploys/nfs/templates/mounts.conf.j2",
+    dest="/etc/systemd/system/nfs-server.service.d/mounts.conf",
+    user="root",
+    group="root",
+    mode="644",
+    create_remote_dir=True,
+    mount_units=[mount_unit(export["mount_point"]) for export in exports],
+    _sudo=True,
+)
+
+systemd.daemon_reload(
+    name="Reload systemd for the NFS server",
+    _sudo=True,
+    _if=mount_order.did_change,
 )
 
 server.service(
