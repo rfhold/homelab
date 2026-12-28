@@ -85,6 +85,8 @@ config:
   tekton:nats-credentials-enabled: "true"
   tekton:natsStack: pantheon
   tekton:natsRepositories:
+    - repository: rfhold/artifacts
+      environments: [prod]
     - repository: rfhold/inbox
       environments: [preview, prod]
     - repository: rfhold/re-search

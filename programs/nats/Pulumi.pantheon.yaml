@@ -17,6 +17,15 @@ config:
   nats:mem-storage-size: "1Gi"
   nats:replicas: "3"
   nats:accounts:
+    - repository: rfhold/artifacts
+      environments:
+        prod:
+          credentialGeneration: 1
+      maxDisk: 536870912
+      maxMemory: 8388608
+      maxStreams: 2
+      maxConsumers: 4
+      maxConnections: 16
     - repository: rfhold/inbox
       environments:
         preview:
