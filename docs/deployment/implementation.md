@@ -3,7 +3,7 @@
 ## App delivery
 
 [Tekton profile resources](../../programs/tekton/delivery.ts) default to an empty list in the [Tekton program](../../programs/tekton/index.ts).
-Each configured target gets a namespace, RBAC, request and state ConfigMaps, a two-minute dispatcher CronJob and selected Tekton Tasks.
+Each configured target gets RBAC, request and state ConfigMaps, a two-minute dispatcher CronJob and selected Tekton Tasks. Shared profiles prefix resource names in `pipelines-as-code`. Isolated profiles use a dedicated namespace.
 The [dispatcher](../../delivery/controller.ts) checks manual requests first. Automatic profiles also read PaC PipelineRuns.
 The [event checks](../../delivery/events.ts) compare producer metadata and results with Git refs.
 The [runner](../../delivery/run.ts) verifies [registry artifacts](../../delivery/registry.ts), [updates pins](../../delivery/git.ts) and invokes the [Pulumi guard](../../delivery/pulumi.ts).

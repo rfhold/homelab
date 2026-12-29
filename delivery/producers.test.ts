@@ -37,7 +37,8 @@ for (const route of routes) {
         expect(results).toHaveLength(1);
         expect(results[0].type ?? 'string').toBe('string');
         const digest = `@sha256:${'a'.repeat(64)}`;
-        const value = results[0].value.replace(/\$\(tasks\.([\w-]+)\.results\.([\w-]+)\)/g, (_: string, name: string, key: string) => {
+        const expression = results[0].value === '$(tasks.report-images.results.images)' ? task('report-images').params![0].value : results[0].value;
+        const value = expression.replace(/\$\(tasks\.([\w-]+)\.results\.([\w-]+)\)/g, (_: string, name: string, key: string) => {
             const source = task(name);
             const args = Object.fromEntries((source.params ?? []).map(p => [p.name, p.value]));
             if (source.taskRef?.name === 'service-promote-v1') {

@@ -26,7 +26,7 @@ Use an OCI image manifest with `artifactType` and one layer of type `application
 Set `org.opencontainers.image.revision` on the manifest and use the empty OCI config `{}`.
 Keep public Hetzner state, DNS and data independent from the private LAN and Nebula server.
 
-Each release can change one pin file and deploy one stack. Require a server-side path and content check for each writer.
+Each release can change one pin file and deploy one stack. Check the staged path and validate the pin before pushing. Shared profiles use the existing PaC writer. Isolated profiles require a server-side path and content check.
 Serialize operations per stack. Recheck source and Homelab revisions before apply. Never force a push.
 Automatic updates permit only verified package or image changes and their approved telemetry fields.
 Manual `preview` and `up` require separate authorization for the exact stack and Homelab revision.
@@ -35,7 +35,7 @@ Keep deployment credentials outside app namespaces. Require a separate approval 
 
 ## Deployer RBAC
 
-The following shared grants apply only while the legacy deployer remains active. Remove its binding subjects before Homelab delivery enrollment.
+Shared profiles use the existing Tekton grants in `pipelines-as-code`. Isolated profiles require removal of the shared binding subjects first.
 Verify all prior consumers first. The new namespace roles must use distinct OpenBao audiences and leave legacy v1 role contracts intact.
 Manual applies must match the reviewed preview fingerprint, target, profile and Homelab revision.
 

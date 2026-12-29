@@ -9,6 +9,20 @@ import { checkPush } from './pre-receive';
 import { syncPinsOnly } from './git';
 
 const revision = 'a'.repeat(40);
+
+test('shared pilot references existing Tekton credentials and target-specific names', () => {
+    const pilot = { ...profile, target: 'smarthome-mcp/preview', shared: true, backend: undefined, server: undefined };
+    requireIsolation([pilot], false);
+    expect(() => requireIsolation([pilot], true)).toThrow();
+    const objects = resources(pilot) as any[];
+    for (const object of objects) {
+        expect(object.metadata.namespace).toBe('pipelines-as-code');
+        expect(object.metadata.name.startsWith('delivery-smarthome-mcp-preview-')).toBeTrue();
+    }
+    const task = objects.find(o => o.kind === 'Task' && o.metadata.name.endsWith('-release'));
+    expect(task.spec.steps.at(-1).envFrom.map((v: any) => v.secretRef.name)).toEqual(['pulumi-credentials', 'authentik-credentials']);
+    expect(task.spec.volumes.flatMap((v: any) => v.secret?.secretName ?? [])).toEqual(['tekton-cluster-kubeconfig', 'git-pac-token']);
+});
 const main = 'refs/heads/main';
 const tag = 'refs/tags/v1.2.3';
 const route = routeFor('smarthome-mcp', main)!;

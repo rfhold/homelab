@@ -63,7 +63,8 @@ export function eligible(data: Record<string, string>, job: Pick<Job, 'operation
         (job.operation === 'release' && Number(data.failures) < 3));
 }
 
-const config = (name: string): string => `/api/v1/namespaces/${read('namespace')}/configmaps/${name}`;
+const prefix = process.env.DELIVERY_PREFIX ?? '';
+const config = (name: string): string => `/api/v1/namespaces/${read('namespace')}/configmaps/${prefix}${name}`;
 
 export async function locked(job: Job, action: () => Promise<void>): Promise<void> {
     const path = config('delivery-state');
@@ -94,9 +95,9 @@ export async function locked(job: Job, action: () => Promise<void>): Promise<voi
 async function submit(job: Job): Promise<void> {
     const namespace = read('namespace');
     await api(`/apis/tekton.dev/v1/namespaces/${namespace}/taskruns`, 'POST', {
-        apiVersion: 'tekton.dev/v1', kind: 'TaskRun', metadata: { generateName: `${job.operation}-`, namespace,
+        apiVersion: 'tekton.dev/v1', kind: 'TaskRun', metadata: { generateName: `${prefix}${job.operation}-`, namespace,
             labels: { 'delivery.holdenitdown.net/request': job.id.slice(0, 48) } },
-        spec: { serviceAccountName: job.target === 'homelab-mcp/preview' ? 'openbao-pulumi-admin-v1' : 'runner', taskRef: { name: job.operation }, timeout: '45m',
+        spec: { serviceAccountName: job.target === 'homelab-mcp/preview' ? 'openbao-pulumi-admin-v1' : `${prefix}runner`, taskRef: { name: prefix + job.operation }, timeout: '45m',
             params: [{ name: 'job', value: JSON.stringify(job) }] },
     });
 }

@@ -49,7 +49,8 @@ export function publishPins(route: Route, pins: Pins, fresh: () => void): string
             '-m', `chore(${route.repo}): pin ${route.target} at ${pins.revision}`, '-m', 'Jira: None');
         const commit = git('rev-parse', 'HEAD');
         try {
-            git('-c', 'credential.helper=', '-c', 'credential.https://git.holdenitdown.net/rfhold/homelab.git.helper=!f() { if [ "$1" = get ]; then cat /writer/credential; fi; }; f',
+            const helper = process.env.DELIVERY_PREFIX ? `printf 'username=rfhold\\npassword='; cat /writer/token; printf '\\n'` : 'cat /writer/credential';
+            git('-c', 'credential.helper=', '-c', `credential.https://git.holdenitdown.net/rfhold/homelab.git.helper=!f() { if [ "$1" = get ]; then ${helper}; fi; }; f`,
                 '-c', 'credential.useHttpPath=true', 'push', 'origin', 'HEAD:refs/heads/main');
             return commit;
         } catch {

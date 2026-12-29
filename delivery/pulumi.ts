@@ -227,8 +227,9 @@ export function checkCluster(kube: Fields, primary: string, server: string, addi
 
 function environment(target: Target, config: Fields, home: string): NodeJS.ProcessEnv {
     const e = process.env;
-    requireSafe(e.DELIVERY_TARGET === `${target.project}/${target.stack}` && e.DELIVERY_BACKEND_URL
-        && e.PULUMI_BACKEND_URL === e.DELIVERY_BACKEND_URL && e.DELIVERY_CLUSTER, 'Missing or mismatched Pulumi profile');
+    const shared = Boolean(e.DELIVERY_PREFIX);
+    requireSafe(e.DELIVERY_TARGET === `${target.project}/${target.stack}` && e.PULUMI_BACKEND_URL && e.DELIVERY_CLUSTER &&
+        (shared ? e.PULUMI_BACKEND_URL.startsWith('s3://') && e.DELIVERY_CLUSTER === 'pantheon' : e.PULUMI_BACKEND_URL === e.DELIVERY_BACKEND_URL), 'Missing or mismatched Pulumi profile');
     const env: NodeJS.ProcessEnv = { PATH: e.PATH, HOME: home, PULUMI_HOME: `${home}/.pulumi`,
         PULUMI_SKIP_UPDATE_CHECK: 'true', PULUMI_EXPERIMENTAL: 'true', KUBECONFIG: '/dev/null' };
     for (const name of ['PULUMI_BACKEND_URL', 'PULUMI_CONFIG_PASSPHRASE', 'PULUMI_ACCESS_TOKEN', 'AWS_ACCESS_KEY_ID',
@@ -245,7 +246,8 @@ function environment(target: Target, config: Fields, home: string): NodeJS.Proce
         env.KUBECONFIG = '/profile/kubeconfig';
         const additional = fields(JSON.parse(e.DELIVERY_ADDITIONAL_CONTEXTS ?? '{}'));
         requireSafe(!Object.keys(additional).length || ['homelab-mcp', 'tekton'].includes(target.project));
-        checkCluster(yaml(env.KUBECONFIG), e.DELIVERY_CLUSTER, e.DELIVERY_CLUSTER_SERVER ?? '', additional, settings['kubernetes:context']);
+        if (shared) requireSafe(settings['kubernetes:context'] === e.DELIVERY_CLUSTER, 'Missing shared cluster context');
+        else checkCluster(yaml(env.KUBECONFIG), e.DELIVERY_CLUSTER, e.DELIVERY_CLUSTER_SERVER ?? '', additional, settings['kubernetes:context']);
     } else requireSafe(!Object.keys(target.images).length && !('kubernetes:context' in settings), 'Missing cluster profile');
     if (target.project === 'beamspeak') {
         requireSafe(e.DELIVERY_CLUSTER === 'none' && e.BEAMSPEAK_PACKAGE_FILE, 'Missing public package profile');

@@ -8,7 +8,8 @@ import { resolveTarget } from '../../delivery/catalog';
 export interface Profile {
     target: string;
     image: string;
-    backend: string;
+    backend?: string;
+    shared?: boolean;
     cluster: string;
     server?: string;
     operations: ('preview' | 'up' | 'release')[];
@@ -17,7 +18,7 @@ export interface Profile {
 const read = (path: string): string => readFileSync(join(__dirname, '../..', path), 'utf8');
 const rbac = 'rbac.authorization.k8s.io';
 export function requireIsolation(profiles: Profile[], disabled: boolean): void {
-    if (profiles.length && disabled !== true) throw Error('Revoke the shared deployer and verify isolation before enrollment');
+    if (profiles.some(p => p.shared ? disabled : !disabled)) throw Error('Delivery profile does not match deployer access');
 }
 const jwt = (audience: string) => ({ projected: { sources: [{ serviceAccountToken: { audience, expirationSeconds: 600, path: 'token' } }] } });
 
@@ -28,40 +29,43 @@ export function resources(profile: Profile): object[] {
     const admin = target === 'homelab-mcp/preview';
     const nats = ['artifacts', 're-search'].includes(project);
     const runner = admin ? 'openbao-pulumi-admin-v1' : 'runner';
-    const namespace = `delivery-${project}-${stack.replaceAll('.', '-')}`;
+    const id = `delivery-${project}-${stack.replaceAll('.', '-')}`;
+    const shared = profile.shared === true;
+    const namespace = shared ? 'pipelines-as-code' : id;
+    const nameFor = (name: string) => shared ? `${id}-${name}` : name;
     if (held || !operations.includes('preview') || new Set(operations).size !== operations.length ||
         operations.some(o => !['preview', 'up', 'release'].includes(o)) || (automatic && (!route || !operations.includes('up'))) ||
         !/^cr\.holdenitdown\.net\/rfhold\/general-ci@sha256:[0-9a-f]{64}$/.test(image) ||
-        !/^s3:\/\/[a-z0-9.-]+(?:[/?][^\s@]*)?$/.test(backend) || !cluster || (cluster !== 'none' && !server?.startsWith('https://')) ||
+        (shared ? admin || nats || cluster !== 'pantheon' : !/^s3:\/\/[a-z0-9.-]+(?:[/?][^\s@]*)?$/.test(backend ?? '') || !cluster || (cluster !== 'none' && !server?.startsWith('https://'))) ||
         (route && cluster !== (project === 'beamspeak' ? 'none' : 'pantheon')) ||
         (['pantheon', 'romulus'].includes(stack) && stack !== cluster)) throw Error(`Invalid profile for ${target}`);
-    const metadata = (name: string) => ({ name, namespace });
+    const metadata = (name: string) => ({ name: nameFor(name), namespace });
     const binding = (name: string, subjects: object[], rules: object[], ns = namespace) => [
-        { apiVersion: `${rbac}/v1`, kind: 'Role', metadata: { name, namespace: ns }, rules },
-        { apiVersion: `${rbac}/v1`, kind: 'RoleBinding', metadata: { name, namespace: ns }, subjects,
-            roleRef: { apiGroup: rbac, kind: 'Role', name } },
+        { apiVersion: `${rbac}/v1`, kind: 'Role', metadata: { name: nameFor(name), namespace: ns }, rules },
+        { apiVersion: `${rbac}/v1`, kind: 'RoleBinding', metadata: { name: nameFor(name), namespace: ns }, subjects,
+            roleRef: { apiGroup: rbac, kind: 'Role', name: nameFor(name) } },
     ];
-    const account = (name: string) => ({ kind: 'ServiceAccount', name, namespace });
-    const configRule = (resourceNames: string[], verbs: string[]) => ({ apiGroups: [''], resources: ['configmaps'], resourceNames, verbs });
+    const account = (name: string) => ({ kind: 'ServiceAccount', name: nameFor(name), namespace });
+    const configRule = (resourceNames: string[], verbs: string[]) => ({ apiGroups: [''], resources: ['configmaps'], resourceNames: resourceNames.map(nameFor), verbs });
     const manual = operations.filter(o => o !== 'release');
     const inputs = ['delivery-state', ...manual];
-    const env = [{ name: 'TARGET', value: target }];
+    const env = [{ name: 'TARGET', value: target }, { name: 'DELIVERY_PREFIX', value: nameFor('') }];
     const data = Object.fromEntries(['catalog', 'git', 'events', 'controller', 'nats', 'prepare'].map(name => [`${name}.ts`, read(`delivery/${name}.ts`)]));
     const result: object[] = [
-        { apiVersion: 'v1', kind: 'Namespace', metadata: { name: namespace } },
+        ...shared ? [] : [{ apiVersion: 'v1', kind: 'Namespace', metadata: { name: namespace } }],
         ...['dispatcher', runner].map(name => ({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: metadata(name) })),
         ...binding('dispatcher', [account('dispatcher')], [configRule(inputs, ['get']), { apiGroups: ['tekton.dev'], resources: ['taskruns'], verbs: ['create'] }]),
         ...binding('runner', [account(runner)], [configRule(inputs, ['get']), configRule(['delivery-state'], ['update'])]),
-        ...(automatic ? binding(namespace, [account('dispatcher'), account(runner)], [
+        ...(automatic ? binding(shared ? 'publications' : namespace, [account('dispatcher'), account(runner)], [
             { apiGroups: ['tekton.dev'], resources: ['pipelineruns'], verbs: ['list'] },
         ], 'pipelines-as-code') : []),
-        ...manual.flatMap(name => binding(name, [{ apiGroup: rbac, kind: 'Group', name: `${namespace}-${name}` }], [configRule([name], ['get', 'update'])])),
+        ...manual.flatMap(name => binding(name, [{ apiGroup: rbac, kind: 'Group', name: `${id}-${name}` }], [configRule([name], ['get', 'update'])])),
         ...inputs.map(name => ({ apiVersion: 'v1', kind: 'ConfigMap', metadata: metadata(name), data: name === 'delivery-state' ? { owner: '' } : { request: '' } })),
         { apiVersion: 'v1', kind: 'ConfigMap', metadata: metadata('controller'), data },
         { apiVersion: 'batch/v1', kind: 'CronJob', metadata: metadata('dispatcher'), spec: {
             schedule: '*/2 * * * *', concurrencyPolicy: 'Forbid', successfulJobsHistoryLimit: 1, failedJobsHistoryLimit: 3,
             jobTemplate: { spec: { backoffLimit: 0, activeDeadlineSeconds: 115, template: { spec: {
-                serviceAccountName: 'dispatcher', restartPolicy: 'Never', volumes: [{ name: 'code', configMap: { name: 'controller' } }],
+                serviceAccountName: nameFor('dispatcher'), restartPolicy: 'Never', volumes: [{ name: 'code', configMap: { name: nameFor('controller') } }],
                 containers: [{ name: 'dispatch', image, command: ['bun', '/code/controller.ts'],
                     volumeMounts: [{ name: 'code', mountPath: '/code', readOnly: true }],
                     env: [...env, { name: 'AUTOMATIC', value: String(automatic) }, { name: 'ALLOW_UP', value: String(operations.includes('up')) }] }],
@@ -78,9 +82,9 @@ export function resources(profile: Profile): object[] {
         const release = operation === 'release';
         const session = { name: 'session', mountPath: '/session' };
         const volumes = [
-            { name: 'checkout', emptyDir: {} }, { name: 'code', configMap: { name: 'controller' } },
-            { name: 'profile', secret: { secretName: 'profile' } }, { name: 'session', emptyDir: { medium: 'Memory' } },
-            ...(release ? [{ name: 'writer', secret: { secretName: 'pin-writer', defaultMode: 0o400 } }] : []),
+            { name: 'checkout', emptyDir: {} }, { name: 'code', configMap: { name: nameFor('controller') } },
+            { name: 'profile', secret: { secretName: shared ? 'tekton-cluster-kubeconfig' : 'profile' } }, { name: 'session', emptyDir: { medium: 'Memory' } },
+            ...(release ? [{ name: 'writer', secret: { secretName: shared ? 'git-pac-token' : 'pin-writer', defaultMode: 0o400 } }] : []),
             ...(admin ? [{ name: 'openbao-ci-jwt', ...jwt(namespace) }, { name: 'openbao-ci-session', emptyDir: { medium: 'Memory' } }] : []),
             ...(nats ? [{ name: 'identity', ...jwt(namespace) },
                 { name: 'nats', configMap: { name: 'nats-pipeline' } }] : []),
@@ -101,7 +105,8 @@ exec bun /code/prepare.ts
         if (nats) steps.push({ name: 'nats', image, command: ['bun', '/code/nats.ts'], env, volumeMounts: [session,
             { name: 'identity', mountPath: '/identity', readOnly: true }, { name: 'code', mountPath: '/code', readOnly: true },
             { name: 'nats', mountPath: '/profile', readOnly: true }] });
-        steps.push({ name: 'execute', image, envFrom: [{ secretRef: { name: 'credentials' } }], env: [
+        const secrets = shared ? ['pulumi-credentials', 'authentik-credentials'] : ['credentials'];
+        steps.push({ name: 'execute', image, envFrom: secrets.map(name => ({ secretRef: { name } })), env: [
             ...env, { name: 'OPERATION', value: operation }, { name: 'JOB', value: '$(params.job)' },
             { name: 'DELIVERY_TARGET', value: target }, { name: 'DELIVERY_CLUSTER', value: cluster },
             { name: 'DELIVERY_PROFILE_ID', value: fingerprint(profile) },
@@ -126,7 +131,7 @@ export function installDelivery(profile: Profile): k8s.yaml.ConfigGroup {
     return new k8s.yaml.ConfigGroup(`delivery-${profile.target.replace('/', '-')}`, {
             yaml: resources(profile).map(o => JSON.stringify(o)),
             transformations: [(obj, options) => {
-                if (obj.kind === 'ConfigMap' && obj.metadata.name !== 'controller') options.ignoreChanges = ['data'];
+                if (obj.kind === 'ConfigMap' && !obj.metadata.name.endsWith('controller')) options.ignoreChanges = ['data'];
                 if (obj.kind === 'Namespace') options.protect = true;
             }],
     });
