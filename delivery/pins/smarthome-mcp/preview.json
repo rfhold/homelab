@@ -1,7 +1,7 @@
 {
-  "revision": "2a2a40a1760da09f172e82869961cb67daece2d5",
+  "revision": "a46ce64e2fb18ae21dcd7e70e5115c635820d7cf",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/smarthome-mcp@sha256:396931ab4ff4f29bd30692d93eddb52c82919f42cb5e7c597bb6dc230838c7c4"
+    "image": "cr.holdenitdown.net/rfhold/smarthome-mcp@sha256:712bfb5c6cfa125a760a4fa9a1ce6370f61d1e9702935212ccf041d27044b6ac"
   }
 }
