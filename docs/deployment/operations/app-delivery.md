@@ -48,7 +48,7 @@ bun delivery/request.ts up smarthome-mcp/preview REVISION APPROVAL
 ```
 
 Each operation has one request slot. Wait for completion before the next request. A newer request supersedes a pending one.
-An `up` request runs a fresh preview and uses its saved plan. Observed pins allow preview only.
+An `up` request runs a fresh full-stack preview and checks its fingerprint against the approved preview. After the final Git checks, `pulumi up` recomputes the changes using the same stack configuration and pins. Avoid concurrent changes because Pulumi can see different state during the update. Observed pins allow preview only.
 
 ## Cutover and recovery
 

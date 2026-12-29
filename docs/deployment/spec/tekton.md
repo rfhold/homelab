@@ -29,7 +29,7 @@ Keep public Hetzner state, DNS and data independent from the private LAN and Neb
 Each release can change one pin file and deploy one stack. Check the staged path and validate the pin before pushing. Shared profiles use the existing PaC writer. Isolated profiles require a server-side path and content check.
 Serialize operations per stack. Recheck source and Homelab revisions before apply. Never force a push.
 Automatic updates permit only verified package or image changes and their approved telemetry fields.
-For Homelab MCP, Re-search, Artifacts and Screenroom, target the named Deployments in both preview and apply. Include the Artifacts PostgreSQL ImageCatalog and Screenroom web ConfigMap in their respective releases. Update Screenroom’s telemetry version in place. Manual operations cover the full stack.
+Preview the entire selected stack for every release and manual operation. Run `pulumi up` against the same stack, configuration and pins. Do not use resource targets, exclusions or Pulumi plan files. Block automatic releases if the preview contains any unrelated change. Update Screenroom’s telemetry version in place.
 Manual `preview` and `up` require separate authorization for the exact stack and Homelab revision.
 Neither operation can change pins. Deny arbitrary arguments, replacements, deletes, refresh, import and state edits.
 Keep deployment credentials outside app namespaces. Require a separate approval before profile activation or first deployment.

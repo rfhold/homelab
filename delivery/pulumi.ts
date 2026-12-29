@@ -225,27 +225,13 @@ export function checkCluster(kube: Fields, primary: string, server: string, addi
     }
 }
 
-export function releaseTargets({ operation, project, stack }: Target): string[] {
-    if (operation !== 'release') return [];
-    const workloads: Record<string, string[]> = {
-        'homelab-mcp': ['homelab-mcp'],
-        're-search': ['re-search', 're-search-worker'],
-        artifacts: ['artifacts', 'artifacts-builder'],
-        screenroom: ['catalog', 'user', 'worker', 'playback-gateway', 'index-operator', 'web'],
-    };
-    const resources = (workloads[project] ?? []).map(name => `kubernetes:apps/v1:Deployment::${name}`);
-    if (project === 'artifacts') resources.push('kubernetes:postgresql.cnpg.io/v1:ImageCatalog::artifacts-postgres-images');
-    if (project === 'screenroom') resources.push('kubernetes:core/v1:ConfigMap::screenroom-web-config');
-    return resources.flatMap(resource => ['--target', `urn:pulumi:${stack}::${project}::${resource}`]);
-}
-
 function environment(target: Target, config: Fields, home: string): NodeJS.ProcessEnv {
     const e = process.env;
     const shared = Boolean(e.DELIVERY_PREFIX);
     requireSafe(e.DELIVERY_TARGET === `${target.project}/${target.stack}` && e.PULUMI_BACKEND_URL && e.DELIVERY_CLUSTER &&
         (shared ? e.PULUMI_BACKEND_URL.startsWith('s3://') && e.DELIVERY_CLUSTER === 'pantheon' : e.PULUMI_BACKEND_URL === e.DELIVERY_BACKEND_URL), 'Missing or mismatched Pulumi profile');
     const env: NodeJS.ProcessEnv = { PATH: e.PATH, HOME: home, PULUMI_HOME: `${home}/.pulumi`,
-        PULUMI_SKIP_UPDATE_CHECK: 'true', PULUMI_EXPERIMENTAL: 'true', KUBECONFIG: '/dev/null' };
+        PULUMI_SKIP_UPDATE_CHECK: 'true', KUBECONFIG: '/dev/null' };
     for (const name of ['PULUMI_BACKEND_URL', 'PULUMI_CONFIG_PASSPHRASE', 'PULUMI_ACCESS_TOKEN', 'AWS_ACCESS_KEY_ID',
         'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_REGION', 'AWS_DEFAULT_REGION', 'AWS_ENDPOINT_URL',
         'AWS_ENDPOINT_URL_S3', 'AUTHENTIK_URL', 'AUTHENTIK_TOKEN', 'GRAFANA_URL', 'GRAFANA_AUTH', 'CLOUDFLARE_API_TOKEN',
@@ -308,11 +294,10 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         const options = { cwd, env, maxBuffer: 128 * 1024 * 1024 };
         stage = 'version check';
         requireSafe((await exec('pulumi', ['version'], options)).stdout.trim() === 'v3.253.0', 'Pulumi version mismatch');
-        const args = ['--stack', stack, '--config-file', config, '--non-interactive', '--refresh=false', ...releaseTargets(input)];
-        const plan = `${home}/plan.json`;
+        const args = ['--stack', stack, '--config-file', config, '--non-interactive', '--refresh=false'];
         const pins = Object.entries(images).flatMap(([key, image]) => ['--config', `${key}=${image}`]);
         stage = 'preview';
-        const preview = exec('pulumi', ['preview', ...args, ...pins, '--save-plan', plan, '--json', '--show-sames', '--show-reads'], options);
+        const preview = exec('pulumi', ['preview', ...args, ...pins, '--json', '--show-sames', '--show-reads'], options);
         preview.child.stderr?.pipe(process.stderr, { end: false });
         const result = await preview.then(({ stdout }) => previewResult(stdout, false), error => previewResult(error.stdout, true));
         for (const step of fields(result).steps as Fields[]) {
@@ -328,10 +313,9 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         }
         console.log(JSON.stringify({ project, stack, operation, ...counts }));
         if (operation !== 'preview') {
-            stage = 'saved plan apply';
-            requireSafe(existsSync(plan), 'Missing Pulumi plan');
+            stage = 'apply';
             await beforeApply?.();
-            const apply = spawnSync('pulumi', ['up', ...args, ...pins, '--plan', plan, '--yes', '--skip-preview', '--suppress-outputs'], { cwd, env, stdio: 'inherit' });
+            const apply = spawnSync('pulumi', ['up', ...args, ...pins, '--yes', '--skip-preview', '--suppress-outputs'], { cwd, env, stdio: 'inherit' });
             requireSafe(apply.status === 0, apply.error?.message ?? `Pulumi exited with ${apply.signal ?? apply.status}`);
         }
     } catch (error) {
