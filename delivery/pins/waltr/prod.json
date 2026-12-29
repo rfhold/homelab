@@ -1,5 +1,6 @@
 {
-  "observed": "2026-12-29",
+  "revision": "af5f50209f50dc3a74dfdb1d71cd2a24aa910dfb",
+  "ref": "refs/tags/v0.3.12",
   "images": {
     "image": "cr.holdenitdown.net/rfhold/waltr@sha256:73e45fbab0765c27573d5e6c2eaff24311932bfc563fbe6be6a5b64826ed27a8",
     "workerImage": "cr.holdenitdown.net/rfhold/waltr-worker@sha256:6ae2092a724bdae410cdd1802564e50e68083d56a19f170855d987a322203c32"

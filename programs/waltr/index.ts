@@ -4,7 +4,6 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import * as tls from "@pulumi/tls";
 import { createHash } from "node:crypto";
-import { artifactConfig, artifactPort, hostedArtifacts } from "./artifacts";
 import { OAuthApplication, verifyDeviceCodeIssuer } from "./authentik";
 
 const config = new pulumi.Config();
@@ -91,7 +90,6 @@ for (const host of [hostname, appsHostname]) {
 if (appsHostname === hostname) {
   throw new Error("appsHostname must be separate from the API hostname");
 }
-const artifactSettings = artifactConfig(config, hostname, appsHostname);
 const mcpIssuer = `${publicUrl}/oauth`;
 const mcpResource = `${publicUrl}/mcp`;
 const wrappingKeyMountPath = "/var/run/secrets/waltr/mcp-oauth";
@@ -242,39 +240,6 @@ const datastoreDatabase = new k8s.apiextensions.CustomResource(
   },
   { dependsOn: [databaseCluster], protect: protectData },
 );
-
-const artifactsDatabaseName = "waltr_artifacts";
-const artifactsDatabase = new k8s.apiextensions.CustomResource(
-  "waltr-artifacts-database",
-  {
-    apiVersion: "postgresql.cnpg.io/v1",
-    kind: "Database",
-    metadata: {
-      name: artifactsDatabaseName,
-      namespace: namespace.metadata.name,
-      labels,
-      annotations: { "pulumi.com/waitFor": "jsonpath={.status.applied}=true" },
-    },
-    spec: {
-      name: artifactsDatabaseName,
-      owner: "app",
-      cluster: { name: "waltr-postgres" },
-      databaseReclaimPolicy: "retain",
-    },
-  },
-  { dependsOn: [databaseCluster], protect: protectData },
-);
-const artifacts = hostedArtifacts({
-  config: artifactSettings,
-  namespace,
-  slug,
-  labels,
-  apiPodLabels: workloadLabels,
-  publicUrl,
-  s3Endpoint,
-  bucketStorageClass,
-  protectData,
-});
 
 const data = new k8s.core.v1.PersistentVolumeClaim(
   "waltr-data",
@@ -500,11 +465,9 @@ const appSecret = new k8s.core.v1.Secret(
       WALTR_DATASTORE_S3_ACCESS_KEY_ID: s3AccessKeyId,
       WALTR_DATASTORE_S3_SECRET_ACCESS_KEY: s3SecretAccessKey,
       WALTR_DATASTORE_S3_FORCE_PATH_STYLE: "true",
-      ...artifacts.controllerConfig,
-      WALTR_ARTIFACTS_DATABASE_URL: databaseUrlFor(artifactsDatabaseName),
     },
   },
-  { dependsOn: [database, datastoreDatabase, artifactsDatabase, data, browserApp, nativeApp] },
+  { dependsOn: [database, datastoreDatabase, data, browserApp, nativeApp] },
 );
 
 const deployment = new k8s.apps.v1.Deployment(
@@ -516,7 +479,7 @@ const deployment = new k8s.apps.v1.Deployment(
       labels: workloadLabels,
       annotations: {
         "secret.reloader.stakater.com/reload":
-          ["waltr-app", "waltr-mcp-oauth-wrapping-keys", ...artifacts.controllerReload].join(","),
+          "waltr-app,waltr-mcp-oauth-wrapping-keys",
       },
     },
     spec: {
@@ -532,7 +495,6 @@ const deployment = new k8s.apps.v1.Deployment(
         },
         spec: {
           automountServiceAccountToken: false,
-          enableServiceLinks: false,
           securityContext: {
             runAsNonRoot: true,
             runAsUser: 65532,
@@ -571,10 +533,9 @@ const deployment = new k8s.apps.v1.Deployment(
               ports: [
                 { name: "grpc-web", containerPort: 14333, protocol: "TCP" },
                 { name: "apps-http", containerPort: 14334, protocol: "TCP" },
-                { name: "artifacts-http", containerPort: artifactPort, protocol: "TCP" },
               ],
               envFrom: [{ secretRef: { name: appSecret.metadata.name } }],
-              env: [{ name: "TMPDIR", value: "/run/waltr-private" }, ...artifacts.controllerEnvs],
+              env: [{ name: "TMPDIR", value: "/run/waltr-private" }],
               securityContext: {
                 runAsNonRoot: true,
                 allowPrivilegeEscalation: false,
@@ -619,7 +580,6 @@ const deployment = new k8s.apps.v1.Deployment(
                   mountPath: postgresTrustMountPath,
                   readOnly: true,
                 },
-                ...artifacts.controllerMounts,
               ],
             },
             {
@@ -646,7 +606,6 @@ const deployment = new k8s.apps.v1.Deployment(
                 { name: "worker-tmp", mountPath: "/tmp" },
               ],
             },
-            artifacts.builder,
           ],
           volumes: [
             {
@@ -679,13 +638,12 @@ const deployment = new k8s.apps.v1.Deployment(
                 items: [{ key: "ca.crt", path: "ca.crt", mode: 0o444 }],
               },
             },
-            ...artifacts.volumes,
           ],
         },
       },
     },
   },
-  { dependsOn: [appSecret, wrappingKeySecret, ...artifacts.dependencies] },
+  { dependsOn: [appSecret, wrappingKeySecret] },
 );
 
 new k8s.networking.v1.NetworkPolicy("waltr-egress", {

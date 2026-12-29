@@ -3,13 +3,12 @@
 ## App cutover gaps
 
 On 2026-12-29, Smarthome MCP preview run `smarthome-mcp-preview-554fb`, Forgejo main and both registry platform labels matched revision `e8f15b8`. The commit alias matched the deployed digest. A Pulumi preview from Homelab with that digest reported 26 unchanged resources.
-The other 12 initial pin files and two Waltr observations lack verified source revisions. Check Artifacts and Screenroom against the latest successful runs before cutover.
-Waltr requires three images. The [two historical observations](../../delivery/observed/waltr) lack the artifact builder. Seed complete pins and review the infrastructure changes before cutover.
+Waltr’s [server and worker pins](../../delivery/pins/waltr) follow Forgejo main for preview and signed stable tags for production. On 2026-12-29 both deployed image pairs matched the registry aliases and platform revisions for `b9c3abd` and `v0.3.12` respectively.
 The catalog retains only `codex-proxy/prod`. Confirm Deployment and PVC ownership against both backend records before activation.
 
 Smarthome MCP preview run `smarthome-mcp-preview-82zj6` published main revision `2a2a40a` after Tekton rejected a result with an embedded expression. Use a direct Task result for `published-images`. A manual invocation of the dispatcher selected the successful build. TaskRun `delivery-smarthome-mcp-preview-release-7fl4j` wrote only the preview pin in `5735cb9`, applied one update and left the preview pod ready on `396931ab`. Production retained `876e0550`. This pilot used shared credentials. Other routes, isolated credentials and the optional writer hook remain unverified.
 Confirm that provider diffs match the preview checks and that unrelated stacks retain their pins.
-Homelab MCP needs external encrypted stack configuration. Public BeamSpeak needs its own locked provider versions and a package parity check.
+Homelab MCP uses the tracked encrypted stack configuration. Public BeamSpeak needs its own locked provider versions and a package parity check.
 Neither BeamSpeak route has initial pins. Private DNS, TLS, effective source ranges, media access and backup recovery remain open.
 The private program provisions a backup key. It lacks a backup schedule and retention policy.
 See [cutover and recovery](operations/app-delivery.md) before any activation.

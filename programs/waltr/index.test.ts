@@ -20,12 +20,6 @@ before(async () => {
     "waltr:namespace": "waltr-test",
     "waltr:hostname": "waltr.example.test",
     "waltr:appsHostname": "waltr-apps.example.test",
-    "waltr:artifactsHostname": "waltr-artifacts.example.test",
-    "waltr:artifactsGatewaySection": "https-0",
-    "waltr:artifactBuilderImage": `registry.example.test/waltr-builder@sha256:${"a".repeat(64)}`,
-    "waltr:artifactBuilderAllowedRepository": "https://git.example.test/team/shell.git",
-    "waltr:artifactBuilderNpmRegistry": "https://npm.example.test/",
-    "waltr:artifactBuilderGitSecretName": "shell-repository-credential",
     "waltr:displayName": "Waltr Test",
     "waltr:slug": "waltr-test",
     "waltr:image": "registry.example.test/waltr:test",
@@ -79,9 +73,6 @@ before(async () => {
         }
         if (args.name === "waltr-sessions-generated-config") {
           outputs.data = { BUCKET_NAME: "test-bucket" };
-        }
-        if (args.name === "waltr-artifacts-generated-config") {
-          outputs.data = { BUCKET_NAME: "waltr-test-artifacts-generated" };
         }
         if (args.name === "waltr-sessions-generated-secret") {
           outputs.data = {
@@ -152,12 +143,10 @@ describe("hosted MCP OAuth deployment", () => {
     assert.deepEqual(pod.containers.map((container: any) => container.name), [
       "waltr",
       "waltr-sandbox",
-      "waltr-artifact-builder",
     ]);
     assert.deepEqual(pod.containers[0].ports, [
       { name: "grpc-web", containerPort: 14333, protocol: "TCP" },
       { name: "apps-http", containerPort: 14334, protocol: "TCP" },
-      { name: "artifacts-http", containerPort: 14335, protocol: "TCP" },
     ]);
     const api = resource("kubernetes:core/v1:Service", "waltr").inputs.spec as any;
     const apps = resource("kubernetes:core/v1:Service", "waltr-apps").inputs.spec as any;
@@ -505,13 +494,13 @@ describe("hosted MCP OAuth deployment", () => {
     assert.equal(pod.securityContext.runAsGroup, 65532);
     assert.deepEqual(
       pod.containers.map((container: any) => container.name),
-      ["waltr", "waltr-sandbox", "waltr-artifact-builder"],
+      ["waltr", "waltr-sandbox"],
     );
     const [server, worker] = pod.containers;
     assert.equal(server.image, "registry.example.test/waltr:test");
     assert.equal(worker.image, "registry.example.test/waltr-sandbox:test");
     assert.deepEqual(server.envFrom, [{ secretRef: { name: "waltr-app" } }]);
-    assert.deepEqual(server.env.slice(0, 1), [
+    assert.deepEqual(server.env, [
       { name: "TMPDIR", value: "/run/waltr-private" },
     ]);
     assert.equal(
@@ -613,7 +602,7 @@ describe("hosted MCP OAuth deployment", () => {
       pod.volumes.find((volume: any) => volume.name === "server-private"),
       { name: "server-private", emptyDir: { sizeLimit: "256Mi" } },
     );
-    assert.deepEqual(server.env.slice(0, 1), [
+    assert.deepEqual(server.env, [
       { name: "TMPDIR", value: "/run/waltr-private" },
     ]);
     assert.equal(server.command, undefined);
@@ -634,9 +623,7 @@ describe("hosted MCP OAuth deployment", () => {
     );
     assert.deepEqual(server.envFrom, [{ secretRef: { name: "waltr-app" } }]);
     assert.deepEqual(
-      server.volumeMounts.filter((mount: any) =>
-        mount.name !== "server-private" && !mount.name.startsWith("artifact-"),
-      ),
+      server.volumeMounts.filter((mount: any) => mount.name !== "server-private"),
       [
         { name: "data", mountPath: "/data" },
         { name: "tmp", mountPath: "/tmp" },
@@ -713,21 +700,18 @@ describe("hosted MCP OAuth deployment", () => {
     );
   });
 
-  test("keeps application Secret values out of non-Secret resources and outputs", () => {
+  test("keeps all WALTR configuration except worker socket paths out of non-Secret resources and outputs", () => {
     for (const candidate of resources.filter(
       (resource) => resource.type !== "kubernetes:core/v1:Secret",
     )) {
       const inputs = structuredClone(candidate.inputs);
-      if (candidate.type === "kubernetes:apps/v1:Deployment" && candidate.name === "waltr") {
-        const [server, worker, builder] = (inputs.spec as any).template.spec.containers;
+      if (candidate.type === "kubernetes:apps/v1:Deployment") {
+        const worker = (inputs.spec as any).template.spec.containers[1];
         assert.deepEqual(worker.env.map((env: any) => env.name), [
           "WALTR_SANDBOX_SOCKET",
           "WALTR_SANDBOX_WORKSPACE_ROOT",
         ]);
         delete worker.env;
-        server.env = server.env.filter((item: any) => item.valueFrom === undefined);
-        assert.ok(builder.env.every(({ name }: any) => name === "TMPDIR" || name.startsWith("WALTR_ARTIFACT_BUILDER_")));
-        delete builder.env;
       }
       assert.doesNotMatch(
         JSON.stringify(inputs),
@@ -756,9 +740,6 @@ describe("hosted MCP OAuth deployment", () => {
     for (const stack of [preview, production]) {
       assert.doesNotMatch(stack, /^\s*waltr:image:/m);
       assert.doesNotMatch(stack, /^\s*waltr:workerImage:/m);
-      assert.doesNotMatch(stack, /^\s*waltr:artifactBuilderImage:/m);
-      assert.doesNotMatch(stack, /^\s*waltr:artifactHost(?:Principal|S3SecretName):/m);
-      assert.match(stack, /^\s*waltr:artifactBuilderNpmRegistry: https:\/\/mirrors\.holdenitdown\.net\/npm\/$/m);
       assert.match(stack, /^\s*waltr:workspaceStorageSize: 10Gi$/m);
       assert.doesNotMatch(
         stack,
@@ -776,8 +757,6 @@ describe("hosted MCP OAuth deployment", () => {
       production,
       /^\s*waltr:appsHostname: waltr-apps\.holdenitdown\.net$/m,
     );
-    assert.match(preview, /^\s*waltr:artifactsHostname: preview-waltr-artifacts\.holdenitdown\.net$/m);
-    assert.match(production, /^\s*waltr:artifactsHostname: waltr-artifacts\.holdenitdown\.net$/m);
     assert.match(production, /^\s*waltr:protectData: true$/m);
     assert.match(production, /^\s*waltr:datastoreS3Prefix: production\/data-stores$/m);
     assert.match(production, /^\s*waltr:datastoreS3AllowStaleOverwrite: "true"$/m);
@@ -797,146 +776,6 @@ describe("hosted MCP OAuth deployment", () => {
       production,
       /^\s*waltr:mcpOAuthAccessTokenTtl: "259200"$/m,
     );
-  });
-});
-
-describe("hosted artifact shell deployment", () => {
-  const host = "waltr-artifact-host";
-  const builder = "waltr-artifact-builder";
-  const pod = () => (resource("kubernetes:apps/v1:Deployment", "waltr").inputs.spec as any).template.spec;
-  const vars = (name: string) => Object.fromEntries(
-    pod().containers.find((container: any) => container.name === name).env.map(({ name, value, valueFrom }: any) =>
-      [name, value ?? valueFrom.secretKeyRef],
-    ),
-  );
-
-  test("keeps a retained SQL database and a private output bucket apart from sessions", () => {
-    const db = resourceByName("waltr-artifacts-database").inputs;
-    assert.equal(db.kind, "Database");
-    assert.deepEqual(db.spec, {
-      name: "waltr_artifacts",
-      owner: "app",
-      cluster: { name: "waltr-postgres" },
-      databaseReclaimPolicy: "retain",
-    });
-    const apiEnv = environment();
-    assert.equal(new URL(apiEnv.WALTR_ARTIFACTS_DATABASE_URL as string).pathname, "/waltr_artifacts");
-    assert.match(apiEnv.WALTR_ARTIFACTS_DATABASE_URL as string, /sslmode=verify-full/);
-    const bucket = resourceByName("waltr-artifacts-bucket").inputs;
-    assert.equal(bucket.kind, "ObjectBucketClaim");
-    assert.deepEqual(bucket.spec, { generateBucketName: "waltr-test-artifacts", storageClassName: "test-bucket" });
-    assert.equal(apiEnv.WALTR_ARTIFACTS_S3_BUCKET, "waltr-test-artifacts-generated");
-    assert.notEqual(apiEnv.WALTR_ARTIFACTS_S3_BUCKET, apiEnv.WALTR_SESSION_S3_BUCKET);
-  });
-
-  test("gives only the server the shared bucket identity and asset grant keys", () => {
-    const [server, sandbox, sidecar] = pod().containers;
-    assert.equal(pod().serviceAccountName, undefined);
-    assert.equal(pod().enableServiceLinks, false);
-    assert.equal(pod().automountServiceAccountToken, false);
-    assert.equal(sidecar.name, builder);
-    assert.equal(sidecar.securityContext.readOnlyRootFilesystem, true);
-    assert.equal(sidecar.envFrom, undefined);
-    assert.deepEqual(vars("waltr").WALTR_ARTIFACTS_S3_ACCESS_KEY_ID, {
-      name: "waltr-artifacts-output", key: "AWS_ACCESS_KEY_ID",
-    });
-    assert.deepEqual(vars("waltr").WALTR_ARTIFACTS_S3_SECRET_ACCESS_KEY, {
-      name: "waltr-artifacts-output", key: "AWS_SECRET_ACCESS_KEY",
-    });
-    assert.doesNotMatch(JSON.stringify(vars("waltr")), /WALTR_ARTIFACTS_HOST_S3_/);
-    assert.deepEqual(server.volumeMounts.filter(({ name }: any) => name.startsWith("artifact-")), [
-      { name: "artifact-builder-socket", mountPath: "/run/waltr-artifact-builder", readOnly: true },
-      { name: "artifact-grant-signing", mountPath: "/var/run/secrets/waltr/artifact-signing", readOnly: true },
-      { name: "artifact-grant-verification", mountPath: "/var/run/secrets/waltr/artifact-verification", readOnly: true },
-    ]);
-    assert.equal(environment().WALTR_ARTIFACTS_GRANT_VERIFY_KEY_FILE, "/var/run/secrets/waltr/artifact-verification/verify-key");
-    assert.doesNotMatch(JSON.stringify(sandbox), /artifact/);
-    const names = sidecar.volumeMounts.map(({ name }: any) => name);
-    assert.deepEqual(pod().volumes.flatMap((volume: any) =>
-      names.includes(volume.name) && volume.secret ? [volume.secret.secretName] : [],
-    ), ["shell-repository-credential"]);
-    assert.doesNotMatch(JSON.stringify(vars(builder)), /WALTR_ARTIFACTS_/);
-    const deployment = resource("kubernetes:apps/v1:Deployment", "waltr").inputs.metadata as any;
-    assert.equal(deployment.annotations["secret.reloader.stakater.com/reload"],
-      "waltr-app,waltr-mcp-oauth-wrapping-keys,waltr-artifacts-output,waltr-artifact-grant-signing,waltr-artifact-grant-verification,shell-repository-credential");
-  });
-
-  test("routes asset requests to the Pod's separate asset port and shares only the builder Unix socket", () => {
-    const service = (name: string) => resource("kubernetes:core/v1:Service", name).inputs.spec as any;
-    assert.deepEqual(service(host).selector, service("waltr").selector);
-    assert.deepEqual(service(host).ports, [{
-      name: "artifacts-http", port: 14335, targetPort: "artifacts-http", appProtocol: "http",
-    }]);
-    assert.ok(pod().containers[0].ports.some((p: any) => p.containerPort === 14335 && p.name === "artifacts-http"));
-    const socket = "/run/waltr-artifact-builder/builder.sock";
-    assert.equal(environment().WALTR_ARTIFACT_BUILDER_SOCKET, socket);
-    assert.equal(vars(builder).WALTR_ARTIFACT_BUILDER_SOCKET, socket);
-    assert.deepEqual(pod().volumes.find(({ name }: any) => name === "artifact-builder-socket"),
-      { name: "artifact-builder-socket", emptyDir: {} });
-    const socketUsers = [...pod().containers, ...pod().initContainers].filter((container: any) =>
-      container.volumeMounts.some(({ name }: any) => name === "artifact-builder-socket"));
-    assert.deepEqual(socketUsers.map(({ name }: any) => name), ["waltr", builder]);
-    assert.doesNotMatch(JSON.stringify([environment(), vars(builder), pod().volumes]),
-      /WALTR_ARTIFACT_BUILDER_(?:TLS_|CLIENT_|CA_FILE|LISTEN|URL)|artifact-builder-(?:server|client)-tls/);
-    assert.equal(environment().WALTR_ARTIFACTS_LISTEN, "0.0.0.0:14335");
-    assert.equal(environment().WALTR_ARTIFACTS_PUBLIC_URL, "https://waltr-artifacts.example.test");
-    assert.equal(environment().WALTR_ARTIFACTS_PARENT_ORIGIN, "https://waltr.example.test");
-    const route = resourceByName("waltr-artifact-host-route").inputs.spec as any;
-    assert.equal(route.parentRefs[0].sectionName, "https-0");
-    assert.equal(route.parentRefs[0].port, 443);
-    assert.deepEqual(route.hostnames, ["waltr-artifacts.example.test"]);
-    assert.deepEqual(route.rules, [{
-      matches: [{ path: { type: "PathPrefix", value: "/v1/shells" } }],
-      backendRefs: [{ name: host, port: 14335 }],
-    }]);
-    assert.ok(resources.filter(({ inputs }) => inputs.kind === "HTTPRoute")
-      .every(({ inputs }) => !JSON.stringify(inputs.spec).includes(builder)));
-    assert.ok(!resources.some(({ name, type }) =>
-      (name === builder && type.endsWith(":Service")) ||
-      ([builder, host].includes(name) && type.endsWith(":Deployment"))));
-  });
-
-  test("pins the builder sidecar with its own scratch and no Kubernetes API access", () => {
-    const container = pod().containers.find(({ name }: any) => name === builder);
-    assert.equal(container.image, `registry.example.test/waltr-builder@sha256:${"a".repeat(64)}`);
-    const builderEnv = vars(builder);
-    assert.equal(builderEnv.WALTR_ARTIFACT_BUILDER_ALLOWED_REPOSITORY, "https://git.example.test/team/shell.git");
-    assert.equal(builderEnv.WALTR_ARTIFACT_BUILDER_NPM_REGISTRY, "https://npm.example.test/");
-    assert.equal(builderEnv.WALTR_ARTIFACT_BUILDER_GIT_AUTH_FILE, "/var/run/secrets/waltr/artifact-git/auth.json");
-    assert.deepEqual(pod().volumes.find(({ name }: any) => name === "artifact-builder-git").secret.items,
-      [{ key: "auth.json", path: "auth.json" }]);
-    assert.equal(environment().WALTR_ARTIFACT_BUILDER_PROFILE_REVISION, container.image.split("@")[1]);
-    assert.equal(builderEnv.WALTR_ARTIFACT_BUILDER_PROFILE_REVISION, container.image.split("@")[1]);
-    assert.equal(environment().WALTR_ARTIFACTS_ADMIN_ACTORS, "");
-    assert.ok(!resources.some(({ name, type }) => type.endsWith(":RoleBinding") || name.includes("artifact-builds")));
-    assert.doesNotMatch(JSON.stringify(pod().volumes), /serviceAccountToken|kubeconfig/);
-    assert.deepEqual(container.volumeMounts.find(({ mountPath }: any) => mountPath === "/tmp"),
-      { name: "artifact-builder-tmp", mountPath: "/tmp" });
-    assert.deepEqual(pod().volumes.find(({ name }: any) => name === "artifact-builder-tmp").emptyDir,
-      { sizeLimit: "4Gi" });
-  });
-
-  test("rejects hostname collisions, unpinned images and noncanonical staging settings", async () => {
-    const { artifactConfig } = await import("./artifacts");
-    const current = process.env.PULUMI_CONFIG!;
-    const settings = JSON.parse(current);
-    try {
-      for (const [key, value, error] of [
-        ["artifactsHostname", "waltr.example.test", /separate from the API and MCP Apps/],
-        ["artifactsHostname", "waltr-apps.example.test", /separate from the API and MCP Apps/],
-        ["artifactBuilderImage", "registry.example.test/builder:latest", /immutable image digest/],
-        ["artifactBuilderAllowedRepository", "https://user:pass@git.example.test/team/shell", /canonical HTTPS clone URL/],
-        ["artifactBuilderAllowedRepository", "https://git.example.test:8443/team/shell.git", /canonical HTTPS clone URL/],
-        ["artifactBuilderAllowedRepository", "https://git.example.test/team/%2Fshell.git", /canonical HTTPS clone URL/],
-        ["artifactBuilderGitSecretName", "any/other", /artifactBuilderGitSecretName/],
-        ["artifactBuilderNpmRegistry", "http://npm.example.test/", /canonical HTTPS registry/],
-      ] as const) {
-        pulumi.runtime.setAllConfig({ ...settings, [`waltr:${key}`]: value });
-        assert.throws(() => artifactConfig(new pulumi.Config("waltr"), settings["waltr:hostname"], settings["waltr:appsHostname"]), error);
-      }
-    } finally {
-      pulumi.runtime.setAllConfig(settings);
-    }
   });
 });
 

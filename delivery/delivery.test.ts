@@ -65,12 +65,8 @@ test('each producer and ref resolves to one program, complete artifact set and i
         expect(() => validateImages(r, { ...pins.images, extra: 'x' })).toThrow();
         expect(() => validateImages(r, { ...pins.images, [Object.keys(pins.images)[0]]: 'other:latest' })).toThrow();
         if (r.repo !== 'beamspeak') {
-            const folder = r.repo === 'waltr' ? 'observed' : 'pins';
-            const observed = JSON.parse(readFileSync(`delivery/${folder}/${r.target}.json`, 'utf8'));
-            if (r.repo === 'waltr') {
-                expect(Object.keys(observed.images)).toEqual(['image', 'workerImage']);
-                expect(() => validateImages(r, observed.images)).toThrow();
-            } else validateImages(r, observed.images);
+            const observed = JSON.parse(readFileSync(`delivery/pins/${r.target}.json`, 'utf8'));
+            validateImages(r, observed.images);
             if (observed.revision) expect(changed(r, observed, observed)).toBeFalse();
             else expect(() => changed(r, observed, pins)).toThrow();
         }

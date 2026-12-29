@@ -3,10 +3,6 @@ config:
   waltr:namespace: waltr-preview
   waltr:hostname: preview-waltr.holdenitdown.net
   waltr:appsHostname: preview-waltr-apps.holdenitdown.net
-  waltr:artifactsHostname: preview-waltr-artifacts.holdenitdown.net
-  waltr:artifactBuilderAllowedRepository: https://git.holdenitdown.net/rfhold/waltr-artifacts.git
-  waltr:artifactBuilderNpmRegistry: https://mirrors.holdenitdown.net/npm/
-  waltr:artifactsGatewaySection: https-0
   waltr:displayName: Waltr Preview
   waltr:slug: waltr-preview
   waltr:authentikBaseUrl: https://auth.holdenitdown.net

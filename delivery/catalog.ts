@@ -35,7 +35,7 @@ export const routes: Route[] = [
     ...pair('homelab-mcp', single('homelab-mcp')),
     ...pair('smarthome-mcp', single('smarthome-mcp')),
     ...pair('re-search', single('re-search', { workerImage: ['re-search-worker', 'dual'] })),
-    ...pair('waltr', single('waltr', { workerImage: ['waltr-worker', 'dual'], artifactBuilderImage: ['waltr-artifact-builder', 'dual'] })),
+    ...pair('waltr', single('waltr', { workerImage: ['waltr-worker', 'dual'] })),
     { repo: 'screenroom', event: 'main', target: 'screenroom/preview', pipeline: 'screenroom-preview', artifacts: {
         catalogImage: ['screenroom-catalog', 'dual'], userImage: ['screenroom-user', 'dual'],
         workerImage: ['screenroom-worker', 'dual'], playbackGatewayImage: ['screenroom-playback-gateway', 'dual'],

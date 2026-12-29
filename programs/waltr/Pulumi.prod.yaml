@@ -3,10 +3,6 @@ config:
   waltr:namespace: waltr
   waltr:hostname: waltr.holdenitdown.net
   waltr:appsHostname: waltr-apps.holdenitdown.net
-  waltr:artifactsHostname: waltr-artifacts.holdenitdown.net
-  waltr:artifactBuilderAllowedRepository: https://git.holdenitdown.net/rfhold/waltr-artifacts.git
-  waltr:artifactBuilderNpmRegistry: https://mirrors.holdenitdown.net/npm/
-  waltr:artifactsGatewaySection: https-0
   waltr:displayName: Waltr
   waltr:slug: waltr
   waltr:authentikBaseUrl: https://auth.holdenitdown.net
