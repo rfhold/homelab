@@ -53,6 +53,9 @@ config:
         - name: https-3
           hostname: "*.artifacts.holdenitdown.net"
           certificate: artifacts-wildcard
+        - name: https-4
+          hostname: "*.beamspeak.holdenitdown.net"
+          certificate: beamspeak-wildcard
       certificate:
         name: "default-certificate"
         secretName: "default-tls-secret"
@@ -112,6 +115,10 @@ config:
       ]
     issuerRef: "letsencrypt-prod"
   ingress:certificates:
+    beamspeak-wildcard:
+      secretName: beamspeak-wildcard-tls
+      dnsNames: ["*.beamspeak.holdenitdown.net"]
+      issuerRef: letsencrypt-prod
     artifacts-wildcard:
       secretName: artifacts-wildcard-tls
       dnsNames: ["*.artifacts.holdenitdown.net"]
