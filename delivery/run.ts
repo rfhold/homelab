@@ -3,16 +3,17 @@ import { createHash } from 'node:crypto';
 import { resolveTarget, sha, validateImages, validatePins, type Pins } from './catalog';
 import { candidate, locked, type Job } from './controller';
 import { fingerprint } from './events';
-import { git, head, publishPins, remote } from './git';
+import { checkPinsOnly, git, head, publishPins, remote } from './git';
 import { verifyArtifact } from './registry';
 import { runPulumi } from './pulumi';
 
 async function execute(job: Job): Promise<void> {
     const { project, stack, route, directory, held } = resolveTarget(job.target);
     if (held || job.target !== process.env.TARGET || job.operation !== process.env.OPERATION ||
-        !sha.test(job.revision) || job.revision !== git('rev-parse', 'HEAD') || head() !== job.revision) throw Error('Target mismatch');
+        !sha.test(job.revision) || job.revision !== git('rev-parse', 'HEAD')) throw Error('Target mismatch');
     const automatic = job.operation === 'release';
     const file = `delivery/pins/${job.target}.json`;
+    if (!automatic && head() !== job.revision) throw Error('Target mismatch');
     let commit = job.revision;
     let images: Pins['images'] = {};
     let packageHash: string | undefined;
@@ -42,7 +43,8 @@ async function execute(job: Job): Promise<void> {
     } else if (automatic) throw Error('Manual only');
     const recheck = async (): Promise<void> => {
         if (automatic && route && fingerprint(await candidate(route) ?? null) !== job.id) throw Error('Source changed');
-        if (git('rev-parse', 'HEAD') !== commit || head() !== commit || git('status', '--porcelain', '--untracked-files=no')) throw Error('Checkout changed');
+        if (automatic) checkPinsOnly(commit, file);
+        if (git('rev-parse', 'HEAD') !== commit || (!automatic && head() !== commit) || git('status', '--porcelain', '--untracked-files=no')) throw Error('Checkout changed');
     };
     await recheck();
     await runPulumi({ directory, project, stack, operation: job.operation, images, packageHash, approval: job.approval, commit }, recheck);

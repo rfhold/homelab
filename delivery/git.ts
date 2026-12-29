@@ -26,11 +26,15 @@ export function head(): string {
     return revision;
 }
 
-export function syncPinsOnly(base: string, path: string, execute = git): void {
+export function checkPinsOnly(base: string, path: string, execute = git): void {
     execute('fetch', 'origin', 'main');
     execute('merge-base', '--is-ancestor', base, 'FETCH_HEAD');
     const paths = execute('diff', '--name-only', base, 'FETCH_HEAD');
     if (paths && paths.split('\n').some(file => file === path || !/^delivery\/pins\/[a-z0-9-]+\/(prod|preview|pantheon)\.json$/.test(file))) throw Error('Homelab code or target changed');
+}
+
+export function syncPinsOnly(base: string, path: string, execute = git): void {
+    checkPinsOnly(base, path, execute);
     execute('checkout', '--detach', 'FETCH_HEAD');
 }
 

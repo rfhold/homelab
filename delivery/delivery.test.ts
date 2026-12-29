@@ -6,7 +6,7 @@ import { latest, manual, publication } from './events';
 import { requireIsolation, resources, type Profile } from '../programs/tekton/delivery';
 import { eligible } from './controller';
 import { checkPush } from './pre-receive';
-import { syncPinsOnly } from './git';
+import { checkPinsOnly, syncPinsOnly } from './git';
 import { previewResult } from './pulumi';
 
 test('failed preview preserves diagnostics without exposing plan data', () => {
@@ -157,6 +157,9 @@ test('Git conflict retries accept only unrelated pin commits descended from the 
     };
     syncPinsOnly(revision, path, simulate('delivery/pins/waltr/prod.json'));
     expect(calls).toEqual(['fetch', 'merge-base', 'diff', 'checkout']);
+    calls.length = 0;
+    checkPinsOnly(revision, path, simulate('delivery/pins/waltr/prod.json'));
+    expect(calls).toEqual(['fetch', 'merge-base', 'diff']);
     for (const file of [path, 'delivery/catalog.ts', 'delivery/pins/waltr/prod.json\nprograms/tekton/index.ts']) {
         expect(() => syncPinsOnly(revision, path, simulate(file))).toThrow();
         expect(calls.at(-1)).toBe('diff');
