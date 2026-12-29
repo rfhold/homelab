@@ -18,6 +18,7 @@ export interface ImageVolumeExtension {
 export interface PostgreSQLServerConfig {
   sharedPreloadLibraries?: string[];
   extensions?: ImageVolumeExtension[];
+  parameters?: Record<string, string>;
 }
 
 export interface DefaultDatabase {
@@ -76,6 +77,9 @@ export class CloudNativePGCluster extends pulumi.ComponentResource {
 
     const postgresqlConfig = args.postgresql ? {
       postgresql: {
+        ...(args.postgresql.parameters && {
+          parameters: args.postgresql.parameters,
+        }),
         ...(args.postgresql.sharedPreloadLibraries && {
           shared_preload_libraries: args.postgresql.sharedPreloadLibraries,
         }),

@@ -1,0 +1,348 @@
+html:has(ak-flow-executor),
+html:has(ak-flow-executor) body {
+  color-scheme: only dark;
+  background: #000 !important;
+}
+
+:host(ak-flow-executor) {
+  color-scheme: only dark;
+  --holden-auth-theme: dark;
+  --dot-panel: #09090b;
+  --dot-plate: #111114;
+  --dot-hover: #17181b;
+  --dot-line: #ffffff21;
+  --dot-bright: #f1f3f7;
+  --dot-text: #c4c7cd;
+  --dot-muted: #9599a2;
+  --dot-you: #faf5eb;
+  --dot-system: #b3c7e6;
+  --dot-danger: #ff7a69;
+  --dot-target: 2.25rem;
+  --pf-global--FontFamily--sans-serif: "Holden Sans", system-ui, sans-serif;
+  --pf-global--FontFamily--heading--sans-serif: "Holden Sans", system-ui, sans-serif;
+  --pf-global--Color--100: var(--dot-text) !important;
+  --pf-global--Color--200: var(--dot-muted);
+  --pf-global--link--Color: var(--dot-system);
+  --pf-global--link--Color--hover: var(--dot-bright);
+  --pf-global--primary-color--100: var(--dot-you);
+  --pf-global--primary-color--200: #fff;
+  --pf-global--danger-color--100: var(--dot-danger);
+  font-family: "Holden Sans", system-ui, sans-serif;
+}
+
+@media (pointer: coarse) {
+  :host(ak-flow-executor) { --dot-target: 2.75rem; }
+}
+
+:host(ak-flow-executor) [part="background-image"] {
+  background: #000 !important;
+}
+
+:host(ak-flow-executor) [part="background-image"]::before {
+  display: none !important;
+}
+
+:host(ak-flow-executor) [part="flow"] {
+  display: grid !important;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 1rem;
+}
+
+:host(ak-flow-executor) [part="flow-container"] {
+  display: grid !important;
+  width: min(24rem, 100%);
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+:host(ak-flow-executor) [part="flow-main"] {
+  --pf-c-login__main--BackgroundColor: transparent;
+  background: transparent;
+  width: min(24rem, calc(100vw - 2rem)) !important;
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  color: var(--dot-text);
+}
+
+:host(ak-flow-executor) .ak-brand {
+  display: block;
+  padding: 0 0 1.5rem;
+}
+
+:host(ak-flow-executor) .ak-brand img {
+  display: none;
+}
+
+:host(ak-flow-executor) .ak-brand::before {
+  content: "Holden It Down";
+  display: block;
+  text-align: start;
+  font: 1.875rem/1.25 "Holden Dots", "Holden Sans", sans-serif;
+  color: var(--dot-you);
+}
+
+:host(ak-flow-executor) [part="brand-links"] {
+  color: var(--dot-muted);
+  font-size: 0.8125rem;
+  padding: 1.5rem 0 0;
+}
+
+@keyframes holden-glint {
+  from { background-position: -32px 0, 0 0; }
+  to { background-position: 112px 0, 0 0; }
+}
+
+@container style(--holden-auth-theme: dark) {
+  .pf-c-login__main-header,
+  .pf-c-login__main-body,
+  .pf-c-login__main-footer {
+    padding: 0;
+    color: var(--dot-text);
+  }
+
+  .pf-c-login__main-header {
+    display: block;
+    padding-bottom: 0.75rem;
+  }
+
+  .pf-c-title:is(h1) {
+    font: 400 0.875rem/1.5 "Holden Sans", system-ui, sans-serif !important;
+    text-align: start;
+    color: var(--dot-muted);
+  }
+
+  .pf-c-form {
+    --pf-c-form--GridGap: 0.75rem;
+    gap: 0.75rem;
+    font-size: 0.9375rem;
+    reading-flow: grid-order;
+  }
+
+  .pf-c-form > p {
+    order: -3;
+  }
+
+  .pf-c-form__group.pf-m-action {
+    margin: 0;
+    padding: 0;
+  }
+
+  .pf-c-form__label {
+    padding: 0 0 0.375rem;
+    font-size: 0.8125rem;
+  }
+
+  .pf-c-form__label-text,
+  .pf-c-check__label {
+    font-weight: 400;
+    color: var(--dot-muted);
+  }
+
+  .pf-c-form__label-text::after {
+    content: none !important;
+  }
+
+  .pf-c-form-control::placeholder {
+    font-style: normal;
+  }
+
+  fieldset.pf-c-form__group {
+    min-width: 0;
+    margin: 0;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .pf-c-empty-state {
+    padding: 0.75rem 0;
+  }
+
+  .pf-c-empty-state__content {
+    max-width: none;
+  }
+
+  .pf-c-empty-state__icon:is(i) {
+    display: none;
+  }
+
+  .pf-c-empty-state .pf-c-title {
+    font: 400 0.9375rem/1.5 "Holden Sans", system-ui, sans-serif !important;
+    text-align: center;
+  }
+
+  .pf-c-form__helper-text.pf-m-error {
+    color: var(--dot-danger);
+  }
+
+  .pf-c-form-control {
+    --pf-c-form-control--BackgroundColor: var(--dot-panel) !important;
+    --pf-c-form-control--Color: var(--dot-bright) !important;
+    --pf-c-form-control--placeholder--Color: var(--dot-muted);
+  }
+
+  input.pf-c-form-control:is([type="text"], [type="email"], [type="password"], [type="tel"], [type="number"]) {
+    height: var(--dot-target);
+    padding: 0 0.75rem;
+    font: 0.9375rem "Holden Sans", system-ui, sans-serif;
+    caret-color: var(--dot-you);
+    border: 1px solid var(--dot-line);
+    border-radius: 10px;
+
+    &[aria-invalid="true"] {
+      border-color: var(--dot-danger);
+    }
+
+    &:focus {
+      border-color: var(--dot-you);
+      outline: 1px solid var(--dot-you);
+      outline-offset: -1px;
+      box-shadow: none;
+      z-index: 1;
+    }
+
+    &:has(+ .pf-m-control) {
+      border-start-end-radius: 0;
+      border-end-end-radius: 0;
+    }
+  }
+
+  @media (pointer: coarse) {
+    input.pf-c-form-control:is([type="text"], [type="email"], [type="password"], [type="tel"], [type="number"]) {
+      font-size: 1rem;
+    }
+  }
+
+  .pf-c-input-group {
+    background: transparent;
+  }
+
+  .pf-c-input-group > input.pf-c-form-control + .pf-m-control {
+    height: var(--dot-target);
+    background-color: var(--dot-panel);
+    color: var(--dot-muted);
+    border: 1px solid var(--dot-line);
+    border-inline-start: 0;
+    border-radius: 0 10px 10px 0;
+
+    &::after {
+      border: 0;
+    }
+  }
+
+  .pf-c-button:is(.pf-m-primary, .pf-m-secondary) {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--dot-target);
+    padding: 0 0.75rem;
+    font: 500 0.9375rem/1.5 "Holden Sans", system-ui, sans-serif;
+    border: 1px solid var(--dot-line);
+    border-radius: 10px;
+    background: var(--dot-plate);
+    color: var(--dot-text);
+
+    &::after {
+      display: none;
+    }
+
+    &:hover {
+      background: var(--dot-hover);
+      color: var(--dot-bright);
+    }
+  }
+
+  .pf-c-button.pf-m-primary {
+    border-color: var(--dot-you);
+    background: var(--dot-you);
+    color: #000;
+
+    &:hover {
+      border-color: #fff;
+      background: #fff;
+      color: #000;
+    }
+
+    &:active {
+      border-color: #d9d5cc;
+      background: #d9d5cc;
+    }
+  }
+
+  .pf-c-button:focus-visible {
+    outline: 2px solid var(--dot-you);
+    outline-offset: 2px;
+    z-index: 1;
+  }
+
+  form.pf-c-form:has(a[href*="/if/flow/site-passkey/"]) {
+    > div:has(> a[href*="/if/flow/site-passkey/"]) {
+      order: -2;
+    }
+
+    > ak-divider {
+      order: -1;
+    }
+
+    a[href*="/if/flow/site-passkey/"] {
+      border-color: var(--dot-you);
+      background: var(--dot-you);
+      color: #000;
+      font-size: 0;
+
+      &::before {
+        content: "Sign in with a passkey";
+        font-size: 0.9375rem;
+      }
+
+      &:hover {
+        border-color: #fff;
+        background: #fff;
+      }
+
+      &:active {
+        border-color: #d9d5cc;
+        background: #d9d5cc;
+      }
+    }
+
+    button.pf-m-primary {
+      border-color: var(--dot-line);
+      background: var(--dot-plate);
+      color: var(--dot-text);
+
+      &:hover {
+        background: var(--dot-hover);
+        color: var(--dot-bright);
+      }
+    }
+  }
+
+  .pf-c-spinner {
+    --pf-c-spinner--Width: 96px;
+    --pf-c-spinner--Height: 6px;
+    display: block;
+    width: 96px;
+    height: 6px;
+    margin-inline: auto;
+    animation: none !important;
+    background:
+      linear-gradient(90deg, transparent, var(--dot-system), transparent) -32px 0 / 32px 6px no-repeat,
+      linear-gradient(#3a3d44, #3a3d44);
+    mask: radial-gradient(circle at 3px 3px, #000 2px, transparent 2.5px) 0 0 / 6px 6px;
+
+    > * {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .pf-c-spinner {
+      animation: holden-glint 1.4s linear infinite !important;
+    }
+  }
+}

@@ -59,6 +59,9 @@ export class AuthentikModule extends pulumi.ComponentResource {
         name: "authentik",
         extensions: [{ name: "vector" }],
       },
+      postgresql: {
+        parameters: { jit: "off" },
+      },
     }, { parent: this });
 
     const dbConfig = this.database.getConnectionConfig();

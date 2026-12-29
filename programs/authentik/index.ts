@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import * as pulumi from "@pulumi/pulumi";
 import * as k8s from "@pulumi/kubernetes";
 import * as authentikPkg from "@pulumi/authentik";
@@ -96,6 +98,81 @@ new authentikPkg.FlowStageBinding("device-code-flow-binding", {
     reEvaluatePolicies: false,
 });
 
+const passkeyValidation = new authentikPkg.StageAuthenticatorValidate("site-passkey-validation", {
+    name: "site-passkey-validation",
+    deviceClasses: ["webauthn"],
+    notConfiguredAction: "deny",
+    webauthnUserVerification: "required",
+});
+
+const siteLogin = new authentikPkg.StageUserLogin("site-login", {
+    name: "site-login",
+});
+
+const passkeyFlow = new authentikPkg.Flow("site-passkey", {
+    name: "Passkey sign-in",
+    slug: "site-passkey",
+    title: "Sign in with a passkey",
+    compatibilityMode: false,
+    designation: "authentication",
+    authentication: "none",
+});
+
+[passkeyValidation.id, siteLogin.id].forEach((stage, index) => {
+    new authentikPkg.FlowStageBinding(`site-passkey-${index}`, {
+        target: passkeyFlow.uuid,
+        stage,
+        order: index * 10,
+    });
+});
+
+const siteIdentification = new authentikPkg.StageIdentification("site-identification", {
+    name: "site-identification",
+    userFields: ["email", "username"],
+    passwordStage: authentikPkg.getStageOutput({ name: "default-authentication-password" }).id,
+    passwordlessFlow: passkeyFlow.uuid,
+    caseInsensitiveMatching: true,
+    pretendUserExists: true,
+    showMatchedUser: true,
+});
+
+const signInFlow = new authentikPkg.Flow("site-sign-in", {
+    name: "Site sign-in",
+    slug: "site-sign-in",
+    title: "Sign in",
+    compatibilityMode: false,
+    designation: "authentication",
+    authentication: "none",
+});
+
+[
+    siteIdentification.id,
+    authentikPkg.getStageOutput({ name: "default-authentication-mfa-validation" }).id,
+    siteLogin.id,
+].forEach((stage, index) => {
+    new authentikPkg.FlowStageBinding(`site-sign-in-${index}`, {
+        target: signInFlow.uuid,
+        stage,
+        order: index * 10,
+    });
+});
+
+const themeDirectory = join(__dirname, "theme");
+
+function fontFace(family: string, file: string, weight: number): string {
+    const data = readFileSync(join(themeDirectory, "fonts", file)).toString("base64");
+    return `@font-face { font-family: "${family}"; src: url("data:font/woff2;base64,${data}") format("woff2"); font-weight: ${weight}; }`;
+}
+
+const themeCss = [
+    fontFace("Holden Dots", "Dots.woff2", 400),
+    fontFace("Holden Sans", "NotoSans-Regular.woff2", 400),
+    fontFace("Holden Sans", "NotoSans-Medium.woff2", 500),
+    readFileSync(join(themeDirectory, "theme.css"), "utf8").trim(),
+].join("\n");
+
+const blankImage = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+
 // Site brand for auth.holdenitdown.net
 const siteBrand = new authentikPkg.Brand("site-brand", {
     domain: authentikHostname,
@@ -109,128 +186,9 @@ const siteBrand = new authentikPkg.Brand("site-brand", {
             <circle cx="18" cy="14" r="3.5" fill="none" stroke="#171717" stroke-width="2.5"/>
         </svg>
     `.trim())}`,
-    brandingCustomCss: `
-        :host(ak-flow-executor) {
-            color-scheme: only dark;
-            --holden-auth-theme: dark;
-            --holden-auth-text: #f5f5f5;
-            --holden-auth-muted: #d4d4d4;
-            --holden-auth-surface: #242424;
-            --holden-auth-input: #202020;
-            --holden-auth-input-border: #737373;
-            --holden-auth-accent: #82ded0;
-            --holden-auth-accent-hover: #a3eee3;
-            --pf-global--Color--100: var(--holden-auth-text) !important;
-            --pf-global--Color--200: var(--holden-auth-muted);
-            --pf-global--link--Color: var(--holden-auth-accent);
-            --pf-global--link--Color--hover: var(--holden-auth-accent-hover);
-            --pf-global--primary-color--100: var(--holden-auth-accent);
-            --pf-global--primary-color--200: var(--holden-auth-accent-hover);
-        }
-
-        :host(ak-flow-executor) [part="background-image"]::before {
-            background: #171717 !important;
-        }
-
-        :host(ak-flow-executor) [part="flow-main"] {
-            --pf-c-login__main--BackgroundColor: var(--holden-auth-surface);
-            color: var(--holden-auth-text);
-        }
-
-        :host(ak-flow-executor) .ak-brand {
-            padding: 1.75rem 1.5rem 0;
-        }
-
-        :host(ak-flow-executor) .ak-brand img {
-            display: none;
-        }
-
-        :host(ak-flow-executor) .ak-brand::before {
-            content: "Holden It Down";
-            font-size: 1.375rem;
-            font-weight: 700;
-            letter-spacing: -0.035em;
-        }
-
-        :host(ak-flow-executor) [data-layout="stacked"] [part="flow-main"] {
-            border: 1px solid rgb(127 127 127 / 30%);
-            border-radius: 1.25rem;
-            box-shadow: 0 1.25rem 3rem rgb(0 0 0 / 28%);
-        }
-
-        :host(ak-flow-executor) [part="brand-links"] {
-            color: var(--holden-auth-muted);
-        }
-
-        @container style(--holden-auth-theme: dark) {
-            .pf-c-title {
-                text-align: center;
-            }
-
-            .pf-c-title,
-            .pf-c-login__main-header,
-            .pf-c-login__main-body,
-            .pf-c-form__label-text,
-            .pf-c-check__label {
-                color: var(--holden-auth-text);
-            }
-
-            .pf-c-form-control {
-                --pf-c-form-control--BackgroundColor: var(--holden-auth-input) !important;
-                --pf-c-form-control--Color: var(--holden-auth-text) !important;
-                --pf-c-form-control--placeholder--Color: var(--holden-auth-muted);
-            }
-
-            input.pf-c-form-control:is([type="text"], [type="email"], [type="password"], [type="tel"], [type="number"]) {
-                min-block-size: 2.75rem;
-                padding-block: 0.625rem;
-                padding-inline-start: 0.75rem;
-                border: 1px solid var(--holden-auth-input-border);
-                border-radius: 0.625rem;
-
-                &[aria-invalid="true"] {
-                    border-color: var(--pf-global--danger-color--100);
-                }
-
-                &:focus {
-                    outline: 2px solid var(--holden-auth-accent);
-                    outline-offset: 2px;
-                    z-index: 1;
-                }
-
-                &:has(+ .pf-m-control) {
-                    border-start-end-radius: 0;
-                    border-end-end-radius: 0;
-                }
-            }
-
-            .pf-c-input-group > input.pf-c-form-control + .pf-m-control {
-                background-color: var(--holden-auth-input);
-                color: var(--holden-auth-muted);
-                border: 1px solid var(--holden-auth-input-border);
-                border-inline-start: 0;
-                border-start-end-radius: 0.625rem;
-                border-end-end-radius: 0.625rem;
-
-                &::after {
-                    border: 0;
-                }
-
-                &:focus-visible {
-                    outline: 2px solid var(--holden-auth-accent);
-                    outline-offset: 2px;
-                    z-index: 1;
-                }
-            }
-
-            .pf-c-button.pf-m-primary {
-                --pf-c-button--m-primary--Color: #171717;
-                --pf-c-button--m-primary--hover--Color: #171717;
-                --pf-c-button--m-primary--focus--Color: #171717;
-                --pf-c-button--m-primary--active--Color: #171717;
-            }
-        }
-    `.trim(),
+    brandingCustomCss: themeCss,
+    brandingDefaultFlowBackground: blankImage,
+    flowAuthentication: signInFlow.uuid,
     flowDeviceCode: deviceCodeFlow.uuid,
 });
 
