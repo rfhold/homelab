@@ -9,9 +9,19 @@ import { Tekton, ClusterProviderConfig } from "../../src/components/tekton";
 import { KvmDevicePlugin } from "../../src/components/kvm-device-plugin";
 import { getStackOutput } from "../../src/adapters/stack-reference";
 import { TektonNatsCredentials } from "../../src/components/tekton-nats-credentials";
+import { installDelivery, requireIsolation, type Profile } from './delivery';
+import { natsAccountId } from '../../src/nats-accounts';
 import type { NatsPipelineBinding, NatsPipelineCredential } from "../../src/nats-accounts";
 
 const config = new pulumi.Config("tekton");
+const profiles = config.getObject<Profile[]>('deliveryProfiles') ?? [];
+const disableLegacyDeployer = config.getBoolean('disableLegacyDeployer') ?? false;
+requireIsolation(profiles, disableLegacyDeployer);
+if (config.getBoolean('manageDotScheduler')) {
+  new k8s.yaml.ConfigFile('dot-plugin-scheduler', {
+    file: path.join(__dirname, 'dot-plugin-scheduler.yaml'),
+  });
+}
 
 interface IngressConfig {
   enabled: boolean;
@@ -172,6 +182,7 @@ const clusterProviders: ClusterProviderConfig[] = clusterNames.map(name => {
   const metadata = loadClusterMetadata(name);
   return {
     name,
+    disableLegacyDeployer,
     provider: new k8s.Provider(`tekton-cluster-${name}`, {
       context: name,
     }),
@@ -217,6 +228,36 @@ const tekton = new Tekton("tekton", {
   },
   clusters: clusterProviders,
 });
+
+for (const profile of profiles) {
+  const group = installDelivery(profile);
+  const { target } = profile;
+  const [project, stack] = target.split('/');
+  const admin = target === 'homelab-mcp/preview';
+  if (!admin && !['artifacts', 're-search'].includes(project)) continue;
+  if (!openbaoAdministration || !openbaoProvider) throw Error('Missing delivery OpenBao attachment');
+  const repository = `rfhold/${project}`;
+  const namespace = `delivery-${project}-${stack}`;
+  const policy = `nats-${natsAccountId(repository, stack).slice(0, 40)}`;
+  if (!admin) {
+    if (!natsRepositories.some(r => r.repository === repository && r.environments.includes(stack))) throw Error('Missing NATS exposure');
+    new k8s.core.v1.ConfigMap(`${namespace}-nats`, {
+      metadata: { namespace, name: 'nats-pipeline' },
+      data: { 'nats.json': openbaoAdministration.apply(bao => JSON.stringify({
+        address: bao.address, authMount: bao.authMountPath, mount: bao.kvMountPath,
+        role: namespace, policy, path: `ci/nats/${repository}/${stack}`,
+      })) },
+    }, { dependsOn: [group] });
+  }
+  const ttl = admin ? 1800 : 600;
+  new vault.kubernetes.AuthBackendRole(`${namespace}-login`, {
+    backend: openbaoAdministration.authMountPath, roleName: namespace,
+    boundServiceAccountNames: [admin ? 'openbao-pulumi-admin-v1' : 'runner'],
+    boundServiceAccountNamespaces: [namespace], audience: namespace,
+    tokenPolicies: [admin ? openbaoAdministration.policyName : policy],
+    tokenNoDefaultPolicy: true, tokenTtl: ttl, tokenMaxTtl: ttl, tokenType: 'batch',
+  }, { provider: openbaoProvider, dependsOn: [group] });
+}
 
 if (natsAccountsEnabled && openbaoAdministration && openbaoProvider) {
   new TektonNatsCredentials("tekton-nats", {

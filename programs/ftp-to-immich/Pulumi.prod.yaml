@@ -1,0 +1,11 @@
+config:
+  kubernetes:context: pantheon
+  ftp-to-immich:namespace: ftp-to-immich
+  ftp-to-immich:hostname: ftp-to-immich.holdenitdown.net
+  ftp-to-immich:immichUrl: https://immich.holdenitdown.net/api
+  ftp-to-immich:album: Camera Uploads
+  ftp-to-immich:deviceId: ftp-to-immich
+  ftp-to-immich:sourceRange: 172.16.0.0/16
+  ftp-to-immich:maxUploadBytes: "134217728"
+  ftp-to-immich:immichRequestTimeout: 10m
+encryptionsalt: v1:OTSz6f/ki9Q=:v1:dt4JaWreVuwJpY3+:D6COVqjNLrn8Nr5dHE//1RTc7mIVhw==

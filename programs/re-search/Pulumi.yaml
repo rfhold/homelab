@@ -1,0 +1,6 @@
+name: re-search
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Authenticated re-search MCP deployment on Pantheon

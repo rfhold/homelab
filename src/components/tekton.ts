@@ -30,6 +30,7 @@ export interface IngressConfig {
 }
 
 export interface ClusterProviderConfig {
+  disableLegacyDeployer?: boolean;
   name: string;
   provider: k8s.Provider;
   server: string;
@@ -805,7 +806,7 @@ export class Tekton extends pulumi.ComponentResource {
           kind: "ClusterRole",
           name: "tekton-deployer",
         },
-        subjects: [
+        subjects: cluster.disableLegacyDeployer ? [] : [
           {
             kind: "ServiceAccount",
             name: "tekton-deployer",

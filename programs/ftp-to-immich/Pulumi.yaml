@@ -1,0 +1,6 @@
+name: ftp-to-immich
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Production ftp-to-immich deployment on Pantheon

@@ -1,0 +1,20 @@
+config:
+  kubernetes:context: pantheon
+  kyutai-stt:namespace: whispers
+  kyutai-stt:image: cr.holdenitdown.net/rfhold/kyutai-stt@sha256:348783c40210b30df2b2addc22642099157dd0a12f184f4beadf233da9859a6f
+  kyutai-stt:diarizationEnabled: "true"
+  kyutai-stt:diarizationModelPath: pyannote-diarization/3533c8cf8e369892e6b79ff1bf80f7b0286a54ee/initial
+  kyutai-stt:diarizationArtifactsVerified: "true"
+  kyutai-stt:phase: serve
+  kyutai-stt:artifactSet: initial
+  kyutai-stt:storage: 20Gi
+  kyutai-stt:serveCpuRequest: "2"
+  kyutai-stt:serveCpuLimit: "8"
+  kyutai-stt:serveMemoryRequest: 16Gi
+  kyutai-stt:serveMemoryLimit: 64Gi
+  kyutai-stt:prepareCpuRequest: 500m
+  kyutai-stt:prepareCpuLimit: "2"
+  kyutai-stt:prepareMemoryRequest: 1Gi
+  kyutai-stt:prepareMemoryLimit: 4Gi
+  kyutai-stt:artifactsVerified: "true"
+encryptionsalt: v1:lZpfNeSQ5/o=:v1:oa3cEuaYBx2Lq6M4:rzTS4NrqQdQpj6iIgKxbqTlueimhjg==

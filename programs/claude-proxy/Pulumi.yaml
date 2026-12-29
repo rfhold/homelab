@@ -1,0 +1,6 @@
+name: claude-proxy
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Claude Proxy deployment on Pantheon

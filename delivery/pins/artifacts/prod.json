@@ -1,0 +1,8 @@
+{
+  "observed": "2026-12-29",
+  "images": {
+    "image": "cr.holdenitdown.net/rfhold/artifacts@sha256:3385e49c973a415a5eff17cfcf4d83bf3f498149d0a46f59c7f56d7d50358970",
+    "workerImage": "cr.holdenitdown.net/rfhold/artifacts-worker@sha256:bcedd62fe0ce4e9df275d5b1c3e5cc698301ec4c37a4e6ce006792f338683e3b",
+    "postgresImage": "cr.holdenitdown.net/rfhold/artifacts-postgres@sha256:7c0720f562f90a0336a135e3158cc44cedb9e4385964370c3dc762596cb6c934"
+  }
+}

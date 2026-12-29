@@ -1,0 +1,16 @@
+config:
+  artifacts:oauthPins:
+    fcd45ae1-e851-4cb3-beac-4f9027ec8069: WYx8LNOO1Jc_pBVZmnKlLdKv8nz7vAtYwz1fXy_R1rY
+  artifacts:enableEndpoints: "true"
+  kubernetes:context: pantheon
+  artifacts:namespace: artifacts
+  artifacts:hostname: artifacts.holdenitdown.net
+  artifacts:authentikBaseUrl: https://auth.holdenitdown.net
+  artifacts:slug: artifacts
+  artifacts:legacySubject: "8bbf0d45f7eb2d30aaf6de1bab1ad15668e42a68306bd110615f20f9cd0768f8"
+  artifacts:databaseStorageSize: 60Gi
+  artifacts:storageClass: shared-fs
+  artifacts:bucketStorageClass: default-bucket
+  artifacts:s3Endpoint: https://s3.pantheon.holdenitdown.net
+  artifacts:protectData: "true"
+encryptionsalt: v1:I8Up1AcjGKY=:v1:xHlr3ZjLKG0iKg2m:dWQ0bRiMW2u43owQT0k+fPLIExZVPg==

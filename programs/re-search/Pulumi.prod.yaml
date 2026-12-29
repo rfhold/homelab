@@ -1,0 +1,29 @@
+config:
+  kubernetes:enableSecretMutable: "true"
+  kubernetes:context: pantheon
+  re-search:namespace: re-search
+  re-search:hostname: re-search.holdenitdown.net
+  re-search:displayName: Re-search
+  re-search:slug: re-search
+  re-search:authentikBaseUrl: https://auth.holdenitdown.net
+  re-search:searxngUrl: https://searxng.holdenitdown.net
+  re-search:httpsIngressEgressCidr: 172.16.4.60/32
+  re-search:protectData: "true"
+  re-search:storageClass: shared-fs
+  re-search:databaseStorageSize: 20Gi
+  re-search:backupStorageClass: default-bucket
+  re-search:workerCacheStorageClass: default-bucket
+  re-search:workerReplicas: "5"
+  re-search:workerQueueName: scrape.prod
+  re-search:backupEndpoint: https://s3.pantheon.holdenitdown.net
+  re-search:backupRetention: 30d
+  re-search:backupSchedule: 0 0 2 * * *
+  re-search:mcpOAuthAccessTokenTtl: "259200"
+  re-search:mcpOAuthRefreshTokenTtl: "86400"
+  re-search:mcpOAuthRefreshFamilyTtl: "2592000"
+  re-search:mcpOAuthCodeTtl: "300"
+  re-search:mcpOAuthCimdTrustedPrivateOrigins:
+    - https://waltr.holdenitdown.net
+  re-search:mcpOAuthWrappingKeyVersions: [v1]
+  re-search:mcpOAuthActiveWrappingKeyVersion: v1
+encryptionsalt: v1:MzhixEIv/o4=:v1:AL3/0BCKPzW2L3J0:utSGSJeTDXhL2QezM00JyWNazgakFQ==

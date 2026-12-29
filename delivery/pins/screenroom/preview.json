@@ -1,0 +1,11 @@
+{
+  "observed": "2026-12-29",
+  "images": {
+    "catalogImage": "cr.holdenitdown.net/rfhold/screenroom-catalog@sha256:ddaf1129e18562c8946a159831e1d1dc08bc1e029bd32906076435a30f5fdbb8",
+    "userImage": "cr.holdenitdown.net/rfhold/screenroom-user@sha256:29843b37b6ef0d02cacd6c5833cafb51ce232ed8bc4ad9e9279f73054c39b0c1",
+    "workerImage": "cr.holdenitdown.net/rfhold/screenroom-worker@sha256:544e62c41ebd500aab3d2121bdf09d66f5917ff32ff628beb54389ea71fa09c2",
+    "playbackGatewayImage": "cr.holdenitdown.net/rfhold/screenroom-playback-gateway@sha256:f35acd4a617e71f73628ddf5afeb94f923053b8a4c6811ebc5b1c62e8c3f03dc",
+    "indexOperatorImage": "cr.holdenitdown.net/rfhold/screenroom-index-operator@sha256:0943a72fed2d580dfa360ec8f13c51ad72f9213d8324a29f61d0c5435663bdc6",
+    "webImage": "cr.holdenitdown.net/rfhold/screenroom-web@sha256:2a86581046aff2279da2015046879f4fda1bcdf85f7abc9345f1444d5733b37d"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "name": "codex-proxy-infra",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "bun test index.test.ts"
+  },
+  "dependencies": {
+    "@pulumi/kubernetes": "4.33.0",
+    "@pulumi/pulumi": "3.253.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@pulumi/pulumi": "3.253.0",
+    "brace-expansion": "5.0.8",
+    "tar": "7.5.22"
+  }
+}

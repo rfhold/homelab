@@ -1,0 +1,28 @@
+config:
+  kubernetes:context: pantheon
+  smarthome-mcp:namespace: smarthome-mcp
+  smarthome-mcp:hostname: smarthome-mcp.holdenitdown.net
+  smarthome-mcp:displayName: Smarthome MCP
+  smarthome-mcp:slug: smarthome-mcp
+  smarthome-mcp:authentikBaseUrl: https://auth.holdenitdown.net
+  smarthome-mcp:homeAssistantSshHost: 172.16.1.10
+  smarthome-mcp:homeAssistantSshPort: "2200"
+  smarthome-mcp:homeAssistantSshUsername: root
+  smarthome-mcp:homeAssistantSshConfigRoot: /homeassistant
+  smarthome-mcp:homeAssistantSshEgressCidr: 172.16.1.10/32
+  smarthome-mcp:protectData: "true"
+  smarthome-mcp:storageClass: shared-fs
+  smarthome-mcp:databaseStorageSize: 20Gi
+  smarthome-mcp:backupStorageClass: default-bucket
+  smarthome-mcp:backupEndpoint: https://s3.pantheon.holdenitdown.net
+  smarthome-mcp:backupRetention: 30d
+  smarthome-mcp:backupSchedule: 0 0 2 * * *
+  smarthome-mcp:mcpOAuthAccessTokenTtl: "259200"
+  smarthome-mcp:mcpOAuthRefreshTokenTtl: "31536000"
+  smarthome-mcp:mcpOAuthRefreshFamilyTtl: "31536000"
+  smarthome-mcp:mcpOAuthCodeTtl: "300"
+  smarthome-mcp:mcpOAuthCimdTrustedPrivateOrigins:
+    - https://waltr.holdenitdown.net
+  smarthome-mcp:mcpOAuthWrappingKeyVersions: [v1]
+  smarthome-mcp:mcpOAuthActiveWrappingKeyVersion: v1
+encryptionsalt: v1:fIjtsgeazsQ=:v1:LHkgKsoC2To5QJ9j:lb3s2CCIYFbNFol+BYaLzfwSHZ2s3g==

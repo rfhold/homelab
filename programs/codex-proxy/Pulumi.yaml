@@ -1,3 +1,6 @@
 name: codex-proxy
-runtime: nodejs
-description: Internal Codex Proxy
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Codex Proxy deployment on Pantheon

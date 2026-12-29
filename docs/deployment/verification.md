@@ -1,5 +1,19 @@
 # Deployment Verification
 
+## App cutover gaps
+
+The 13 initial pin files and two Waltr observations record workload digests from 2026-12-29. They lack verified source revisions.
+Forgejo main differed from recent successful runs for Smarthome MCP, Artifacts and Screenroom. Other histories were incomplete.
+Waltr requires three images. The [two historical observations](../../delivery/observed/waltr) lack the artifact builder. Seed complete pins and review the infrastructure changes before cutover.
+The catalog retains only `codex-proxy/prod`. Confirm Deployment and PVC ownership against both backend records before activation.
+
+The producer result contract, registry alias and blob access, writer hook, identity isolation and saved-plan checks need live verification.
+Confirm that provider diffs match the preview checks and that unrelated stacks retain their pins.
+Homelab MCP needs external encrypted stack configuration. Public BeamSpeak needs its own locked provider versions and a package parity check.
+Neither BeamSpeak route has initial pins. Private DNS, TLS, effective source ranges, media access and backup recovery remain open.
+The private program provisions a backup key. It lacks a backup schedule and retention policy.
+See [cutover and recovery](operations/app-delivery.md) before any activation.
+
 Source inspection establishes tracked configuration only. The dated recovery evidence below records separately authorized live inspection and mutation.
 
 ## 2026-07-29 BuildKit Recovery Evidence

@@ -1,0 +1,6 @@
+name: beamspeak
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: The private and the public BeamSpeak server, on one or three Hetzner machines

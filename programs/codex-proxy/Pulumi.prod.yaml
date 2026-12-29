@@ -1,0 +1,7 @@
+config:
+  kubernetes:context: pantheon
+  codex-proxy:namespace: codex-proxy
+  codex-proxy:hostname: codex-proxy.holdenitdown.net
+  codex-proxy:storageClass: shared-fs
+  codex-proxy:dataStorageSize: 10Gi
+  codex-proxy:protectData: true

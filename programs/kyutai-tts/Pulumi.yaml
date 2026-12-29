@@ -1,0 +1,49 @@
+name: kyutai-tts
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Independent CUDA TTS deployment on Pantheon
+config:
+  namespace:
+    type: string
+    description: Must be whispers; router project owns this namespace.
+  image:
+    type: string
+    description: Exact cr.holdenitdown.net/rfhold/kyutai-tts@sha256 digest reference.
+  phase:
+    type: string
+    description: Explicit prepare or serve; no default or startup downloads.
+  artifactsVerified:
+    type: string
+    description: Required literal true in serve phase after operator verifies preparation completion.
+  artifactSet:
+    type: string
+    description: New safe lowercase component for immutable artifacts; at most 40 characters.
+  storage:
+    type: string
+    description: Explicit positive static NFS PV and PVC capacity; not an NFS quota.
+  serveCpuRequest:
+    type: string
+    description: Explicit positive CPU request for inference.
+  serveCpuLimit:
+    type: string
+    description: Explicit CPU limit, at least serveCpuRequest.
+  serveMemoryRequest:
+    type: string
+    description: Explicit positive memory request for inference.
+  serveMemoryLimit:
+    type: string
+    description: Explicit memory limit, at least serveMemoryRequest.
+  prepareCpuRequest:
+    type: string
+    description: Explicit positive CPU request for preparation.
+  prepareCpuLimit:
+    type: string
+    description: Explicit CPU limit, at least prepareCpuRequest.
+  prepareMemoryRequest:
+    type: string
+    description: Explicit positive memory request for preparation.
+  prepareMemoryLimit:
+    type: string
+    description: Explicit memory limit, at least prepareMemoryRequest.

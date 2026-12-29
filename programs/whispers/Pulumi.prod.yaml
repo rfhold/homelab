@@ -1,0 +1,9 @@
+config:
+  kubernetes:context: pantheon
+  whispers:namespace: whispers
+  whispers:image: cr.holdenitdown.net/rfhold/whispers@sha256:3e12906ea66766bce2fef17375a046a7b5d26044d66fe9ed0d2d890e0b45dbef
+  whispers:cpuRequest: 100m
+  whispers:cpuLimit: "1"
+  whispers:memoryRequest: 256Mi
+  whispers:memoryLimit: 512Mi
+encryptionsalt: v1:gpaGTvR1CUE=:v1:5L+qDUZJ1aOc5QZk:n0A7WTy/LxjHdUAaxGoiHklGL48TrQ==

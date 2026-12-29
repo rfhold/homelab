@@ -441,7 +441,7 @@ Standalone body-model extraction MUST continue to set `x-model` from the request
 
 ### Requirement: Codex Proxy Boundary
 
-The `rfhold/codex-proxy` repository MUST own the Codex Proxy namespace and workload resources. Its service-owned Tekton PipelineRun MUST build the image and invoke that repository's Pulumi program with an immutable image digest. The workload MUST persist data at `/app/data` and provide an internal ClusterIP Service. Request-body logging, automatic updates, and proxy IP health checks MUST be disabled or omitted by default. Agent Gateway MUST NOT send an authorization credential to the proxy unless a later contract explicitly requires one.
+The `rfhold/codex-proxy` repository MUST build and publish the image. After cutover, Homelab MUST deploy its immutable digest through `codex-proxy/prod`. The workload MUST persist data at `/app/data` and provide an internal ClusterIP Service. Request-body logging, automatic updates, and proxy IP health checks MUST be disabled or omitted by default. Agent Gateway MUST NOT send an authorization credential to the proxy unless a later contract explicitly requires one.
 
 #### Scenario: Codex-backed model routing is rendered
 
@@ -460,13 +460,13 @@ The `rfhold/codex-proxy` repository MUST own the Codex Proxy namespace and workl
 #### Scenario: Codex Proxy workload is reconciled
 
 - Given the service-owned Tekton PipelineRun resolves a multi-platform image digest
-- When the service repository invokes its Pulumi program
+- When Homelab invokes `programs/codex-proxy` for `prod` after cutover
 - Then that program owns the Codex Proxy namespace and workload resources
 - And the workload uses the immutable image digest
 
 ### Requirement: Claude Proxy Boundary
 
-The `rfhold/claude-proxy` repository MUST own the Claude Proxy namespace, workload, PVC, Service, CI, and Pulumi program. Agent Gateway MUST target `claude-proxy.claude-proxy.svc.cluster.local:8080` with its native Anthropic provider and MUST remove only the `claude/` model prefix before forwarding. Agent Gateway MUST NOT send an authorization credential to Claude Proxy unless a later contract explicitly requires one. The direct Anthropic provider and its `anthropic/` prefix MUST remain separate and unchanged.
+The `rfhold/claude-proxy` repository MUST build and publish the image. After cutover, Homelab MUST deploy its immutable digest through `claude-proxy/prod`. Agent Gateway MUST target `claude-proxy.claude-proxy.svc.cluster.local:8080` with its native Anthropic provider and MUST remove only the `claude/` model prefix before forwarding. Agent Gateway MUST NOT send an authorization credential to Claude Proxy unless a later contract explicitly requires one. The direct Anthropic provider and its `anthropic/` prefix MUST remain separate and unchanged.
 
 #### Scenario: Claude-backed model routing is rendered
 
@@ -480,8 +480,8 @@ The `rfhold/claude-proxy` repository MUST own the Claude Proxy namespace, worklo
 
 - Given the Claude Proxy implementation boundary is inspected
 - When repository ownership is identified
-- Then `rfhold/claude-proxy` owns the namespace, workload, PVC, Service, CI, and Pulumi program
-- And Homelab owns only the Agent Gateway routing representations that target that internal Service
+- Then `rfhold/claude-proxy` owns image publication
+- And Homelab owns the namespace, workload, PVC, Service, Pulumi program and Agent Gateway routes after cutover
 
 ### Requirement: Stable Local Model Aliases
 

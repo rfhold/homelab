@@ -1,0 +1,17 @@
+config:
+  kubernetes:context: pantheon
+  kyutai-tts:namespace: whispers
+  kyutai-tts:image: cr.holdenitdown.net/rfhold/kyutai-tts@sha256:3720eff577eea69789a943084da5934c0fdca04c97231471ef0eea780a9227dd
+  kyutai-tts:phase: serve
+  kyutai-tts:artifactSet: initial
+  kyutai-tts:storage: 20Gi
+  kyutai-tts:serveCpuRequest: "2"
+  kyutai-tts:serveCpuLimit: "4"
+  kyutai-tts:serveMemoryRequest: 12Gi
+  kyutai-tts:serveMemoryLimit: 16Gi
+  kyutai-tts:prepareCpuRequest: 500m
+  kyutai-tts:prepareCpuLimit: "2"
+  kyutai-tts:prepareMemoryRequest: 1Gi
+  kyutai-tts:prepareMemoryLimit: 4Gi
+  kyutai-tts:artifactsVerified: "true"
+encryptionsalt: v1:2wpqA3vuLpo=:v1:mmlE8ivZq82csFqD:NRrwHBBx4F0zE73u4bQscDIMjUeVkA==

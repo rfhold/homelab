@@ -83,9 +83,9 @@ Endpoint or kind changes set `deleteBeforeReplace: true`. They intentionally del
 
 The stable local aliases are `local-embedding` for `Qwen/Qwen3-Embedding-0.6B`, `local-small` for `ternary-bonsai-2.5-27b-heretic`, and `local-medium` for `qwen4-35b-a3b`. The historical Mars Service name stays the same. The source also retains exact Chutes and Cerebras aliases. Prefix policies remove `openai/`, `anthropic/`, `claude/`, `codex/`, or `bifrost/` in their owning representation. Kubernetes Secret environment variables hold provider credentials. Database resource values hold references such as `$OPENAI_API_KEY`. See the [model gateway specification](spec/model-gateway.md) for the provider and routing contract.
 
-[`programs/codex-proxy`](../../programs/codex-proxy) configures a Pantheon workload with image `cr.holdenitdown.net/rfhold/codex-proxy:v2.0.76`, a persistent `/app/data` mount, disabled request-body logging, disabled automatic updates, no proxy API key or proxy IP health-check configuration, a ClusterIP Service, and an administrative HTTPRoute. Agent Gateway reaches that Service without an upstream authorization Secret.
+[`programs/codex-proxy`](../../programs/codex-proxy) defines the `prod` stack on Pantheon. It requires an immutable image digest and persists `/app/data`. The program defines network policies, a ClusterIP Service and an administrative HTTPRoute. Agent Gateway reaches that Service without an upstream authorization Secret.
 
-The `rfhold/claude-proxy` repository owns the Claude Proxy namespace, workload, PVC, Service, CI, and Pulumi program. Homelab configures only the Agent Gateway backend route. That route uses the native Anthropic provider, targets `claude-proxy.claude-proxy.svc.cluster.local:8080`, removes only `claude/`, and supplies no upstream authorization Secret. The direct Anthropic provider retains its separate `anthropic/` prefix and credential.
+The `rfhold/claude-proxy` repository publishes the image. [`programs/claude-proxy`](../../programs/claude-proxy) defines the namespace, workload, PVC and Service. Agent Gateway uses the native Anthropic provider, targets `claude-proxy.claude-proxy.svc.cluster.local:8080`, removes only `claude/`, and supplies no upstream authorization Secret. The direct Anthropic provider retains its separate `anthropic/` prefix and credential.
 
 ## Standalone Inference
 

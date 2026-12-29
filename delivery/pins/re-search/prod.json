@@ -1,0 +1,7 @@
+{
+  "observed": "2026-12-29",
+  "images": {
+    "image": "cr.holdenitdown.net/rfhold/re-search@sha256:1e9faf09b77ca31a3c808ecfadcfe549feac384be4465d126c010a344d9c4a41",
+    "workerImage": "cr.holdenitdown.net/rfhold/re-search-worker@sha256:f69b2d3b2f70d74e51b2e2cb1971340ead0d7ae24b25988026a8f6430656675e"
+  }
+}

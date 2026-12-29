@@ -1,0 +1,35 @@
+config:
+  kubernetes:context: pantheon
+  waltr:namespace: waltr
+  waltr:hostname: waltr.holdenitdown.net
+  waltr:appsHostname: waltr-apps.holdenitdown.net
+  waltr:artifactsHostname: waltr-artifacts.holdenitdown.net
+  waltr:artifactBuilderAllowedRepository: https://git.holdenitdown.net/rfhold/waltr-artifacts.git
+  waltr:artifactBuilderNpmRegistry: https://mirrors.holdenitdown.net/npm/
+  waltr:artifactsGatewaySection: https-0
+  waltr:displayName: Waltr
+  waltr:slug: waltr
+  waltr:authentikBaseUrl: https://auth.holdenitdown.net
+  waltr:androidNativeRedirectUri: dev.waltr.app:/oauth2redirect
+  waltr:protectData: true
+  waltr:dataStorageSize: 10Gi
+  waltr:workspaceStorageSize: 10Gi
+  waltr:databaseStorageSize: 20Gi
+  waltr:storageClass: shared-fs
+  waltr:bucketStorageClass: default-bucket
+  waltr:s3Endpoint: https://s3.pantheon.holdenitdown.net
+  waltr:s3Prefix: production/sessions
+  waltr:datastoreS3Prefix: production/data-stores
+  waltr:datastoreS3AllowStaleOverwrite: "true"
+  waltr:apiAudience: waltr-api
+  waltr:apiScope: waltr:use
+  waltr:mcpScope: mcp:use
+  waltr:mcpOAuthAccessTokenTtl: "259200"
+  waltr:mcpOAuthRefreshTokenTtl: "86400"
+  waltr:mcpOAuthRefreshFamilyTtl: "2592000"
+  waltr:mcpOAuthCodeTtl: "300"
+  waltr:mcpOAuthAllowDcr: true
+  waltr:mcpOAuthAllowCimd: true
+  waltr:mcpOAuthWrappingKeyVersions: [v1]
+  waltr:mcpOAuthActiveWrappingKeyVersion: v1
+encryptionsalt: v1:fcdgYymm124=:v1:BvAZLhOwNbU1QDHF:6wmUOrWg74bNiix3sgzSMmhxGG/2bw==

@@ -1,6 +1,43 @@
 # Tekton Delivery
 
+## Homelab app delivery
+
+After each stack's cutover, app pipelines publish images and report their digests. Homelab owns Pulumi execution and pin commits.
+Keep the shared v1 interfaces available for producers during the transition. Keep unrelated client releases separate.
+
+| Producer | Main | Stable `vX.Y.Z` tag |
+| --- | --- | --- |
+| Artifacts, Claude Proxy, FTP to Immich | prod | None |
+| Codex Proxy | prod after ownership review | None |
+| Faktory, Homelab MCP, Re-search, Smarthome MCP, Waltr | preview | prod |
+| Screenroom | preview | None |
+| BeamSpeak | `beamspeak-server/pantheon` | `beamspeak/prod` |
+
+Use [the catalog](../../../delivery/catalog.ts) for exact producer names, repositories, platforms and stack identities.
+Require one successful push PipelineRun with a string result named `published-images`.
+Use compact JSON with unique keys. Map every catalog key to its full `cr.holdenitdown.net/rfhold/<name>@sha256:<digest>` reference.
+For example, Smarthome MCP supplies only `image`. Artifacts supplies `image`, `workerImage` and `postgresImage` together.
+Require the commit alias on main and the version alias on stable tags. Verify platform configs against the Git revision.
+Only the current main commit or highest stable tag qualifies. Skip unsupported events. Reject stale, conflicting or incomplete releases.
+
+BeamSpeak publishes its public Debian package as `serverPackage` in `beamspeak-deb`.
+The OCI 1.1 empty configuration must match the size and SHA-256 digest of `{}`. It may reference a registry blob or carry exactly `e30=` inline. The package layer must reference a registry blob.
+Use an OCI image manifest with `artifactType` and one layer of type `application/vnd.debian.binary-package`.
+Set `org.opencontainers.image.revision` on the manifest and use the empty OCI config `{}`.
+Keep public Hetzner state, DNS and data independent from the private LAN and Nebula server.
+
+Each release can change one pin file and deploy one stack. Require a server-side path and content check for each writer.
+Serialize operations per stack. Recheck source and Homelab revisions before apply. Never force a push.
+Automatic updates permit only verified package or image changes and their approved telemetry fields.
+Manual `preview` and `up` require separate authorization for the exact stack and Homelab revision.
+Neither operation can change pins. Deny arbitrary arguments, replacements, deletes, refresh, import and state edits.
+Keep deployment credentials outside app namespaces. Require a separate approval before profile activation or first deployment.
+
 ## Deployer RBAC
+
+The following shared grants apply only while the legacy deployer remains active. Remove its binding subjects before Homelab delivery enrollment.
+Verify all prior consumers first. The new namespace roles must use distinct OpenBao audiences and leave legacy v1 role contracts intact.
+Manual applies must match the reviewed preview fingerprint, target, profile and Homelab revision.
 
 The shared Tekton deployer credentials MUST authorize deployment workflows to get, list, watch, create, update, patch, and delete both `batch/v1` Jobs and CronJobs. CronJob support MUST NOT broaden unrelated API-group permissions.
 

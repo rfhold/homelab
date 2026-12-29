@@ -1,0 +1,25 @@
+name: whispers
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Independent Whispers router deployment on Pantheon
+config:
+  namespace:
+    type: string
+    description: Namespace owned exclusively by this project; must be whispers.
+  image:
+    type: string
+    description: Exact cr.holdenitdown.net/rfhold/whispers image reference with a lowercase sha256 digest.
+  cpuRequest:
+    type: string
+    description: Explicit positive CPU request in cores or integer millicores.
+  cpuLimit:
+    type: string
+    description: Explicit CPU limit, at least cpuRequest.
+  memoryRequest:
+    type: string
+    description: Explicit positive memory request in integer bytes or integer SI/binary units.
+  memoryLimit:
+    type: string
+    description: Explicit memory limit, at least memoryRequest.

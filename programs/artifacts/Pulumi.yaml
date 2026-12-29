@@ -1,0 +1,6 @@
+name: artifacts
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Artifacts production deployment on Pantheon

@@ -1,0 +1,71 @@
+# App delivery operations
+
+Each step that changes infrastructure, credentials or a repository requires separate approval.
+Plan the first pilot for `smarthome-mcp/preview`. The shared deployer currently has cluster-wide access.
+Inventory and migrate all consumers of that credential before revocation. This includes production and unrelated workflows.
+Do not enable profiles alongside the shared deployer. If consumers still need it, stop and plan narrower grants separately.
+After separate approval, set `tekton:disableLegacyDeployer` first with no profiles. This removes subjects from every configured cluster's shared deployer binding.
+Verify denial of Secret reads, Pod creation and ConfigMap changes for legacy identities. Check for other grants and privileged PaC identities.
+Keep `tekton/pantheon` outside the runner until a separate administrator session design passes review.
+
+## Prepare one target
+
+1. Compare the [catalog](../../../delivery/catalog.ts), app source and last successful deployment. Check project, stack, backend, providers, data and resource names.
+2. Verify the producer against the [publication contract](../spec/tekton.md#homelab-app-delivery). With all app checkouts alongside Homelab, run `PRODUCER_ROOT=.. bun test delivery/producers.test.ts` from the Homelab root. This checks simulated results. Restrict PaC metadata and results to trusted producers. Deny forged runs.
+3. Verify the current digest set, Git revision and full ref. Replace `observed` with `revision` and `ref` in `delivery/pins/<project>/<stack>.json`. Preserve `images`.
+4. Restrict each Forgejo writer to one target. Install [the policy](../../../delivery/pre-receive.ts) outside the checkout behind a trusted identity check. Map the authenticated bot to `DELIVERY_TARGET` on the server. Reject unknown bots and bypass paths. Test rejection of other files and refs.
+5. Configure `tekton:deliveryProfiles` on `tekton/pantheon` with one [profile](../../../programs/tekton/delivery.ts) per approved target. Start with `operations: [preview]`. Supply `target`, digest-pinned `image` for `general-ci`, nonsecret S3 `backend`, `cluster` and HTTPS `server`. Use cluster `none` for cloud-only projects.
+6. Use namespace `delivery-<project>-<stack>` with periods in the stack name replaced by hyphens. Reserve TaskRun creation for the dispatcher. Deny app identities access to this namespace, its service accounts and credential sources. Test these denials before any grant.
+7. Provision `profile` as a Secret with the target kubeconfig under `kubeconfig` where applicable. Supply `Pulumi.<stack>.yaml` for external configuration. Preserve encrypted settings and secrets providers. Supply `credentials` separately with only the environment keys required by [the runner](../../../delivery/pulumi.ts). Never put credentials in requests or Git.
+8. Verify Pulumi `v3.253.0`, locked dependencies and all provider requirements. Check the media submodule commit and access separately. Confirm model preparation and NFS prerequisites before Whispers updates.
+9. For Artifacts and Re-search, verify the generated namespace-specific OpenBao role and `nats-pipeline` ConfigMap key `nats.json`. Check `ci/nats/rfhold/<project>/<stack>` and its exact exposure policy. The role and audience must match the delivery namespace.
+10. For Homelab MCP preview, review the isolated `openbao-pulumi-admin-v1` binding separately. Verify the administrator policy and lease. Do not grant this role to production. Verify any extra Kubernetes contexts explicitly.
+
+## Manual requests
+
+Grant the operator only the appropriate group: `<namespace>-preview` or `<namespace>-up`.
+Inspect the exact Homelab main commit before each request. Substitute its full SHA for `REVISION`.
+
+```sh
+bun delivery/request.ts preview smarthome-mcp/preview REVISION
+```
+
+Check the TaskRun status, resource names, field names and counts in the target namespace. Review value changes through an authorized private preview.
+Require a no-change preview before migration. Obtain separate approval before `up` and enable that operation on the profile.
+Repeat preview after profile changes. Substitute the reviewed `approval` fingerprint for `APPROVAL`.
+
+```sh
+bun delivery/request.ts up smarthome-mcp/preview REVISION APPROVAL
+```
+
+Each operation has one request slot. Wait for completion before the next request. A newer request supersedes a pending one.
+An `up` request runs a fresh preview and uses its saved plan. Observed pins allow preview only.
+
+## Cutover and recovery
+
+Freeze the old writer and drain queued runs. Confirm no app workflow retains deployment access.
+For automatic delivery, provision Secret `pin-writer` with key `credential` in Git credential protocol format. Enable `release` alongside `preview` and `up`.
+Expect one pin commit and one target update. Verify workload digests, readiness, outputs, storage and unchanged neighbors.
+Preserve the prior writer for recovery until every stack passes. Adopt the dot CronJob separately before `tekton:manageDotScheduler` takes ownership.
+
+On failure, suspend the dispatcher and inspect TaskRuns, `delivery-state`, Git and Pulumi status. Never clear a live lock.
+The dispatcher retries a failed release twice. It stops if a lock survives a pod failure or history exceeds 500 matching runs.
+After approval, clear a stranded `owner` only after all runs stop. Clear `release-attempt` for another retry cycle after diagnosis.
+The same publication reuses a matching pin commit. Manual retries need a fresh request ID.
+Check schema compatibility before a pin revert. Preview the prior set and restore only one writer at a time.
+Leave retired resources, data and credentials intact until separate retention and shutdown decisions.
+
+## BeamSpeak gates
+
+Before enrolling `rfhold/beamspeak` in PaC, verify that app pipelines cannot access legacy deployment credentials. Verify immutable stable tags, OCI 1.1 support and registry write access for `beamspeak-server` and `beamspeak-deb`.
+For [public BeamSpeak](../../../programs/beamspeak/index.ts), preserve the original stack config, package bytes, SSH access, protected issuer and host identity.
+Check the existing backup and restore procedure. Require a no-change preview before the first separately approved package release.
+Stop on any cloud resource change or remote script change. Verify the next public backup after cutover.
+
+For [private BeamSpeak](../../../programs/beamspeak-server/config.ts), verify the runtime image, Caddy digest, private Gateway selectors and TLS listeners.
+Confirm private DNS for `beamspeak.holdenitdown.net` and `id.beamspeak.holdenitdown.net`. Verify the accounts certificate and passkey domain.
+Reserve the media address. Check effective LAN and Nebula source ranges, NAT and policy enforcement for TCP and UDP 8080 and 8082.
+Require an outside-network denial test for both HTTPS hosts and media. Never expose these services through WAN port forwards.
+Decide storage, invite policy, attachment retention and separate backup recovery before launch. Start with `enrollmentOnly: true` after first-create approval.
+Enroll the private owner, supply its secret account ID and preview `enrollmentOnly: false` separately.
+Test passkeys, chat, voice, TCP fallback, screen share, reconnect, persistence and an isolated restore. Preserve storage on failure.

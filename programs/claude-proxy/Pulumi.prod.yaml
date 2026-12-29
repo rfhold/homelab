@@ -1,0 +1,8 @@
+config:
+  kubernetes:context: pantheon
+  claude-proxy:namespace: claude-proxy
+  claude-proxy:hostname: claude-proxy.holdenitdown.net
+  claude-proxy:storageClass: shared-fs
+  claude-proxy:dataStorageSize: 10Gi
+  claude-proxy:protectData: "true"
+encryptionsalt: v1:uEU9cMWzZhU=:v1:Z68JN+G1Kfx6ERgH:0Z3X1P1AsthxP6Ve19eLGwLcuBvJpA==

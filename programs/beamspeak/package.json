@@ -1,0 +1,19 @@
+{
+  "name": "beamspeak-infra",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@pulumi/cloudflare": "^6.11.0",
+    "@pulumi/command": "^1.1.0",
+    "@pulumi/hcloud": "^1.29.0",
+    "@pulumi/pulumi": "^3.217.1",
+    "@pulumi/tls": "^5.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.16.0",
+    "typescript": "^5.8.3"
+  }
+}
