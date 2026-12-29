@@ -61,7 +61,7 @@ export function resolveTarget(target: string) {
     const [project, stack] = target.split('/');
     const directory = `programs/${project}`;
     const route = routes.find(r => r.target === target);
-    const held = project === 'codex-proxy' || stack === 'jupiter' || target === 'tekton/pantheon';
+    const held = stack === 'jupiter' || target === 'tekton/pantheon';
     return { project, stack, directory, route, held };
 }
 

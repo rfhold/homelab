@@ -10,7 +10,7 @@ The [runner](../../delivery/run.ts) verifies [registry artifacts](../../delivery
 The ordinary [main workflow](../../.tekton/push-main.yaml) does not deploy pin commits.
 
 The [catalog](../../delivery/catalog.ts) includes manual infrastructure targets, the media submodule and the three Whispers projects.
-It excludes Screenroom production, Inbox, retired servers and unowned historical records. Codex Proxy production, legacy Jupiter stacks and Tekton administration remain on hold.
+It excludes Screenroom production, Inbox, retired servers and unowned historical records. Codex Proxy uses only `codex-proxy/prod`. Legacy Jupiter stacks and Tekton administration remain on hold.
 The optional [dot CronJob](../../programs/tekton/dot-plugin-scheduler.yaml) suppresses the webhook response. It retains the hourly schedule.
 See [app delivery operations](operations/app-delivery.md) for prerequisites and recovery.
 
