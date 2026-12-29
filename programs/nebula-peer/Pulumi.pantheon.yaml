@@ -22,6 +22,10 @@ config:
       device: robert-vulkan
       address: 10.77.77.14
       port: 49374
+    - hostname: workbook-code.holdenitdown.net
+      device: robert-workbook
+      address: 10.77.77.15
+      port: 49374
   nebula-peer:homeAddress: 172.16.3.69
   nebula-peer:publishPrivateDns: "true"
   nebula-peer:lighthouseStack: organization/nebula-lighthouse/hetzner

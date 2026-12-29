@@ -44,6 +44,13 @@ config:
         -----BEGIN NEBULA X25519 PUBLIC KEY-----
         nFb04QBCKmUbpsncLpfNAe1HOCPauWfOJ6sp0LvlS3c=
         -----END NEBULA X25519 PUBLIC KEY-----
+    - name: robert-workbook
+      address: 10.77.77.15
+      access: admin
+      publicKey: |
+        -----BEGIN NEBULA X25519 PUBLIC KEY-----
+        dW3J3F83Pv29Ap36OE82e496oBwfbKnFsubK+Kd8cSA=
+        -----END NEBULA X25519 PUBLIC KEY-----
   nebula-lighthouse:nebulaCertPath: /Users/rfhold/.local/share/nebula/1.12.0/nebula-cert
   nebula-lighthouse:sshHostKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEALNlA6lAyYgbqKQ3c0V+7nZ5FUfhMMYol5WrNvOjX0
   nebula-lighthouse:publicZoneId: b7038794a700a8e4d03a9660fbcfab64

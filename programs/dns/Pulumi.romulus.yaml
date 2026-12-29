@@ -21,6 +21,8 @@ config:
       address: 10.77.77.13
     - name: vulkan.holdenitdown.net
       address: 10.77.77.14
+    - name: workbook.holdenitdown.net
+      address: 10.77.77.15
     - name: vulkan-lan.holdenitdown.net
       address: 172.16.1.43
   dns:publicForwardDomains:
