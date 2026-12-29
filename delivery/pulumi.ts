@@ -225,6 +225,20 @@ export function checkCluster(kube: Fields, primary: string, server: string, addi
     }
 }
 
+export function releaseTargets({ operation, project, stack }: Target): string[] {
+    if (operation !== 'release') return [];
+    const workloads: Record<string, string[]> = {
+        'homelab-mcp': ['homelab-mcp'],
+        're-search': ['re-search', 're-search-worker'],
+        artifacts: ['artifacts', 'artifacts-builder'],
+        screenroom: ['catalog', 'user', 'worker', 'playback-gateway', 'index-operator', 'web'],
+    };
+    const resources = (workloads[project] ?? []).map(name => `kubernetes:apps/v1:Deployment::${name}`);
+    if (project === 'artifacts') resources.push('kubernetes:postgresql.cnpg.io/v1:ImageCatalog::artifacts-postgres-images');
+    if (project === 'screenroom') resources.push('kubernetes:core/v1:ConfigMap::screenroom-web-config');
+    return resources.flatMap(resource => ['--target', `urn:pulumi:${stack}::${project}::${resource}`]);
+}
+
 function environment(target: Target, config: Fields, home: string): NodeJS.ProcessEnv {
     const e = process.env;
     const shared = Boolean(e.DELIVERY_PREFIX);
@@ -239,6 +253,7 @@ function environment(target: Target, config: Fields, home: string): NodeJS.Proce
         if (e[name]) env[name] = e[name];
     }
     if (e.GRAFANA_TOKEN) env.GRAFANA_AUTH = e.GRAFANA_TOKEN;
+    if (target.project === 'screenroom' && target.operation === 'release') env.PULUMI_K8S_ENABLE_CONFIGMAP_MUTABLE = 'true';
     const settings = fields(config.config ?? {});
     requireSafe(!['kubernetes:kubeconfig', 'kubernetes:cluster'].some(key => key in settings),
         'Stack overrides the cluster profile');
@@ -293,13 +308,16 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         const options = { cwd, env, maxBuffer: 128 * 1024 * 1024 };
         stage = 'version check';
         requireSafe((await exec('pulumi', ['version'], options)).stdout.trim() === 'v3.253.0', 'Pulumi version mismatch');
-        const args = ['--stack', stack, '--config-file', config, '--non-interactive', '--refresh=false'];
+        const args = ['--stack', stack, '--config-file', config, '--non-interactive', '--refresh=false', ...releaseTargets(input)];
         const plan = `${home}/plan.json`;
         const pins = Object.entries(images).flatMap(([key, image]) => ['--config', `${key}=${image}`]);
         stage = 'preview';
         const preview = exec('pulumi', ['preview', ...args, ...pins, '--save-plan', plan, '--json', '--show-sames', '--show-reads'], options);
         preview.child.stderr?.pipe(process.stderr, { end: false });
         const result = await preview.then(({ stdout }) => previewResult(stdout, false), error => previewResult(error.stdout, true));
+        for (const step of fields(result).steps as Fields[]) {
+            if (step.op !== 'same' && step.op !== 'read') console.log(step.op, step.urn);
+        }
         const counts = checkPreview(input, result);
         if (operation !== 'release') {
             const review = reviewPreview(result, [project, stack, input.commit, images, input.packageHash, yaml(config),

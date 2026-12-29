@@ -1,12 +1,26 @@
 import { deepEqual, throws } from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkCluster, checkPreview, reviewPreview } from './pulumi';
+import { checkCluster, checkPreview, releaseTargets, reviewPreview } from './pulumi';
 
 const old = `registry.example/app@sha256:${'1'.repeat(64)}`;
 const image = `registry.example/app@sha256:${'2'.repeat(64)}`;
 const target = { directory: 'programs/example', stack: 'prod', project: 'example', operation: 'release' as const, images: { image } };
 const deployment = 'kubernetes:apps/v1:Deployment';
 const imagePath = 'spec.template.spec.containers[0].image';
+
+test('release targets exclude credentials and policy while manual runs cover the stack', () => {
+    for (const [project, count] of Object.entries({ 'homelab-mcp': 1, 're-search': 2, artifacts: 3, screenroom: 7 })) {
+        const input = { ...target, project };
+        const args = releaseTargets(input);
+        deepEqual(args.length, 2 * count);
+        for (let i = 0; i < args.length; i += 2) {
+            deepEqual(args[i], '--target');
+            deepEqual(args[i + 1].startsWith(`urn:pulumi:prod::${project}::kubernetes:`), true);
+        }
+        for (const operation of ['preview', 'up'] as const) deepEqual(releaseTargets({ ...input, operation }), []);
+    }
+    deepEqual(releaseTargets(target), []);
+});
 
 test('stack context must match the checked kubeconfig and trusted profile endpoints', () => {
     const server = 'https://api.example.test';
