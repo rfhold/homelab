@@ -36,6 +36,7 @@ for (const route of routes) {
         const results = spec.pipelineSpec.results.filter((r: Param) => r.name === 'published-images');
         expect(results).toHaveLength(1);
         expect(results[0].type ?? 'string').toBe('string');
+        expect(results[0].value).toMatch(/^\$\(tasks\.[\w-]+\.results\.images\)$/);
         const digest = `@sha256:${'a'.repeat(64)}`;
         const expression = results[0].value === '$(tasks.report-images.results.images)' ? task('report-images').params![0].value : results[0].value;
         const value = expression.replace(/\$\(tasks\.([\w-]+)\.results\.([\w-]+)\)/g, (_: string, name: string, key: string) => {
