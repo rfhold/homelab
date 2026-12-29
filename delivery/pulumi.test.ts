@@ -1,6 +1,22 @@
 import { deepEqual, throws } from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkCluster, checkPreview, releaseTargets, reviewPreview } from './pulumi';
+import { checkCluster, checkPreview, readSessionFile, releaseTargets, reviewPreview } from './pulumi';
+
+test('session files preserve NATS line endings and are consumed once', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'delivery-'));
+    try {
+        const path = join(dir, 'example.creds');
+        const text = 'example\nsecond line\n';
+        writeFileSync(path, text, { mode: 0o400 });
+        deepEqual(readSessionFile(path, 16384), text);
+        deepEqual(existsSync(path), false);
+    } finally {
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
 
 const old = `registry.example/app@sha256:${'1'.repeat(64)}`;
 const image = `registry.example/app@sha256:${'2'.repeat(64)}`;

@@ -191,12 +191,12 @@ function yaml(path: string): Fields {
     return fields(Bun.YAML.parse(readFileSync(path, 'utf8')));
 }
 
-function sessionToken(path: string, limit: number): string {
+export function readSessionFile(path: string, limit: number): string {
     const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW);
     try {
         const stat = fstatSync(fd);
         requireSafe(stat.isFile() && (stat.mode & 0o777) === 0o400 && stat.size > 0 && stat.size <= limit);
-        return readFileSync(fd, 'utf8').trim();
+        return readFileSync(fd, 'utf8');
     } finally {
         closeSync(fd);
         rmSync(path, { force: true });
@@ -269,13 +269,13 @@ function environment(target: Target, config: Fields, home: string): NodeJS.Proce
         env.BEAMSPEAK_PACKAGE_FILE = e.BEAMSPEAK_PACKAGE_FILE;
     }
     if (['artifacts', 're-search'].includes(target.project)) {
-        const credentials = sessionToken(`/session/${target.project}-${target.stack}.creds`, 16384);
+        const credentials = readSessionFile(`/session/${target.project}-${target.stack}.creds`, 16384);
         requireSafe(credentials.includes('-----BEGIN NATS USER JWT-----') && credentials.includes('-----BEGIN USER NKEY SEED-----'));
         env.PULUMI_NATS_CREDENTIALS = credentials;
     }
     if (target.project === 'homelab-mcp' && target.stack === 'preview') {
         requireSafe(e.SERVICE_ACCOUNT === 'openbao-pulumi-admin-v1', 'OpenBao administrator identity required');
-        const token = sessionToken('/var/run/secrets/openbao-ci/session/token', 4097);
+        const token = readSessionFile('/var/run/secrets/openbao-ci/session/token', 4097).trim();
         requireSafe(token.length <= 4096 && /^\S+$/.test(token));
         env.BAO_TOKEN = env.VAULT_TOKEN = token;
     }
