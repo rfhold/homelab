@@ -46,7 +46,8 @@ test('each producer and ref resolves to one program, complete artifact set and i
                 expect(Object.keys(observed.images)).toEqual(['image', 'workerImage']);
                 expect(() => validateImages(r, observed.images)).toThrow();
             } else validateImages(r, observed.images);
-            expect(() => changed(r, observed, pins)).toThrow();
+            if (observed.revision) expect(changed(r, observed, observed)).toBeFalse();
+            else expect(() => changed(r, observed, pins)).toThrow();
         }
     }
     expect(routeFor('screenroom', tag)).toBeUndefined();

@@ -2,8 +2,8 @@
 
 ## App cutover gaps
 
-The 13 initial pin files and two Waltr observations record workload digests from 2026-12-29. They lack verified source revisions.
-Forgejo main differed from recent successful runs for Smarthome MCP, Artifacts and Screenroom. Other histories were incomplete.
+On 2026-12-29, Smarthome MCP preview run `smarthome-mcp-preview-554fb`, Forgejo main and both registry platform labels matched revision `e8f15b8`. The commit alias matched the deployed digest. A Pulumi preview from Homelab with that digest reported 26 unchanged resources.
+The other 12 initial pin files and two Waltr observations lack verified source revisions. Check Artifacts and Screenroom against the latest successful runs before cutover.
 Waltr requires three images. The [two historical observations](../../delivery/observed/waltr) lack the artifact builder. Seed complete pins and review the infrastructure changes before cutover.
 The catalog retains only `codex-proxy/prod`. Confirm Deployment and PVC ownership against both backend records before activation.
 
