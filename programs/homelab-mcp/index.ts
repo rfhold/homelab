@@ -229,9 +229,9 @@ if (openbaoEnabled) {
     allowUserKeyIds: false,
     allowedUsers: "homelab",
     defaultUser: "homelab",
-    ttl: "15m",
-    maxTtl: "15m",
-    notBeforeDuration: "30s",
+    ttl: "900",
+    maxTtl: "900",
+    notBeforeDuration: "30",
   }, { dependsOn: [ca], provider });
   const policy = new vault.Policy("homelab-mcp-openbao", {
     name: openbaoKubernetesRole,
