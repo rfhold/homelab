@@ -1,4 +1,4 @@
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, copyFileSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -290,8 +290,10 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         const plan = `${home}/plan.json`;
         const pins = Object.entries(images).flatMap(([key, image]) => ['--config', `${key}=${image}`]);
         stage = 'preview';
-        const preview = await exec('pulumi', ['preview', ...args, ...pins, '--save-plan', plan, '--json', '--show-sames', '--show-reads'], options);
-        const result = JSON.parse(preview.stdout);
+        const preview = exec('pulumi', ['preview', ...args, ...pins, '--save-plan', plan, '--json', '--show-sames', '--show-reads'], options);
+        preview.child.stderr?.pipe(process.stderr, { end: false });
+        const result = JSON.parse((await preview).stdout);
+        for (const diagnostic of result.diagnostics ?? []) console.error(diagnostic.message);
         const counts = checkPreview(input, result);
         if (operation !== 'release') {
             const review = reviewPreview(result, [project, stack, input.commit, images, input.packageHash, yaml(config),
@@ -305,10 +307,11 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
             stage = 'saved plan apply';
             requireSafe(existsSync(plan), 'Missing Pulumi plan');
             await beforeApply?.();
-            await exec('pulumi', ['up', ...args, ...pins, '--plan', plan, '--yes', '--skip-preview'], options);
+            const apply = spawnSync('pulumi', ['up', ...args, ...pins, '--plan', plan, '--yes', '--skip-preview', '--suppress-outputs'], { cwd, env, stdio: 'inherit' });
+            requireSafe(apply.status === 0, apply.error?.message ?? `Pulumi exited with ${apply.signal ?? apply.status}`);
         }
     } catch (error) {
-        console.error(JSON.stringify({ project, stack, operation, stage, error: error instanceof GateError ? error.message : 'Pulumi failed' }));
+        console.error(`${project}/${stack}: ${stage}`);
         if (error instanceof GateError) throw error;
         throw new Error(`Pulumi ${stage} failed`);
     } finally {

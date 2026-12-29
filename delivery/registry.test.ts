@@ -144,13 +144,13 @@ fixture('bounds downloads, rejects redirects, inconsistent headers and redacts f
     const image = r.index([r.entry('amd64')]);
     const verify = (): Promise<void> => verifyArtifact(image, revision, main, 'amd64');
     r.response = () => new Response('hidden', { status: 302, headers: { Location: 'https://example.org' } });
-    await rejects(verify(), /Registry request failed/);
+    await rejects(verify(), /Registry request failed: .* HTTP 302/);
     r.response = () => new Response(new Uint8Array(1048577));
     await rejects(verify(), /exceeded limit/);
     r.response = () => new Response('hidden', { headers: { 'docker-content-digest': 'bad' } });
     await rejects(verify(), /header mismatch/);
     r.response = () => { throw new Error('mock-read-token'); };
-    await rejects(verify(), { message: 'Registry request failed or response exceeded limit' });
+    await rejects(verify(), /^Error: Registry request failed: [^ ]+$/);
     equal(r.requests.length, 4);
 });
 

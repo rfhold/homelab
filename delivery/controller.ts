@@ -127,4 +127,4 @@ async function dispatch(): Promise<void> {
     }
 }
 
-if (process.argv[1]?.endsWith('/controller.ts')) dispatch().catch(() => { console.error('Dispatch failed'); process.exitCode = 1; });
+if (process.argv[1]?.endsWith('/controller.ts')) dispatch().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });

@@ -53,4 +53,4 @@ async function main(): Promise<void> {
     await locked(job, () => execute(job));
 }
 
-main().catch(() => { console.error('Delivery failed; inspect the stack and request before retry'); process.exitCode = 1; });
+main().catch((error) => { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; });

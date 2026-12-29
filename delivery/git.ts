@@ -6,7 +6,7 @@ export const origin = 'https://git.holdenitdown.net/rfhold/';
 
 export function git(...args: string[]): string {
     try {
-        return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 90_000 }).trim();
+        return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'], timeout: 90_000 }).trim();
     } catch { throw Error(`Git ${args[0]} failed`); }
 }
 

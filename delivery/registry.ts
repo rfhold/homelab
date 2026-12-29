@@ -35,33 +35,32 @@ async function download(repository: string, path: string, digest: string, size?:
     const headers = new Headers({ Accept: path.startsWith('manifests/') ? [...indexes, ...manifests].join(', ') : '*/*' });
     let bytes: Buffer;
     let reported: string | null;
-    try {
-        if (token) headers.set('Authorization', `Bearer ${token}`);
-        const response = await fetch(`https://cr.holdenitdown.net/v2/rfhold/${repository}/${path}`, {
-            headers, redirect: 'error', signal: AbortSignal.timeout(size && size > metadataLimit ? 120_000 : 30_000),
-        });
-        if (response.status !== 200 || !response.body) {
-            await response.body?.cancel();
-            throw new Error();
-        }
-        reported = response.headers.get('docker-content-digest');
-        const buffer = Buffer.alloc(size ?? metadataLimit);
-        let length = 0;
-        const reader = response.body.getReader();
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-            if (length + value.byteLength > buffer.length) {
-                await reader.cancel();
-                throw new Error();
-            }
-            buffer.set(value, length);
-            length += value.byteLength;
-        }
-        bytes = buffer.subarray(0, length);
-    } catch {
-        throw new Error('Registry request failed or response exceeded limit');
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    const response = await fetch(`https://cr.holdenitdown.net/v2/rfhold/${repository}/${path}`, {
+        headers, redirect: 'error', signal: AbortSignal.timeout(size && size > metadataLimit ? 120_000 : 30_000),
+    }).catch(error => {
+        if (token) throw Error(`Registry request failed: ${repository}/${path}`);
+        throw error;
+    });
+    if (response.status !== 200 || !response.body) {
+        await response.body?.cancel();
+        throw new Error(`Registry request failed: ${repository}/${path} HTTP ${response.status}`);
     }
+    reported = response.headers.get('docker-content-digest');
+    const buffer = Buffer.alloc(size ?? metadataLimit);
+    let length = 0;
+    const reader = response.body.getReader();
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (length + value.byteLength > buffer.length) {
+            await reader.cancel();
+            throw new Error('Registry response exceeded limit');
+        }
+        buffer.set(value, length);
+        length += value.byteLength;
+    }
+    bytes = buffer.subarray(0, length);
     check(size === undefined || size === bytes.length, 'Descriptor size mismatch');
     check(reported === null || reported === digest, 'Registry digest header mismatch');
     check(`sha256:${createHash('sha256').update(bytes).digest('hex')}` === digest, 'Registry content digest mismatch');

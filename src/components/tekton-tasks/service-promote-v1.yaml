@@ -72,8 +72,7 @@ spec:
           return '';
         }
         async function fetchRegistry(url, options) {
-          try { return await fetch(url, { ...options, redirect: 'manual', signal: AbortSignal.timeout(900000) }); }
-          catch { throw new Error('registry request failed'); }
+          return fetch(url, { ...options, redirect: 'manual', signal: AbortSignal.timeout(900000) });
         }
         async function responseText(response, limit) {
           if (!response.body) return '';

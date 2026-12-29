@@ -14,12 +14,12 @@ function prepare(): void {
     const cwd = existsSync(`${directory}/package.json`) ? directory : '.';
     if (!existsSync(`${cwd}/bun.lock`)) throw Error();
     const env = { PATH: process.env.PATH, HOME: process.env.HOME };
-    execFileSync('bun', ['install', '--frozen-lockfile', '--ignore-scripts'], { cwd, env, stdio: 'ignore', timeout: 300000 });
+    execFileSync('bun', ['install', '--frozen-lockfile', '--ignore-scripts'], { cwd, env, stdio: 'inherit', timeout: 300000 });
     const sdk = `${cwd}/node_modules/@pulumi/authentik`;
     if (existsSync(`${sdk}/scripts/postinstall.js`) && !existsSync(`${sdk}/bin/index.js`)) {
-        execFileSync('node', ['scripts/postinstall.js'], { cwd: sdk, stdio: 'ignore', timeout: 120000,
+        execFileSync('node', ['scripts/postinstall.js'], { cwd: sdk, stdio: 'inherit', timeout: 120000,
             env: { ...env, PATH: `${process.cwd()}/${cwd}/node_modules/.bin:${env.PATH}` } });
     }
 }
 
-try { prepare(); } catch { console.error('Checkout or dependency verification failed'); process.exitCode = 1; }
+try { prepare(); } catch (error) { console.error(error instanceof Error ? error.message : error); process.exitCode = 1; }

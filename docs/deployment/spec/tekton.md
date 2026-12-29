@@ -93,7 +93,7 @@ Deployment paths MUST NOT run functional, unit, integration, or runtime smoke te
 
 ### Pipelines as Code Imports
 
-Each service consumer PipelineRun MUST list exactly its referenced shared Tasks in the `pipelinesascode.tekton.dev/task` annotation, using immutable Homelab raw commit URLs. Pipelines as Code imports and inlines those definitions; an installed cluster Task does not automatically resolve a named `taskRef` during that processing. Shared Task updates MUST require an explicit consumer commit-pin update and separately approved Task installation before execution. This import contract MUST NOT change Task APIs or installation and credential requirements. Source or cluster availability MUST NOT be treated as proof of run health.
+Each service consumer PipelineRun MUST import exactly its referenced shared Tasks from Homelab `raw/branch/main` through `pipelinesascode.tekton.dev/task`. Changes to a shared Task MUST preserve compatibility with consumers of that version. Pipelines as Code inlines the definitions at resolution time. Cluster installation remains a separate operation.
 
 ### Native Build Contract
 

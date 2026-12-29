@@ -124,7 +124,7 @@ No deployment-side credential file or file reader forms part of this contract.
 Process-environment inspection remains privileged; child processes of Pulumi can inherit the credential.
 Credentials never enter Results, shared workspaces, plaintext parameters, or command arguments.
 
-Consumer task imports require an approved immutable Homelab commit.
+Consumer Task imports follow Homelab `main`.
 The current Inbox task pins need a separate update after platform publication.
 Do not substitute an uncommitted revision or branch URL.
 

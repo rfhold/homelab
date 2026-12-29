@@ -17,8 +17,10 @@ for (const route of routes) {
         const text = readFileSync(join(root!, route.repo, '.tekton', `${route.pipeline}.yaml`), 'utf8');
         const { spec, metadata } = parse(text);
         expect(metadata.name).toBe(route.pipeline);
-        for (const pin of (metadata.annotations[`${prefix}task`] ?? '').matchAll(/commit\/([^/]+)\/src\/components\/tekton-tasks\/service-(build|manifest|promote)-v1.yaml/g)) {
-            expect(pin[1]).toBe('c4534af343b43fb0ae60f8772dbbaa9922ac004b');
+        const imports = metadata.annotations[`${prefix}task`] ?? '';
+        expect(imports).not.toContain('/raw/commit/');
+        for (const name of new Set<string>(spec.pipelineSpec.tasks.map((t: Task) => t.taskRef?.name))) {
+            if (name?.startsWith('service-')) expect(imports).toContain(`https://git.holdenitdown.net/rfhold/homelab/raw/branch/main/src/components/tekton-tasks/${name}.yaml`);
         }
         expect(text).not.toMatch(/service-pulumi-up|openbao-pulumi-admin|tekton-cluster-kubeconfig|pulumi-credentials|pulumi (up|preview)|name: deploy-(preview|production)/);
         const tasks: Task[] = spec.pipelineSpec.tasks;

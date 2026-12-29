@@ -181,9 +181,9 @@ The fixed StepAction role is `openbao-pulumi-admin-v1`; the exact policy is `ope
 
 ### Consumer Composition
 
-Service consumers use `pipelinesascode.tekton.dev/task` to import and inline shared Task definitions from `https://git.holdenitdown.net/rfhold/homelab/raw/commit/db8891ad3b9467db8ff15d80bb931e01c2af2e0d/src/components/tekton-tasks/<task-name>.yaml`. Main workflows list `service-build-v1`, `service-manifest-v1`, and `service-pulumi-up-v1`; stable-release workflows list `service-promote-v1` and `service-pulumi-up-v1`. Each list contains exactly the unique shared `taskRef` names used by that PipelineRun. An installed cluster Task does not automatically resolve those names during Pipelines as Code processing.
+Service pipelines import shared Tasks through `pipelinesascode.tekton.dev/task` from `https://git.holdenitdown.net/rfhold/homelab/raw/branch/main/src/components/tekton-tasks/<task-name>.yaml`. Pipelines as Code resolves the referenced definitions for each run. Main builds use `service-build-v1` and `service-manifest-v1`; stable releases use `service-promote-v1`.
 
-Shared Task updates require an explicit consumer pin update and separately approved Task installation before execution. Task APIs, installation prerequisites, credentials, and execution gates remain unchanged. Source or cluster availability alone does not prove successful resolution, execution, or deployment.
+BuildKit, dependency installation and Pulumi updates stream native output to Tekton. Git and preview stderr pass through. The gate reads preview JSON privately and reports diagnostics. Pulumi retains default secret masking and suppresses stack outputs.
 
 Every independent image/platform build runs concurrently. Separate amd64 and arm64 Tasks can select different builder addresses without an accidental matrix Cartesian product. A caller can also use one architecture matrix per image when its builder selection preserves that association.
 
