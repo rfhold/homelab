@@ -1,8 +1,8 @@
 {
-  "revision": "f0ff6b110730e1b8b8ecb65df6d4a2b42aaf70a5",
+  "revision": "325de7f548459fe1c626550cbe47841be4d01a6d",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/faktory@sha256:c70c23a9505fad08eb25a3efb86b40cb24e349400c15b7d7ae3c8fd4aa5550ea",
-    "visualRendererImage": "cr.holdenitdown.net/rfhold/faktory-visual-renderer@sha256:4613dd6af7fb82971056fd74d4692d2d4321caf82d3577502d419f90e68802a8"
+    "image": "cr.holdenitdown.net/rfhold/faktory@sha256:caaa3671c09881a5ee1cd334a68efbf1ac5995935f431f05c870b70d768755cd",
+    "visualRendererImage": "cr.holdenitdown.net/rfhold/faktory-visual-renderer@sha256:d18f897cdafcd6c516fa75e4561c82e66c5eeb477f2399f62f0c303d93b3de1f"
   }
 }
