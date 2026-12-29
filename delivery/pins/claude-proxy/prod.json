@@ -1,5 +1,6 @@
 {
-  "observed": "2026-12-29",
+  "revision": "e7628f26e6a5bb0256ba150143b5812160ad7007",
+  "ref": "refs/heads/main",
   "images": {
     "image": "cr.holdenitdown.net/rfhold/claude-proxy@sha256:5dca55e03aa3dfd8ab1604e2c1ce7732d7fcd21136642aad03550994e33853ef"
   }

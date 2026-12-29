@@ -1,5 +1,6 @@
 {
-  "observed": "2026-12-29",
+  "revision": "e8f15b8d7c242da27a90b77f460e3182f51085be",
+  "ref": "refs/tags/v0.3.2",
   "images": {
     "image": "cr.holdenitdown.net/rfhold/smarthome-mcp@sha256:876e0550993560bf8c6651988afabe00a0ac1d5936f954a1311935cd98364cc0"
   }

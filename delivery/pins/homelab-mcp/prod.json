@@ -1,5 +1,6 @@
 {
-  "observed": "2026-12-29",
+  "revision": "00774e1e34a15eb82c429610de151a01710fc224",
+  "ref": "refs/tags/v0.3.3",
   "images": {
     "image": "cr.holdenitdown.net/rfhold/homelab-mcp@sha256:86f1d930fba68210b1fbd6d2c91e01139757fc711618b89fdb0764a88985d761"
   }

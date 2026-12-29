@@ -1,5 +1,6 @@
 {
-  "observed": "2026-12-29",
+  "revision": "011e6bc39e6b4c66c5062c1114839f4fba0d08f4",
+  "ref": "refs/heads/main",
   "images": {
     "image": "cr.holdenitdown.net/rfhold/ftp-to-immich@sha256:8f2bb435e04171b8760f2295e941cbece2ab53dae55a41e80fa95a83187d4d27"
   }
