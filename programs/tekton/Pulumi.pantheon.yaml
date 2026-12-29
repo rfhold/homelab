@@ -128,3 +128,4 @@ config:
     qgo7CZau5+bCDg==
     =pmHb
     -----END PGP PUBLIC KEY BLOCK-----
+  tekton:disableLegacyDeployer: "true"
