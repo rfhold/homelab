@@ -7,6 +7,17 @@ import { requireIsolation, resources, type Profile } from '../programs/tekton/de
 import { eligible } from './controller';
 import { checkPush } from './pre-receive';
 import { syncPinsOnly } from './git';
+import { previewResult } from './pulumi';
+
+test('failed preview preserves diagnostics without exposing plan data', () => {
+    const output: string[] = [];
+    const original = console.error;
+    try {
+        console.error = message => output.push(message);
+        expect(() => previewResult(JSON.stringify({ diagnostics: [{ message: 'provider failed\n  reason' }], steps: ['private'] }), true)).toThrow('Pulumi preview failed');
+        expect(output).toEqual(['provider failed\n  reason']);
+    } finally { console.error = original; }
+});
 
 const revision = 'a'.repeat(40);
 

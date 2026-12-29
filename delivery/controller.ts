@@ -1,10 +1,10 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { request } from 'node:https';
 import { resolveTarget, type Pins, type Route } from './catalog';
 import { fingerprint, latest, manual, type Publication } from './events';
 import { head, remote } from './git';
 
-const service = '/var/run/secrets/kubernetes.io/serviceaccount';
+const service = existsSync('/var/run/secrets/delivery-api/token') ? '/var/run/secrets/delivery-api' : '/var/run/secrets/kubernetes.io/serviceaccount';
 const read = (file: string): string => readFileSync(`${service}/${file}`, 'utf8').trim();
 
 async function api(path: string, method = 'GET', body?: object): Promise<any> {
@@ -97,7 +97,7 @@ async function submit(job: Job): Promise<void> {
     await api(`/apis/tekton.dev/v1/namespaces/${namespace}/taskruns`, 'POST', {
         apiVersion: 'tekton.dev/v1', kind: 'TaskRun', metadata: { generateName: `${prefix}${job.operation}-`, namespace,
             labels: { 'delivery.holdenitdown.net/request': job.id.slice(0, 48) } },
-        spec: { serviceAccountName: job.target === 'homelab-mcp/preview' ? 'openbao-pulumi-admin-v1' : `${prefix}runner`, taskRef: { name: prefix + job.operation }, timeout: '45m',
+        spec: { serviceAccountName: job.target === 'homelab-mcp/preview' ? 'openbao-pulumi-admin-v1' : prefix && /^(artifacts|re-search)\//.test(job.target) ? 'default' : `${prefix}runner`, taskRef: { name: prefix + job.operation }, timeout: '45m',
             params: [{ name: 'job', value: JSON.stringify(job) }] },
     });
 }

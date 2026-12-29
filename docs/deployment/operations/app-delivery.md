@@ -1,7 +1,9 @@
 # App delivery operations
 
 Each step that changes infrastructure, credentials or a repository requires separate approval.
-The `smarthome-mcp/preview` pilot uses `shared: true` and the existing `pipelines-as-code` credentials. Keep the deployer bindings active. The Git token has broader access than the single pin path checked by the runner. Treat every workflow with access to those credentials as trusted.
+Pantheon app profiles use `shared: true` and the existing `pipelines-as-code` credentials. Keep the deployer bindings active. The Git token has broader access than the single pin path checked by the runner. Treat every workflow with access to those credentials as trusted.
+
+Artifacts and Re-search use the existing `default` service account for NATS login. Homelab MCP preview uses `openbao-pulumi-admin-v1`. Their execute steps mount a separate Kubernetes API token to read publications and update their own delivery state. Homelab MCP uses the tracked encrypted stack files and Grafana credentials. Inspect `prepare` for dependency output and `execute` for Git errors, Pulumi diagnostics and native update logs.
 For this profile follow steps 1–3 and 8 below. Use `DELIVERY_SHARED=true bun delivery/request.ts preview smarthome-mcp/preview REVISION` and the same environment flag for `up`. Inspect the prefixed resources under `pipelines-as-code`. Shared profiles require `kubernetes:context: pantheon` and do not support the OpenBao administrator or NATS roles.
 
 ## Optional transition to isolated profiles

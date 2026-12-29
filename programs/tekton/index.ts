@@ -231,6 +231,7 @@ const tekton = new Tekton("tekton", {
 
 for (const profile of profiles) {
   const group = installDelivery(profile);
+  if (profile.shared) continue;
   const { target } = profile;
   const [project, stack] = target.split('/');
   const admin = target === 'homelab-mcp/preview';

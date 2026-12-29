@@ -1,0 +1,46 @@
+config:
+  kubernetes:context: pantheon
+  homelab-mcp:namespace: homelab-mcp
+  homelab-mcp:hostname: homelab-mcp.holdenitdown.net
+  homelab-mcp:displayName: Homelab MCP
+  homelab-mcp:slug: homelab-mcp
+  homelab-mcp:authentikBaseUrl: https://auth.holdenitdown.net
+  homelab-mcp:protectData: "true"
+  homelab-mcp:storageClass: shared-fs
+  homelab-mcp:databaseStorageSize: 20Gi
+  homelab-mcp:backupStorageClass: default-bucket
+  homelab-mcp:backupEndpoint: https://s3.pantheon.holdenitdown.net
+  homelab-mcp:backupRetention: 30d
+  homelab-mcp:backupSchedule: 0 0 2 * * *
+  homelab-mcp:kubernetesClusters:
+    - name: pantheon
+      context: pantheon
+      server: https://pantheon.holdenitdown.net:6443
+      apiServerEndpointCidrs: [172.16.3.0/24]
+    - name: romulus
+      context: romulus
+      server: https://romulus.holdenitdown.net:6443
+      apiServerEndpointCidrs: [172.16.4.0/24]
+  homelab-mcp:cephClusters: []
+  homelab-mcp:mcpOAuthAccessTokenTtl: "259200"
+  homelab-mcp:mcpOAuthRefreshTokenTtl: "31536000"
+  homelab-mcp:mcpOAuthRefreshFamilyTtl: "31536000"
+  homelab-mcp:mcpOAuthCodeTtl: "300"
+  homelab-mcp:mcpOAuthCimdTrustedPrivateOrigins:
+    - https://waltr.holdenitdown.net
+  homelab-mcp:mcpOAuthWrappingKeyVersions: [v1]
+  homelab-mcp:mcpOAuthActiveWrappingKeyVersion: v1
+  homelab-mcp:openbaoEnabled: false
+  homelab-mcp:openbaoUrl: https://openbao.holdenitdown.net
+  homelab-mcp:openbaoCreateSshMount: false
+  homelab-mcp:openbaoKubernetesAuthMount: kubernetes
+  homelab-mcp:openbaoKubernetesRole: homelab-mcp
+  homelab-mcp:openbaoSshMount: homelab-ssh-client
+  homelab-mcp:openbaoSshRole: homelab
+  homelab-mcp:openbaoAudience: https://openbao.holdenitdown.net
+  homelab-mcp:openbaoEndpointCidrs: [172.16.3.0/24]
+  homelab-mcp:openbaoPort: 443
+  homelab-mcp:deployMachineSshEgressCidrs: []
+  homelab-mcp:grafanaWebhookSecret:
+    secure: v1:zaB4IZYTKml6wQs3:TcqWo7SXD51gbqzdvAbV4HwZJ2quX99zbr6pCTgJQcq0h38fmG9ywoohGQv0q6z5elBShVMgv9EDBG7yy8NCxI6kPizAWQ3w+WwcsHNd6RY=
+encryptionsalt: v1:fIjtsgeazsQ=:v1:LHkgKsoC2To5QJ9j:lb3s2CCIYFbNFol+BYaLzfwSHZ2s3g==

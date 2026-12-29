@@ -267,6 +267,13 @@ function environment(target: Target, config: Fields, home: string): NodeJS.Proce
     return env;
 }
 
+export function previewResult(stdout: string, failed: boolean): unknown {
+    const result = JSON.parse(stdout);
+    for (const diagnostic of result.diagnostics ?? []) console.error(diagnostic.message);
+    requireSafe(!failed, 'Pulumi preview failed');
+    return result;
+}
+
 export async function runPulumi(input: Target, beforeApply?: () => Promise<void>): Promise<void> {
     validate(input);
     const { directory, stack, project, images, operation } = input;
@@ -292,8 +299,7 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         stage = 'preview';
         const preview = exec('pulumi', ['preview', ...args, ...pins, '--save-plan', plan, '--json', '--show-sames', '--show-reads'], options);
         preview.child.stderr?.pipe(process.stderr, { end: false });
-        const result = JSON.parse((await preview).stdout);
-        for (const diagnostic of result.diagnostics ?? []) console.error(diagnostic.message);
+        const result = await preview.then(({ stdout }) => previewResult(stdout, false), error => previewResult(error.stdout, true));
         const counts = checkPreview(input, result);
         if (operation !== 'release') {
             const review = reviewPreview(result, [project, stack, input.commit, images, input.packageHash, yaml(config),

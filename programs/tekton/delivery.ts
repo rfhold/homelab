@@ -28,15 +28,17 @@ export function resources(profile: Profile): object[] {
     const automatic = operations.includes('release');
     const admin = target === 'homelab-mcp/preview';
     const nats = ['artifacts', 're-search'].includes(project);
-    const runner = admin ? 'openbao-pulumi-admin-v1' : 'runner';
     const id = `delivery-${project}-${stack.replaceAll('.', '-')}`;
     const shared = profile.shared === true;
     const namespace = shared ? 'pipelines-as-code' : id;
     const nameFor = (name: string) => shared ? `${id}-${name}` : name;
+    const existing = shared && (admin || nats);
+    const runner = admin ? 'openbao-pulumi-admin-v1' : existing ? 'default' : nameFor('runner');
+    const login = shared ? 'openbao-pulumi-admin-v1' : namespace;
     if (held || !operations.includes('preview') || new Set(operations).size !== operations.length ||
         operations.some(o => !['preview', 'up', 'release'].includes(o)) || (automatic && (!route || !operations.includes('up'))) ||
         !/^cr\.holdenitdown\.net\/rfhold\/general-ci@sha256:[0-9a-f]{64}$/.test(image) ||
-        (shared ? admin || nats || cluster !== 'pantheon' : !/^s3:\/\/[a-z0-9.-]+(?:[/?][^\s@]*)?$/.test(backend ?? '') || !cluster || (cluster !== 'none' && !server?.startsWith('https://'))) ||
+        (shared ? cluster !== 'pantheon' : !/^s3:\/\/[a-z0-9.-]+(?:[/?][^\s@]*)?$/.test(backend ?? '') || !cluster || (cluster !== 'none' && !server?.startsWith('https://'))) ||
         (route && cluster !== (project === 'beamspeak' ? 'none' : 'pantheon')) ||
         (['pantheon', 'romulus'].includes(stack) && stack !== cluster)) throw Error(`Invalid profile for ${target}`);
     const metadata = (name: string) => ({ name: nameFor(name), namespace });
@@ -45,7 +47,7 @@ export function resources(profile: Profile): object[] {
         { apiVersion: `${rbac}/v1`, kind: 'RoleBinding', metadata: { name: nameFor(name), namespace: ns }, subjects,
             roleRef: { apiGroup: rbac, kind: 'Role', name: nameFor(name) } },
     ];
-    const account = (name: string) => ({ kind: 'ServiceAccount', name: nameFor(name), namespace });
+    const account = (name: string) => ({ kind: 'ServiceAccount', name: name === 'dispatcher' ? nameFor(name) : name, namespace });
     const configRule = (resourceNames: string[], verbs: string[]) => ({ apiGroups: [''], resources: ['configmaps'], resourceNames: resourceNames.map(nameFor), verbs });
     const manual = operations.filter(o => o !== 'release');
     const inputs = ['delivery-state', ...manual];
@@ -53,7 +55,7 @@ export function resources(profile: Profile): object[] {
     const data = Object.fromEntries(['catalog', 'git', 'events', 'controller', 'nats', 'prepare'].map(name => [`${name}.ts`, read(`delivery/${name}.ts`)]));
     const result: object[] = [
         ...shared ? [] : [{ apiVersion: 'v1', kind: 'Namespace', metadata: { name: namespace } }],
-        ...['dispatcher', runner].map(name => ({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: metadata(name) })),
+        ...['dispatcher', ...existing ? [] : [runner]].map(name => ({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: { name: account(name).name, namespace } })),
         ...binding('dispatcher', [account('dispatcher')], [configRule(inputs, ['get']), { apiGroups: ['tekton.dev'], resources: ['taskruns'], verbs: ['create'] }]),
         ...binding('runner', [account(runner)], [configRule(inputs, ['get']), configRule(['delivery-state'], ['update'])]),
         ...(automatic ? binding(shared ? 'publications' : namespace, [account('dispatcher'), account(runner)], [
@@ -72,7 +74,7 @@ export function resources(profile: Profile): object[] {
             } } } },
         } },
     ];
-    if (admin) {
+    if (admin && !shared) {
         const action = parse(read('src/components/tekton-tasks/openbao-kubernetes-login.yaml'));
         action.metadata.namespace = namespace;
         action.spec.image = image;
@@ -82,11 +84,16 @@ export function resources(profile: Profile): object[] {
         const release = operation === 'release';
         const session = { name: 'session', mountPath: '/session' };
         const volumes = [
+            ...(existing ? [{ name: 'api', projected: { sources: [
+                { serviceAccountToken: { path: 'token', expirationSeconds: 3600 } },
+                { configMap: { name: 'kube-root-ca.crt', items: [{ key: 'ca.crt', path: 'ca.crt' }] } },
+                { downwardAPI: { items: [{ path: 'namespace', fieldRef: { fieldPath: 'metadata.namespace' } }] } },
+            ] } }] : []),
             { name: 'checkout', emptyDir: {} }, { name: 'code', configMap: { name: nameFor('controller') } },
             { name: 'profile', secret: { secretName: shared ? 'tekton-cluster-kubeconfig' : 'profile' } }, { name: 'session', emptyDir: { medium: 'Memory' } },
             ...(release ? [{ name: 'writer', secret: { secretName: shared ? 'git-pac-token' : 'pin-writer', defaultMode: 0o400 } }] : []),
-            ...(admin ? [{ name: 'openbao-ci-jwt', ...jwt(namespace) }, { name: 'openbao-ci-session', emptyDir: { medium: 'Memory' } }] : []),
-            ...(nats ? [{ name: 'identity', ...jwt(namespace) },
+            ...(admin ? [{ name: 'openbao-ci-jwt', ...jwt(login) }, { name: 'openbao-ci-session', emptyDir: { medium: 'Memory' } }] : []),
+            ...(nats ? [{ name: 'identity', ...jwt(shared ? 'openbao-nats-v1' : namespace) },
                 { name: 'nats', configMap: { name: 'nats-pipeline' } }] : []),
         ];
         const checkout = { name: 'checkout', mountPath: '/work' };
@@ -95,17 +102,17 @@ export function resources(profile: Profile): object[] {
             script: `#!/bin/sh
 set -eu
 umask 077
-git clone -q --single-branch --branch main https://git.holdenitdown.net/rfhold/homelab.git /work/source
+git clone --single-branch --branch main https://git.holdenitdown.net/rfhold/homelab.git /work/source
 cd /work/source
 exec bun /code/prepare.ts
 ` }];
         if (admin) steps.push({ name: 'login', ref: { name: 'openbao-kubernetes-login' }, params: [
-            { name: 'role', value: namespace }, { name: 'expected-policy', value: 'openbao-pulumi-admin' }, { name: 'max-lease-seconds', value: '1800' },
+            { name: 'role', value: login }, { name: 'expected-policy', value: 'openbao-pulumi-admin' }, { name: 'max-lease-seconds', value: '1800' },
         ] });
         if (nats) steps.push({ name: 'nats', image, command: ['bun', '/code/nats.ts'], env, volumeMounts: [session,
             { name: 'identity', mountPath: '/identity', readOnly: true }, { name: 'code', mountPath: '/code', readOnly: true },
             { name: 'nats', mountPath: '/profile', readOnly: true }] });
-        const secrets = shared ? ['pulumi-credentials', 'authentik-credentials'] : ['credentials'];
+        const secrets = shared ? ['pulumi-credentials', 'authentik-credentials', ...project === 'homelab-mcp' ? ['grafana-credentials'] : []] : ['credentials'];
         steps.push({ name: 'execute', image, envFrom: secrets.map(name => ({ secretRef: { name } })), env: [
             ...env, { name: 'OPERATION', value: operation }, { name: 'JOB', value: '$(params.job)' },
             { name: 'DELIVERY_TARGET', value: target }, { name: 'DELIVERY_CLUSTER', value: cluster },
@@ -114,6 +121,7 @@ exec bun /code/prepare.ts
             { name: 'RUN_UID', valueFrom: { fieldRef: { fieldPath: 'metadata.uid' } } },
             { name: 'SERVICE_ACCOUNT', valueFrom: { fieldRef: { fieldPath: 'spec.serviceAccountName' } } },
         ], volumeMounts: [checkout, session, { name: 'profile', mountPath: '/profile', readOnly: true },
+            ...(existing ? [{ name: 'api', mountPath: '/var/run/secrets/delivery-api', readOnly: true }] : []),
             ...(release ? [{ name: 'writer', mountPath: '/writer', readOnly: true }] : []),
             ...(admin ? [{ name: 'openbao-ci-session', mountPath: '/var/run/secrets/openbao-ci/session' }] : [])],
         script: `#!/bin/sh

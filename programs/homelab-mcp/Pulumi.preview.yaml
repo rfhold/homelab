@@ -1,0 +1,52 @@
+config:
+  kubernetes:context: pantheon
+  homelab-mcp:namespace: homelab-mcp-preview
+  homelab-mcp:hostname: preview-homelab-mcp.holdenitdown.net
+  homelab-mcp:displayName: Homelab MCP Preview
+  homelab-mcp:slug: homelab-mcp-preview
+  homelab-mcp:authentikBaseUrl: https://auth.holdenitdown.net
+  homelab-mcp:protectData: "false"
+  homelab-mcp:storageClass: shared-fs
+  homelab-mcp:databaseStorageSize: 10Gi
+  homelab-mcp:backupStorageClass: default-bucket
+  homelab-mcp:backupEndpoint: https://s3.pantheon.holdenitdown.net
+  homelab-mcp:backupRetention: 14d
+  homelab-mcp:backupSchedule: 0 0 2 * * *
+  homelab-mcp:kubernetesClusters:
+    - name: pantheon
+      context: pantheon
+      server: https://pantheon.holdenitdown.net:6443
+      apiServerEndpointCidrs: [172.16.3.0/24]
+    - name: romulus
+      context: romulus
+      server: https://romulus.holdenitdown.net:6443
+      apiServerEndpointCidrs: [172.16.4.0/24]
+  homelab-mcp:cephClusters:
+    - name: romulus
+      origin: https://ceph.romulus.holdenitdown.net
+      expectedMajorRelease: 19
+    - name: pantheon
+      origin: https://ceph.pantheon.holdenitdown.net
+      expectedMajorRelease: 19
+  homelab-mcp:mcpOAuthAccessTokenTtl: "259200"
+  homelab-mcp:mcpOAuthRefreshTokenTtl: "86400"
+  homelab-mcp:mcpOAuthRefreshFamilyTtl: "2592000"
+  homelab-mcp:mcpOAuthCodeTtl: "300"
+  homelab-mcp:mcpOAuthCimdTrustedPrivateOrigins:
+    - https://preview-waltr.holdenitdown.net
+  homelab-mcp:mcpOAuthWrappingKeyVersions: [v1]
+  homelab-mcp:mcpOAuthActiveWrappingKeyVersion: v1
+  homelab-mcp:openbaoEnabled: true
+  homelab-mcp:openbaoUrl: https://openbao.holdenitdown.net
+  homelab-mcp:openbaoCreateSshMount: true
+  homelab-mcp:openbaoKubernetesAuthMount: kubernetes
+  homelab-mcp:openbaoKubernetesRole: homelab-mcp-preview
+  homelab-mcp:openbaoSshMount: homelab-ssh-client
+  homelab-mcp:openbaoSshRole: homelab
+  homelab-mcp:openbaoAudience: https://openbao.holdenitdown.net
+  homelab-mcp:openbaoEndpointCidrs: [172.16.3.0/24]
+  homelab-mcp:openbaoPort: 443
+  homelab-mcp:deployMachineSshEgressCidrs: [172.16.0.0/16]
+  homelab-mcp:grafanaWebhookSecret:
+    secure: v1:KZ2XqcYEd9EzaT6r:4uQnrMvRNDQwJAIzKtUx2tuy6lupXEMJJm6oMlZu5OISgAymkaUESRnz8ukuS14ITGR3rHIYoxp3sGMx+uCFiZcx4q7xhagKnGhGe+wnpvc=
+encryptionsalt: v1:JpursO2VfUY=:v1:b36ZTkbO7H7FZE0d:kQRTPgYHEdvYZTV5kFmLRAlYatccPg==

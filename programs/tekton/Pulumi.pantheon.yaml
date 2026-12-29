@@ -6,6 +6,61 @@ config:
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
+    - target: smarthome-mcp/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: screenroom/preview
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: faktory/preview
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: faktory/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: homelab-mcp/preview
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: homelab-mcp/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: re-search/preview
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: re-search/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: artifacts/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: ftp-to-immich/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
+    - target: claude-proxy/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
   tekton:workloadLabels:
