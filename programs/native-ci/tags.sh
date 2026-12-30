@@ -6,7 +6,7 @@ touch /work/verified
 git ls-remote --refs --tags "$repo" 'refs/tags/v*-rc.*-*' > /tmp/refs
 test -s /tmp/refs || exit 0
 mkdir -m 700 "$GNUPGHOME"
-gpg --batch --import /config/signers.asc
+gpg --batch --no-autostart --import /config/signers.asc
 git init -q /tmp/source
 cd /tmp/source
 git fetch -q --no-tags "$repo" refs/heads/main:refs/remotes/origin/main
