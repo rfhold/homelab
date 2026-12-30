@@ -15,6 +15,7 @@ new Strimzi("strimzi", {
   namespace: namespace.metadata.name,
   workloadLabels: workloadLabels["strimzi"],
   watchAnyNamespace: true,
+  resources: { limits: { memory: "768Mi" } },
   podAnnotations: {
     "k8s.grafana.com/scrape": "true",
     "k8s.grafana.com/job": "strimzi-cluster-operator",
