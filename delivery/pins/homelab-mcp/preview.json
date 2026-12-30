@@ -1,7 +1,7 @@
 {
-  "revision": "f77fe2c08a463ff80f71dd75820345bcff432c45",
+  "revision": "cfa728ed79eccf84e6412db9f147718b2dbb6e1a",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/homelab-mcp@sha256:295f8448e66af0448c31bfa87c073c3ddb2ca3c2fcff6379377c54b79909d52a"
+    "image": "cr.holdenitdown.net/rfhold/homelab-mcp@sha256:0cb046302dbbef1a11e8bc7ec7f58e8de4b303356b1ee445e03b49399be73231"
   }
 }
