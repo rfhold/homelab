@@ -1,4 +1,5 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { registered } from "./registry";
 import { chmodSync, mkdirSync, readdirSync, readFileSync, writeFileSync, unlinkSync, linkSync, existsSync } from "node:fs";
 
 const id = /^[a-f0-9]{32}$/;
@@ -13,7 +14,8 @@ const blank = (status = 204) => new Response(null, { status });
 export function locate(req: RequestData): { dir: string; archive: string; filename: string; sha256: string } {
   const { application, job, platform, revision, version, expires } = req;
   const match = /^\d{1,5}\.\d{1,2}\.\d{1,2}-rc\.([1-9]\d{0,3})$/.exec(version);
-  if (!id.test(job) || !["beamspeak:macos", "beamspeak:ios", "screenroom:ios", "screenroom:tvos"].includes(`${application}:${platform}`) || !/^[a-f0-9]{40}$/.test(revision)
+  registered(application, platform);
+  if (!id.test(job) || !["macos", "ios", "tvos"].includes(platform) || !/^[a-f0-9]{40}$/.test(revision)
       || !match || !Number.isSafeInteger(expires) || expires <= Date.now()) throw Error("Invalid signing request");
   const attempts = readdirSync(`/artifacts/${job}`).filter(a => id.test(a) && existsSync(`/artifacts/${job}/${a}/manifest.json`));
   if (attempts.length !== 1) throw Error("Expected one completed build");
@@ -31,7 +33,7 @@ export function locate(req: RequestData): { dir: string; archive: string; filena
 
 async function enqueue(): Promise<void> {
   const { JOB: job, PLATFORM: platform, REVISION: revision, VERSION: version } = process.env as Record<string, string>;
-  const req = { application: process.env.APPLICATION ?? "beamspeak", job, platform, revision, version, expires: Date.now() + lifetime, request: randomBytes(16).toString("hex") };
+  const req = { application: process.env.APPLICATION!, job, platform, revision, version, expires: Date.now() + lifetime, request: randomBytes(16).toString("hex") };
   const { dir, filename } = locate(req);
   mkdirSync(queue, { recursive: true, mode: 0o700 });
   const path = `${queue}/${job}`;
@@ -87,7 +89,8 @@ function serve(): void {
           const lease = randomBytes(16).toString("hex");
           claims.set(job, { lease, expires: request.expires, request: request.request, issued: false, writing: false });
           const { platform, revision, version } = request;
-          return Response.json({ application: request.application, job, platform, revision, version, lease, sha256 });
+          return Response.json({ application: request.application, job, platform, revision, version, lease, sha256,
+            registration: registered(request.application, platform) });
         }
         return blank();
       }
@@ -104,7 +107,7 @@ function serve(): void {
         claim.issued = true;
         const login = await fetch(`${BAO}/v1/auth/${AUTH}/login`, {
           method: "POST", redirect: "error", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jwt: readFileSync("/jwt/token","utf8"), role: `${req.application === "screenroom" ? "screenroom-apple-sign-v1" : ROLE}-${req.platform}` }),
+          body: JSON.stringify({ jwt: readFileSync("/jwt/token","utf8"), role: `${req.application}-apple-sign-v1-${req.platform}` }),
           signal: AbortSignal.timeout(20000),
         });
         if (!login.ok) return blank(502);

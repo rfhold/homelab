@@ -1,19 +1,40 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { applications, type Application } from "../registry";
 
 export const origin = "https://install.holdenitdown.net";
-export const registry = [{
-  id: "beamspeak", name: "BeamSpeak", bundle: "io.beamspeak", android: "io.beamspeak",
-  repository: "https://git.holdenitdown.net/rfhold/beamspeak",
-  apk: String.raw`^beamspeak-android-[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,3}-[1-9][0-9]{0,3}\.apk$`,
-}, {
-  id: "screenroom", name: "Screenroom", bundle: "tv.screenroom", android: "tv.screenroom",
-  repository: "https://git.holdenitdown.net/rfhold/screenroom",
-  apk: String.raw`^screenroom-android-[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,3}-[1-9][0-9]{0,3}\.apk$`,
-  androidTv: "tv.screenroom.tv",
-  tvApk: String.raw`^screenroom-android-tv-[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,3}-[1-9][0-9]{0,3}\.apk$`,
-  tvos: true,
-}];
-export type Entry = typeof registry[number];
+export interface Entry {
+  id: string;
+  name: string;
+  repository: string;
+  platforms: Partial<Record<"ios" | "tvos" | "android" | "android-tv", string>>;
+}
+
+export function catalog(apps: Record<string, Application>): Entry[] {
+  const entries: Entry[] = [];
+  for (const [id, { name, repository, platforms, distribution }] of Object.entries(apps)) {
+    if (!distribution.catalog) continue;
+    const android = distribution.obtainium && distribution.forgejo;
+    const identities = {
+      ios: platforms.ios?.bundleId,
+      tvos: platforms.tvos?.bundleId,
+      android: android ? platforms.android?.package : undefined,
+      "android-tv": android ? platforms["android-tv"]?.package : undefined,
+    };
+    if (Object.values(identities).some(Boolean)) {
+      entries.push({ id, name, repository: `https://git.holdenitdown.net/${repository}`, platforms: identities });
+    }
+  }
+  return entries;
+}
+
+export const registry = catalog(applications);
+
+export function icon(id: string): Buffer {
+  const path = `${__dirname}/${id}.png`;
+  if (existsSync(path)) return readFileSync(path);
+  return Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAMAAACdt4HsAAAABlBMVEUkY6v///99HEtkAAAAXElEQVR42u2WOw4AEBQE37v/pRVEIojYLRRmKs1OhPWJAIAj2UCAAAGCV4LsuWmQl4aJ6zmI+Z1BWgcxvzKoW6h3wc2PBq+IepftsxBuvhrcF/7fX418JyAA+JcCqU0CCxLwDswAAAAASUVORK5CYII=", "base64");
+}
+
 export interface Release {
   version: string;
   revision: string;
@@ -43,6 +64,7 @@ export function releases(dir: string): Release[] {
 }
 
 export function manifest(app: Entry, release: Release): string {
+  if (!app.platforms.ios) throw Error("Missing iOS bundle identifier");
   const escape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const base = `${origin}/${app.id}/${release.version}`;
   const asset = (kind: string, url: string) => `<dict><key>kind</key><string>${kind}</string><key>url</key><string>${escape(url)}</string></dict>`;
@@ -51,7 +73,7 @@ export function manifest(app: Entry, release: Release): string {
 <plist version="1.0"><dict><key>items</key><array><dict>
 <key>assets</key><array>${asset("software-package", `${base}/app.ipa`)}${asset("display-image", `${origin}/${app.id}/icon.png`)}</array>
 <key>metadata</key><dict>
-<key>bundle-identifier</key><string>${escape(app.bundle)}</string>
+<key>bundle-identifier</key><string>${escape(app.platforms.ios)}</string>
 <key>bundle-version</key><string>${rc.exec(release.version)![4]}</string>
 <key>kind</key><string>software</string>
 <key>title</key><string>${escape(app.name)}</string>

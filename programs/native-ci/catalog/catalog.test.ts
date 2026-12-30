@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { commit, expiration } from "./ingest";
-import { releases } from "./store";
+import { applications, validateApplications } from "../registry";
+import { catalog, manifest, releases } from "./store";
 import { respond } from "./serve";
 
 const dirs: string[] = [];
@@ -97,6 +98,58 @@ test("Screenroom serves a private tvOS IPA and an independent iOS install manife
   expect(await get(`${ios}/app.ipa`).text()).toBe("ipa");
   expect((await get("/").text()).match(/itms-services:/g)).toHaveLength(1);
   expect((await get("/screenroom/icon.png").arrayBuffer()).byteLength).toBeGreaterThan(0);
+});
+test("a TV-only registration ignores stale phone builds and provides a fallback icon", async () => {
+  const root = stage();
+  const entries = catalog(validateApplications({
+    ...applications,
+    "test-tv": {
+      name: "TestTV", repository: "rfhold/test-tv", androidCertificate: "1".repeat(64),
+      platforms: {
+        "android-tv": { package: "net.example.androidtv" },
+        tvos: { bundleId: "net.example.apple", keyOwner: "test-tv" },
+      },
+      distribution: { catalog: true, forgejo: true, obtainium: true },
+    },
+  }));
+  const get = (path: string) => respond(new Request(`https://install.holdenitdown.net/test-tv/${path}`), root, entries);
+  writeFileSync(`${root}/input`, "ipa");
+  for (const platform of ["android", "android-tv", "ios", "tvos"]) {
+    commit(`${root}/test-tv/${platform}`, entry, `${root}/input`);
+  }
+  for (const path of ["obtainium.json", `${entry.version}/manifest.plist`, `${entry.version}/app.ipa`]) {
+    expect(get(path).status).toBe(404);
+  }
+  expect(await get(`tvos/${entry.version}/app.ipa`).text()).toBe("ipa");
+  const tv = entries.find(app => app.id === "test-tv")!;
+  expect(tv.platforms.tvos).toBe("net.example.apple");
+  expect(() => manifest(tv, entry)).toThrow();
+  const config = (await get("android-tv/obtainium.json").json()).apps[0];
+  expect(config.name).toBe("TestTV TV");
+  expect(config.url).toBe("https://git.holdenitdown.net/rfhold/test-tv");
+  expect(config.id).toBe("net.example.androidtv");
+  const filter = new RegExp(JSON.parse(config.additionalSettings).apkFilterRegEx);
+  expect(filter.test("test-tv-android-tv-0.1.0-rc.8-8.apk")).toBe(true);
+  expect(filter.test("test-tv-android-0.1.0-rc.8-8.apk")).toBe(false);
+  expect(filter.test("screenroom-android-tv-0.1.0-rc.8-8.apk")).toBe(false);
+  const icon = get("icon.png");
+  expect(icon.headers.get("Content-Type")).toBe("image/png");
+  expect(Buffer.from(await icon.arrayBuffer()).subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+});
+test("catalog visibility requires all distribution flags for Android and only catalog for iOS", () => {
+  const app = applications.beamspeak;
+  for (const flag of ["catalog", "obtainium", "forgejo"]) {
+    const distribution = { ...app.distribution, [flag]: false };
+    expect(catalog({ beamspeak: { ...app, platforms: { android: app.platforms.android }, distribution } })).toEqual([]);
+  }
+  const [ios] = catalog(validateApplications({
+    privateapp: {
+      name: "PrivateApp", repository: "rfhold/privateapp",
+      platforms: { ios: { bundleId: "net.example.private", keyOwner: "privateapp" } },
+      distribution: { catalog: true, forgejo: false, obtainium: false },
+    },
+  }));
+  expect(manifest(ios, entry)).toContain("<string>net.example.private</string>");
 });
 test("profile must match the app and platform, have devices and be current", () => {
   const expiry = "2099-01-01T00:00:00Z";

@@ -1,12 +1,11 @@
 import { expect, test } from "bun:test";
-import { obtainium } from "./obtainium";
-import { registry } from "./store";
+import { apkPattern, obtainium } from "./obtainium";
 
 const repo = "https://git.holdenitdown.net/rfhold/beamspeak";
-const pattern = registry.find(app => app.id === "beamspeak")!.apk;
+const pattern = apkPattern("beamspeak", "android");
 
 test("the Obtainium app link imports the same Forgejo app as the JSON download", () => {
-  const { add, config } = obtainium(repo, "io.beamspeak", pattern);
+  const { add, config } = obtainium(repo, "io.beamspeak", pattern, "BeamSpeak");
   const link = new URL(add);
   expect(link.protocol).toBe("obtainium:");
   expect(link.host).toBe("app");
@@ -33,6 +32,6 @@ test("the Obtainium app link imports the same Forgejo app as the JSON download",
 
 test("rejects repository credentials and query tokens", () => {
   for (const url of [repo.replace("://", "://user:pass@"), `${repo}?token=example`]) {
-    expect(() => obtainium(url, "io.beamspeak", pattern)).toThrow();
+    expect(() => obtainium(url, "io.beamspeak", pattern, "BeamSpeak")).toThrow();
   }
 });

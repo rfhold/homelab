@@ -48,12 +48,12 @@ if (import.meta.main) {
   check(attempts.length === 1);
   const dir = `${base}/${attempts[0]}`;
   const m = JSON.parse(readFileSync(`${dir}/manifest.json`, "utf8"));
-  const app = registry.find(a => a.id === m.application);
-  check(app && m.id === job && m.attempt === attempts[0] && m.platform === platform && m.revision === revision &&
+  const app = registry.find(a => a.id === process.env.APPLICATION);
+  check(app && m.application === app.id && m.id === job && m.attempt === attempts[0] && m.platform === platform && m.revision === revision &&
     m.version === version && m.number === Number(rc.exec(version)![4]));
-  check(!process.env.APPLICATION || process.env.APPLICATION === app.id);
-  check(platform === "ios" || platform === "android" || (platform === "tvos" && app.tvos) ||
-    (platform === "android-tv" && app.androidTv));
+  check(platform === "ios" || platform === "android" || platform === "tvos" || platform === "android-tv");
+  const identity = app.platforms[platform];
+  check(identity);
   const apple = platform === "ios" || platform === "tvos";
   const file = `${app.id}-${platform}-${version}-${m.number}.${apple ? "ipa" : "apk"}`;
   const src = `${dir}/signed/${file}`;
@@ -65,7 +65,7 @@ if (import.meta.main) {
   const release: Release = { revision, version, sha256, size, date: mtime.toISOString() };
   if (apple) {
     const profile = execFileSync("/usr/bin/unzip", ["-p", src, "Payload/*.app/embedded.mobileprovision"], { stdio: ["ignore", "pipe", "ignore"] });
-    release.expires = expiration(profile, app.bundle, platform);
+    release.expires = expiration(profile, identity, platform);
   } else {
     release.apk = `${app.repository}/releases/download/release%2Fv${version}/${file}`;
   }

@@ -8,10 +8,9 @@ set -- /artifacts/"$JOB"/*/manifest.json
 [[ $# == 1 && -f $1 && ! -L $1 ]]
 cd "$(dirname "$1")"
 [[ ${PWD##*/} =~ ^[0-9a-f]{32}$ ]]
-case "$APPLICATION:$PLATFORM" in
-  beamspeak:android|beamspeak:macos|beamspeak:arch|beamspeak:windows|beamspeak:debian|screenroom:android|screenroom:android-tv) ;;
-  *) exit 1 ;;
-esac
+[[ $APPLICATION =~ ^[a-z][a-z0-9-]{0,22}[a-z0-9]$ ]]
+jq -e --arg app "$APPLICATION" --arg platform "$PLATFORM" '
+  .[$app] | .distribution.forgejo == true and (.platforms | has($platform))' <<<"$NATIVE_CI_APPS" >/dev/null
 jq -e --arg app "$APPLICATION" --arg id "$JOB" --arg sha "$REVISION" --arg attempt "${PWD##*/}" --arg version "$VERSION" --arg platform "$PLATFORM" --argjson number "$number" '
   .application==$app and .platform==$platform and .id==$id and .attempt==$attempt and
   .revision==$sha and .version==$version and .number==$number' manifest.json >/dev/null
@@ -30,7 +29,7 @@ case "$PLATFORM" in
     jq -e '.files|type=="object" and length>0 and length<=2' manifest.json >/dev/null
     jq -c '.files' manifest.json > "$dir/sha256.json"
     while IFS= read -r file; do
-      [[ $file =~ ^beamspeak[_.A-Za-z0-9~-]+$ && -f $file && ! -L $file ]]
+      [[ $file =~ ^$APPLICATION[_.A-Za-z0-9~-]+$ && -f $file && ! -L $file ]]
       cp "$file" "$dir/$file"
     done < <(jq -r '.files|keys[]' manifest.json)
     ;;

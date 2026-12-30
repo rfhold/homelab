@@ -1,0 +1,31 @@
+{
+  "beamspeak": {
+    "name": "BeamSpeak",
+    "repository": "rfhold/beamspeak",
+    "libvpx": true,
+    "legacyWorkspace": true,
+    "androidVersionCode": "semver",
+    "androidCertificate": "cad991433411ac6e185a95feb0f82340e909ef246e81cf81dee11b074196dd50",
+    "platforms": {
+      "android": { "package": "io.beamspeak" },
+      "ios": { "bundleId": "io.beamspeak", "keyOwner": "beamspeak" },
+      "macos": { "bundleId": "io.beamspeak", "keyOwner": "beamspeak", "executable": "beamspeak", "helpers": ["beamspeak-tower"], "icon": "beamspeak.icns" },
+      "windows": {},
+      "arch": {},
+      "debian": {}
+    },
+    "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
+  },
+  "screenroom": {
+    "name": "Screenroom",
+    "repository": "rfhold/screenroom",
+    "androidCertificate": "cf250f087721d4093431d464a3735b11d76ce111c73d962f64afb32881c684a2",
+    "platforms": {
+      "android": { "package": "tv.screenroom" },
+      "android-tv": { "package": "tv.screenroom.tv" },
+      "ios": { "bundleId": "tv.screenroom", "keyOwner": "beamspeak" },
+      "tvos": { "bundleId": "tv.screenroom", "keyOwner": "beamspeak" }
+    },
+    "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
+  }
+}

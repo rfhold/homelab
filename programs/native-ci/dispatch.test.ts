@@ -6,7 +6,7 @@ import { authenticated } from "./apple";
 const revision = "1".repeat(40);
 for (const platform of ["ios", "macos", "android", "arch", "debian", "windows"]) {
   test(`BeamSpeak ${platform} release boundary`, () => {
-    const run = releaseRun(`${revision} v0.1.0-rc.8-${platform}`);
+    const run = releaseRun(`${revision} v0.1.0-rc.8-${platform} beamspeak`);
     const { pipelineSpec, taskRunSpecs } = run.spec as {
       pipelineSpec: { tasks: { name: string; runAfter?: string[]; taskRef: { name: string }; params: { name: string; value: string }[] }[] };
       taskRunSpecs: { pipelineTaskName: string; serviceAccountName: string }[];
@@ -50,7 +50,7 @@ test("Screenroom keeps both Apple targets private and signs Android with its own
 
 test("stable and unrelated tags stay out of native CI", () => {
   for (const tag of ["v0.1.0", "v0.1.0-7", "v0.1.0-rc.8", "v0.1.0-rc.08-ios", "v0.1.0-rc.8-server"]) {
-    expect(() => releaseRun(`${revision} ${tag}`)).toThrow();
+    expect(() => releaseRun(`${revision} ${tag} beamspeak`)).toThrow();
   }
 });
 

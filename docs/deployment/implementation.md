@@ -18,9 +18,35 @@ See [app delivery operations](operations/app-delivery.md) for prerequisites and 
 
 This document summarizes repository source. It is not evidence that a build ran, an image exists in a registry, or a rendered resource matches a live cluster.
 
-## BeamSpeak native release candidates
+## Native release candidates
 
-The [native CI stack](../../programs/native-ci/index.ts) runs in `native-ci` on Pantheon. Every two minutes the [tag verifier](../../programs/native-ci/tags.sh) checks signed annotated tags against the Tekton release keys and each repository's main history. The [dispatcher](../../programs/native-ci/dispatch.ts) creates a PipelineRun for each `vX.Y.Z-rc.N-PLATFORM` tag. BeamSpeak supports `android`, `ios`, `macos`, `arch`, `debian` and `windows`. Screenroom supports `android`, `android-tv`, `ios` and `tvos`. The RC number is the build number. Keep the PipelineRun while its tag exists: removing it permits redispatch.
+The [native CI stack](../../programs/native-ci/index.ts) runs in `native-ci` on Pantheon. Every two minutes the [tag verifier](../../programs/native-ci/tags.sh) checks signed annotated tags against the Tekton release keys and each repository's main history. The [dispatcher](../../programs/native-ci/dispatch.ts) creates a PipelineRun for each `vX.Y.Z-rc.N-PLATFORM` tag. The RC number is the build number. Keep the PipelineRun while its tag exists: removal permits redispatch.
+
+### Register an app
+
+1. In `rfhold/<slug>`, add a JSON `.build.yaml` with `version: 1`, `application: <slug>` and a `platforms` map. Follow the Screenroom mobile recipes or BeamSpeak desktop recipes. Each `just ci PLATFORM` recipe writes unsigned files to `BUILD_OUTPUT_DIR`. Use the same platform names and artifact conventions as the worker. The relay requires anonymous HTTPS checkout of the repository.
+2. Add one entry to [applications.json](../../programs/native-ci/applications.json). The [validator](../../programs/native-ci/registry.ts) checks the repository, platform identities and destinations. Example for Android:
+
+   ```json
+   {
+     "sample": {
+       "name": "Sample",
+       "repository": "rfhold/sample",
+       "androidCertificate": "<lowercase SHA-256 of the signing certificate>",
+       "platforms": { "android": { "package": "net.example.sample" } },
+       "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
+     }
+   }
+   ```
+
+3. Provision credentials separately. Android uses `kv/ci/<slug>/android-signing` with a base64 PKCS12 `keystore`, `password` and alias `<slug>`. Use one dedicated key per app. Android TV needs a distinct package ID. The default version code equals `N`. For BeamSpeak's version formula, select `androidVersionCode: "semver"`: `((X * 100 + Y) * 100 + Z) * 10000 + N`.
+4. For Apple, set `name` to the product name, plus `bundleId` and `keyOwner` per platform. Store the certificate and Ad Hoc profile under `kv/ci/<slug>/<platform>-distribution`. Use the same distribution identity for iOS and tvOS only with matching profiles. Both use `<keyOwner>/ios-key` under `kv/ci`. macOS uses `<keyOwner>/macos-key` and `<keyOwner>/macos-notarization`. Declare its exact executable, helper names and icon. Never put credentials in either repository.
+5. Choose destinations. Forgejo accepts Android, Android TV, Windows, Debian, Arch and macOS. Apple mobile and TV archives stay private. The catalog supports iOS, tvOS and Android. Android catalog entries require both Forgejo and Obtainium. An optional `programs/native-ci/catalog/<slug>.png` overrides the default icon.
+6. Run `bun test programs/native-ci/`. Review all existing matching tags before activation. Preview and apply `native-ci/pantheon` with operator approval. Confirm the first PipelineRun uses the correct repository, package and release destination.
+
+Pulumi supplies the registry to the relay, publisher, tag verifier, Apple broker and catalog. Workers receive their checkout policy from the relay. The Apple signer receives its target from the broker. App recipes cannot select credential paths. Existing platforms need no worker update for another registration. The shared Apple and publisher services retain their original `beamspeak-` resource names.
+
+### Execution and distribution
 
 `native-build` submits work to the relay. Only worker claims and job traffic cross the private HTTPS route. The relay uses a dedicated NATS account and stages artifacts and checksums on a protected 20 GiB CephFS claim. Daily cleanup removes job directories older than three full days. Use separate worker tokens and configure their SHA-256 fingerprints in the stack.
 

@@ -1,12 +1,14 @@
 import { readFileSync } from "node:fs";
+import { applications, registered } from "./registry";
 
-export function releaseRun(line: string): { metadata: { name: string; annotations: Record<string,string> }; spec: object; apiVersion: string; kind: string } {
-  const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|android-tv|ios|tvos|macos|arch|debian|windows)(?: (beamspeak|screenroom))?$/.exec(line);
+export function releaseRun(line: string, apps = applications): { metadata: { name: string; annotations: Record<string,string> }; spec: object; apiVersion: string; kind: string } {
+  const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|android-tv|ios|tvos|macos|arch|debian|windows) ([a-z0-9-]+)$/.exec(line);
   if (!match) throw Error("Invalid verified tag");
-  const [, revision, version, number, platform, application = "beamspeak"] = match;
+  const [, revision, version, number, platform, application] = match;
+  const { distribution } = registered(application, platform, apps);
   const android = platform === "android" || platform === "android-tv";
   const privateApple = platform === "ios" || platform === "tvos";
-  if (application === "screenroom" ? !android && !privateApple : ["tvos", "android-tv"].includes(platform)) throw Error("Invalid platform");
+  const publishable = !privateApple && distribution.forgejo;
   const apple = privateApple || platform === "macos";
   const signer = android ? `${application}-android-sign-v1` : "beamspeak-apple-sign-v1";
   const publish = "beamspeak-publish-v1";
@@ -22,7 +24,7 @@ export function releaseRun(line: string): { metadata: { name: string; annotation
       taskRunSpecs: [
         ...(android ? [{ pipelineTaskName: "sign", serviceAccountName: signer,
           podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }] : []),
-        ...(privateApple ? [] : [{ pipelineTaskName: "publish", serviceAccountName: publish,
+        ...(!publishable ? [] : [{ pipelineTaskName: "publish", serviceAccountName: publish,
           podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }]),
       ],
       pipelineSpec: {
@@ -30,10 +32,10 @@ export function releaseRun(line: string): { metadata: { name: string; annotation
         tasks: [{ name: "build", timeout: "3h5m", taskRef: { name: task }, params },
           ...(android || apple ? [{ name: "sign", timeout: apple ? "2h" : "15m", taskRef: { name: signer },
             params: apple ? identity : [job, { name: "revision", value: revision }, { name: "platform", value: platform }] }] : []),
-          ...(privateApple ? [] : [{ name: "publish", timeout: "45m", taskRef: { name: publish },
+          ...(!publishable ? [] : [{ name: "publish", timeout: "45m", taskRef: { name: publish },
             params: [...identity, { name: "signed", value: android || apple ? "$(tasks.sign.results.sha256)" : "" },
               { name: "mode", value: "publish" }] }]),
-          ...(android || privateApple ? [{ name: "catalog", timeout: "5m", taskRef: { name: "catalog-ingest" },
+          ...(distribution.catalog && (android || privateApple) ? [{ name: "catalog", timeout: "5m", taskRef: { name: "catalog-ingest" },
             runAfter: [android ? "publish" : "sign"],
             params: [...identity, { name: "signed", value: "$(tasks.sign.results.sha256)" }] }] : [])],
       },
