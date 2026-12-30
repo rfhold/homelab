@@ -52,12 +52,6 @@ for (const route of routes) {
                     return [image.key, image.repository + digest];
                 })));
             }
-            if (route.artifacts.serverPackage) {
-                expect(key).toBe('image');
-                expect(text).toContain('cr.holdenitdown.net/rfhold/beamspeak-deb:$(params.tag)');
-                expect(text).toContain('cr.holdenitdown.net/rfhold/beamspeak-deb@sha256:%s');
-                return `${registry}beamspeak-deb${digest}`;
-            }
             expect(source.taskRef?.name).toBe('service-manifest-v1');
             expect(key).toBe('image');
             const repo = substitute(args.repository);

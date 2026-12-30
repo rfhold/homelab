@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkCluster, checkPreview, readSessionFile, reviewPreview } from './pulumi';
+import { checkCluster, checkPreview, environment, readSessionFile, reviewPreview } from './pulumi';
 
 test('session files preserve NATS line endings and are consumed once', () => {
     const dir = mkdtempSync(join(tmpdir(), 'delivery-'));
@@ -151,22 +151,98 @@ test('manual approval covers resource inputs and profile without disclosure', ()
     deepEqual(review.approval === reviewPreview(preview(update('example', deployment, 'app', pod(old), pod(old))), ['profile-a']).approval, false);
 });
 
-test('public package migration allows inspection and blocks remote command changes on apply', () => {
-    const input = { ...target, project: 'beamspeak', images: {} };
-    const value = preview(update(input.project, 'command:remote:Command'));
-    deepEqual(checkPreview({ ...input, operation: 'preview' }, value), { create: 0, update: 1 });
-    throws(() => checkPreview({ ...input, operation: 'up' }, value));
-    throws(() => checkPreview(input, value));
+const server = (digit: string) => `ghcr.io/rfhold/beamspeak-server@sha256:${digit.repeat(64)}`;
+const publicTarget = { ...target, directory: 'programs/beamspeak', project: 'beamspeak', images: { image: server('2') } };
+
+function publicPreview(previous = server('1'), next = server('2')) {
+    const same = previous === next;
+    const steps = ['container-preflight', 'install'].map(name => {
+        const install = name === 'install';
+        const inputs = (ref: string): Record<string, unknown> => {
+            const create = `${install ? '' : 'set -e\n'}bash -s -- '${ref}' <<'BEAMSPEAK_SCRIPT'\n${name}\nBEAMSPEAK_SCRIPT`;
+            return { create, connection: { host: 'example' }, addPreviousOutputInEnv: false,
+                ...(install ? { update: create, triggers: ['id', ref] } : {}) };
+        };
+        const urn = `urn:pulumi:prod::beamspeak::command:remote:Command::${name}`;
+        const state = (ref: string) => ({ type: 'command:remote:Command', provider: 'command-provider', urn, inputs: inputs(ref) });
+        const detailedDiff: Record<string, { kind: string }> = {};
+        if (!same) {
+            detailedDiff.create = { kind: 'update' };
+            if (install) {
+                detailedDiff.update = { kind: 'update' };
+                detailedDiff['triggers[1]'] = { kind: 'update-replace' };
+            }
+        }
+        return { urn, op: same ? 'same' : install ? 'replace' : 'update', oldState: state(previous), newState: state(next), detailedDiff };
+    });
+    return { steps, changeSummary: same ? { same: 2 } : { update: 1, replace: 1 } };
+}
+
+test('public BeamSpeak allows only the paired digest rollout and matching replay', () => {
+    const value = publicPreview();
+    deepEqual(checkPreview(publicTarget, value), { create: 0, update: 1, replace: 1 });
+    deepEqual(checkPreview({ ...publicTarget, operation: 'preview' }, value), { create: 0, update: 1, replace: 1 });
+    deepEqual(reviewPreview(value, []).changes.length, 2);
+    throws(() => checkPreview({ ...publicTarget, operation: 'up' }, value));
+    deepEqual(checkPreview(publicTarget, publicPreview(server('2'))), { create: 0, update: 0, replace: 0 });
+    for (const invalid of [publicPreview(server('1'), server('1')), publicPreview(old), publicPreview(server('1'), server('3')),
+        { ...value, steps: value.steps.slice(1) }, { ...value, steps: [...value.steps, value.steps[1]] },
+        { ...value, steps: [value.steps[0], publicPreview(server('3')).steps[1]] },
+        { ...value, steps: [value.steps[0], publicPreview(server('2')).steps[1]], changeSummary: { update: 1 } },
+        { ...value, changeSummary: { update: 1 } }, { ...value, changeSummary: { update: 1, replace: 2 } }]) {
+        throws(() => checkPreview(publicTarget, invalid));
+    }
+    const invalidPins: Record<string, string>[] = [{}, { image }, { image: server('2'), extra: image }, { 'beamspeak:image': server('2') }];
+    for (const images of invalidPins) {
+        throws(() => checkPreview({ ...publicTarget, images }, value));
+    }
 });
 
-test('public release requires matching verified package copy and install with unchanged commands', () => {
-    const input = { ...target, project: 'beamspeak', images: {}, packageHash: 'a'.repeat(64) };
-    const source = { hash: 'b'.repeat(64), path: '/work/server.deb' };
-    const next = { ...source, hash: input.packageHash };
-    const copy = update(input.project, 'command:remote:CopyToRemote', 'package', { source }, { source: next });
-    const install = (command: string) => update(input.project, 'command:remote:Command', 'install',
-        { update: 'install', triggers: ['id', source] }, { update: command, triggers: ['id', next] });
-    deepEqual(checkPreview(input, preview(copy, install('install'))), { create: 0, update: 2 });
-    throws(() => checkPreview(input, preview(copy)));
-    throws(() => checkPreview(input, preview(copy, install('other'))));
+test('public BeamSpeak rejects command, connection, provider, trigger and infrastructure drift', () => {
+    for (const index of [0, 1]) {
+        for (const change of [{ create: 'other' }, { update: 'other' }, { connection: { host: 'other' } },
+            { triggers: ['other', server('2')] }, { triggers: ['id', server('3')] }, { addPreviousOutputInEnv: true }]) {
+            const value = publicPreview();
+            Object.assign(value.steps[index].newState.inputs, change);
+            throws(() => checkPreview(publicTarget, value));
+        }
+        const value = publicPreview();
+        const step = value.steps[index];
+        step.newState.provider = 'other';
+        throws(() => checkPreview(publicTarget, value));
+        step.oldState.provider = 'other';
+        step.oldState.inputs.delete = step.newState.inputs.delete = 'remove';
+        throws(() => checkPreview(publicTarget, value));
+    }
+    const value = publicPreview();
+    const [prepare, install] = value.steps;
+    for (const extra of [{ replaceReasons: ['connection'] }, { diffReasons: ['provider'] }, { op: 'create-replacement' },
+        { urn: `${install.urn}-2` }, { newState: { ...install.newState, type: 'other' } },
+        { detailedDiff: {} }, { detailedDiff: { ...install.detailedDiff, 'triggers[1]': { kind: 'update' } } },
+        { detailedDiff: { ...install.detailedDiff, connection: { kind: 'update' } } }]) {
+        throws(() => checkPreview(publicTarget, { ...value, steps: [prepare, { ...install, ...extra }] }));
+    }
+    for (const op of ['create', 'update', 'replace', 'delete']) {
+        const other = { ...update('beamspeak', 'hcloud:index/server:Server'), op };
+        throws(() => checkPreview(publicTarget, { steps: [...value.steps, other],
+            changeSummary: { update: 1, replace: 1, [op]: ['update', 'replace'].includes(op) ? 2 : 1 } }));
+    }
+});
+
+test('shared clusterless profile is exclusive to public BeamSpeak with both provider tokens', () => {
+    const env = { DELIVERY_PREFIX: 'shared', DELIVERY_TARGET: 'beamspeak/prod', DELIVERY_CLUSTER: 'none',
+        PULUMI_BACKEND_URL: 's3://example', HCLOUD_TOKEN: 'test-hcloud', CLOUDFLARE_API_TOKEN: 'test-cloudflare', KUBECONFIG: 'other' };
+    const result = environment(publicTarget, {}, '/home', env);
+    deepEqual(result.KUBECONFIG, '/dev/null');
+    deepEqual(result.HCLOUD_TOKEN, env.HCLOUD_TOKEN);
+    deepEqual(result.CLOUDFLARE_API_TOKEN, env.CLOUDFLARE_API_TOKEN);
+    for (const change of [{ DELIVERY_CLUSTER: 'pantheon' }, { HCLOUD_TOKEN: '' }, { CLOUDFLARE_API_TOKEN: ' ' },
+        { PULUMI_BACKEND_URL: 'file:///other' }]) {
+        throws(() => environment(publicTarget, {}, '/home', { ...env, ...change }));
+    }
+    throws(() => environment(target, {}, '/home', { ...env, DELIVERY_TARGET: 'example/prod' }));
+    throws(() => environment({ ...publicTarget, stack: 'other' }, {}, '/home', { ...env, DELIVERY_TARGET: 'beamspeak/other' }));
+    for (const key of ['kubernetes:context', 'kubernetes:cluster', 'kubernetes:kubeconfig']) {
+        throws(() => environment(publicTarget, { config: { [key]: 'other' } }, '/home', env));
+    }
 });

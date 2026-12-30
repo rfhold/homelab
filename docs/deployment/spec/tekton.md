@@ -11,7 +11,7 @@ Keep the shared v1 interfaces available for producers during the transition. Kee
 | Codex Proxy | prod | None |
 | Faktory, Homelab MCP, Re-search, Smarthome MCP, Waltr | preview | prod |
 | Screenroom | preview | None |
-| BeamSpeak | `beamspeak-server/pantheon` | Deferred |
+| BeamSpeak | `beamspeak-server/pantheon` | `beamspeak/prod` |
 
 Use [the catalog](../../../delivery/catalog.ts) for exact producer names, repositories, platforms and stack identities.
 Require one successful push PipelineRun with a string result named `published-images`.
@@ -22,7 +22,7 @@ Only the current main commit or highest stable tag qualifies. Skip unsupported e
 
 Private BeamSpeak uses the same verified image for the accounts and server Deployments and their `backup-accounts` and `backup-server` CronJobs. Automatic releases may change only those image references. A backup job alone cannot satisfy the required workload image check.
 
-Public delivery is manual. Copy the verified multi-platform server image to GHCR under the approved source revision, preserve the index digest and verify anonymous pulls. Pin `beamspeak/prod` to that digest. Keep the legacy Debian package route disabled.
+Public BeamSpeak requires a signed, annotated stable tag on main history. Verify both the tag and commit aliases against the same dual-platform index. Copy that index to GHCR under the commit SHA only, preserve the digest and verify anonymous pulls. The full-stack preview may update `container-preflight` and replace the `install` command only for the same image digest change. Reject changes to the host, DNS, firewall, credentials or command scripts. The preflight must verify backup restore before installation.
 Keep public Hetzner state, DNS and data independent from the private LAN and Nebula server.
 
 Each release can change one pin file and deploy one stack. Check the staged path and validate the pin before pushing. Shared profiles use the existing PaC writer. Isolated profiles require a server-side path and content check.

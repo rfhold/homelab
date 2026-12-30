@@ -10,13 +10,13 @@ type Target = {
     stack: string;
     operation: 'preview' | 'up' | 'release';
     images: Record<string, string>;
-    packageHash?: string;
     approval?: string;
     commit?: string;
 };
 type Fields = Record<string, unknown>;
 const exec = promisify(execFile);
 const imagePattern = /^[a-z0-9.-]+(?::[0-9]+)?(?:\/[a-z0-9]+(?:[._-][a-z0-9]+)*)+@sha256:[0-9a-f]{64}$/;
+const publicImage = /^ghcr\.io\/rfhold\/beamspeak-server@sha256:[a-f0-9]{64}$/;
 
 class GateError extends Error {}
 
@@ -38,7 +38,11 @@ function validate(target: Target): void {
         const local = key.startsWith(`${project}:`) ? key.slice(project.length + 1) : key;
         requireSafe(/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(local) && imagePattern.test(image), 'Invalid image config');
     }
-    requireSafe(operation !== 'release' || Object.keys(images).length > 0 || project === 'beamspeak', 'Missing image pins');
+    requireSafe(operation !== 'release' || Object.keys(images).length > 0, 'Missing image pins');
+    if (project === 'beamspeak') {
+        requireSafe(stack === 'prod' && directory === 'programs/beamspeak' && isDeepStrictEqual(Object.keys(images), ['image'])
+            && publicImage.test(images.image), 'Invalid public BeamSpeak target');
+    }
 }
 
 function pin(target: Target, key: string): string | undefined {
@@ -130,69 +134,105 @@ function checkRollout(target: Target, step: Fields, seen: Set<string>): void {
     }
 }
 
-function checkPackage(step: Fields, hash: string, updates: Set<string>): void {
-    requireSafe(/^[a-f0-9]{64}$/.test(hash));
+function checkCommand(step: Fields, install: boolean, image: string): string {
     const old = fields(step.oldState), next = fields(step.newState);
-    for (const key of ['urn', 'type', 'provider', 'parent', 'protect', 'retainOnDelete', 'deletedWith', 'replaceWith']) {
+    for (const key of ['urn', 'type', 'provider', 'parent', 'protect', 'retainOnDelete', 'deletedWith', 'replaceWith',
+        'custom', 'external', 'ignoreChanges', 'replaceOnChanges', 'resourceHooks']) {
         requireSafe(isDeepStrictEqual(old[key], next[key]));
     }
-    const copy = next.type === 'command:remote:CopyToRemote';
-    requireSafe(copy || next.type === 'command:remote:Command');
-    const name = String(step.urn).split('::').pop()!;
-    requireSafe((copy ? /^package(-[23])?$/ : /^install(-[23])?$/).test(name));
-    requireSafe(next.urn === step.urn && !next.delete && !next.pendingReplacement);
-    const before = structuredClone(fields(old.inputs)), after = fields(next.inputs);
-    const asset = (inputs: Fields): Fields => copy ? fields(inputs.source) : fields((inputs.triggers as unknown[])[1]);
-    const oldAsset = asset(before), newAsset = asset(after);
-    requireSafe(newAsset.hash === hash && oldAsset.hash !== hash && typeof oldAsset.hash === 'string');
-    oldAsset.hash = hash;
-    oldAsset.path = newAsset.path;
-    requireSafe(isDeepStrictEqual(before, after));
-    updates.add(name);
+    const sorted = (items: unknown): string[] => {
+        requireSafe(Array.isArray(items) && items.every(d => typeof d === 'string'));
+        return [...items].sort();
+    };
+    const dependencies = (state: Fields): object => ({
+        resources: sorted(state.dependencies ?? []),
+        properties: Object.fromEntries(Object.entries(fields(state.propertyDependencies ?? {})).map(([key, deps]) => [key, sorted(deps)])),
+    });
+    requireSafe(isDeepStrictEqual(dependencies(old), dependencies(next)));
+    requireSafe(next.type === 'command:remote:Command' && next.urn === step.urn && !next.delete && !next.pendingReplacement
+        && (!step.provider || step.provider === next.provider));
+    const before = structuredClone(fields(old.inputs));
+    requireSafe(!('delete' in before) && typeof before.create === 'string' && before.connection);
+    const matches = [...before.create.matchAll(/^bash -s -- '([^'\n]+)' <<'BEAMSPEAK_SCRIPT'$/gm)];
+    requireSafe(matches.length === 1 && publicImage.test(matches[0][1]));
+    const previous = matches[0][1];
+    const changed = previous !== image;
+    requireSafe(step.op === (changed ? install ? 'replace' : 'update' : 'same'));
+    const command = before.create.replace(matches[0][0], `bash -s -- '${image}' <<'BEAMSPEAK_SCRIPT'`);
+    if (install) {
+        requireSafe(before.update === before.create && Array.isArray(before.triggers) && before.triggers.length === 2
+            && typeof before.triggers[0] === 'string' && before.triggers[0] && before.triggers[1] === previous);
+        before.update = command;
+        before.triggers[1] = image;
+    } else requireSafe(!('update' in before) && !('triggers' in before));
+    before.create = command;
+    requireSafe(isDeepStrictEqual(before, next.inputs));
+    requireSafe(isDeepStrictEqual(step.replaceReasons ?? [], [])
+        || (changed && install && isDeepStrictEqual(step.replaceReasons, ['triggers'])));
+    const expected: Fields = changed ? { create: 'update' } : {};
+    if (install && changed) Object.assign(expected, { update: 'update', 'triggers[1]': 'update-replace' });
+    const diff = fields(step.detailedDiff ?? {});
+    requireSafe(isDeepStrictEqual(Object.keys(diff).sort(), Object.keys(expected).sort()));
+    for (const key of Object.keys(diff)) requireSafe(fields(diff[key]).kind === expected[key]);
+    const reasons = step.diffReasons ?? [];
+    requireSafe(Array.isArray(reasons) && reasons.every(key => Object.hasOwn(expected, key === 'triggers' ? 'triggers[1]' : key)));
+    return previous;
 }
 
-export function checkPreview(target: Target, value: unknown): { create: number; update: number } {
+export function checkPreview(target: Target, value: unknown): { create: number; update: number; replace?: number } {
     validate(target);
     const preview = fields(value);
     const summary = fields(preview.changeSummary);
     const counts = { create: 0, update: 0 };
     const seen = new Set<string>();
     const prefix = `urn:pulumi:${target.stack}::${target.project}::`;
+    const publicStack = target.project === 'beamspeak';
+    const commands = new Map<string, string>();
+    let replacements = 0;
     requireSafe(!preview.maybeCorrupt && Array.isArray(preview.steps) && preview.steps.length, 'Incomplete preview');
     for (const [op, count] of Object.entries(summary)) {
-        requireSafe(['same', 'read', 'create', 'update'].includes(op) && Number.isSafeInteger(count) && Number(count) >= 0,
+        requireSafe((['same', 'read', 'create', 'update'].includes(op) || (publicStack && op === 'replace'))
+            && Number.isSafeInteger(count) && Number(count) >= 0,
             'Unsafe preview operation');
     }
     for (const entry of preview.steps) {
         const step = fields(entry);
         requireSafe(typeof step.urn === 'string' && step.urn.startsWith(prefix), 'Preview target mismatch');
+        if (publicStack) {
+            const install = step.urn === `${prefix}command:remote:Command::install`;
+            if (install || step.urn === `${prefix}command:remote:Command::container-preflight`) {
+                requireSafe(!commands.has(step.urn) && (step.op === 'same' || target.operation !== 'up'));
+                commands.set(step.urn, checkCommand(step, install, target.images.image));
+                if (step.op === 'replace') replacements++;
+                if (step.op === 'update') counts.update++;
+                continue;
+            }
+            requireSafe(step.op === 'same' || step.op === 'read', 'Unexpected public infrastructure change');
+        }
         requireSafe(!step.replaceReasons || (Array.isArray(step.replaceReasons) && !step.replaceReasons.length));
         if (step.op === 'read') continue;
         if (step.op === 'create' || step.op === 'update') counts[step.op]++;
         else requireSafe(step.op === 'same', 'Unsafe preview operation');
-        if (target.project === 'beamspeak' && target.operation !== 'preview' && step.op === 'update') {
-            requireSafe(target.operation === 'release' && target.packageHash, 'Public BeamSpeak changes require separate approval');
-            checkPackage(step, target.packageHash, seen);
-        }
-        if (target.operation === 'release' && target.project !== 'beamspeak') {
+        if (target.operation === 'release' && !publicStack) {
             requireSafe(step.op !== 'create', 'Unexpected resource creation');
             checkRollout(target, step, seen);
         }
     }
     requireSafe(counts.create === (summary.create ?? 0) && counts.update === (summary.update ?? 0), 'Incomplete preview');
+    if (publicStack) {
+        requireSafe(commands.size === 2 && new Set(commands.values()).size === 1 && replacements === (summary.replace ?? 0),
+            'Incomplete public BeamSpeak preview');
+        return { ...counts, replace: replacements };
+    }
     if (target.operation === 'release') {
         requireSafe(Object.values(target.images).every(image => seen.has(image)), 'Missing expected image in preview');
-    }
-    if (target.project === 'beamspeak' && target.operation !== 'preview') {
-        requireSafe(!counts.create && counts.update === seen.size, 'Public BeamSpeak changes require separate approval');
-        for (const name of seen) requireSafe(seen.has(name.startsWith('install') ? name.replace('install', 'package') : name.replace('package', 'install')));
     }
     return counts;
 }
 
 export function reviewPreview(value: unknown, profile: unknown): { approval: string; changes: object[] } {
     const steps = fields(value).steps as Fields[];
-    const updates = steps.filter(s => s.op === 'create' || s.op === 'update').sort((a, b) => String(a.urn).localeCompare(String(b.urn)));
+    const updates = steps.filter(s => s.op === 'create' || s.op === 'update' || s.op === 'replace').sort((a, b) => String(a.urn).localeCompare(String(b.urn)));
     const changes = updates.map(s => ({ operation: s.op, resource: String(s.urn).replace(/[^a-zA-Z0-9_.:/-]/g, '_').slice(0, 300),
         fields: Object.keys(fields(s.detailedDiff ?? {})).map(k => k.split(/[.[]/)[0].replace(/[^a-zA-Z0-9_-]/g, '_')).sort() }));
     const normalized = JSON.stringify([profile, updates.map(s => [s.op, s.urn, s.oldState && fields(s.oldState).inputs, fields(s.newState).inputs, s.detailedDiff])],
@@ -239,11 +279,12 @@ export function checkCluster(kube: Fields, primary: string, server: string, addi
     }
 }
 
-function environment(target: Target, config: Fields, home: string): NodeJS.ProcessEnv {
-    const e = process.env;
+export function environment(target: Target, config: Fields, home: string, e: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
     const shared = Boolean(e.DELIVERY_PREFIX);
+    const publicStack = target.project === 'beamspeak' && target.stack === 'prod';
     requireSafe(e.DELIVERY_TARGET === `${target.project}/${target.stack}` && e.PULUMI_BACKEND_URL && e.DELIVERY_CLUSTER &&
-        (shared ? e.PULUMI_BACKEND_URL.startsWith('s3://') && e.DELIVERY_CLUSTER === 'pantheon' : e.PULUMI_BACKEND_URL === e.DELIVERY_BACKEND_URL), 'Missing or mismatched Pulumi profile');
+        (shared ? e.PULUMI_BACKEND_URL.startsWith('s3://') && e.DELIVERY_CLUSTER === (publicStack ? 'none' : 'pantheon')
+            : e.PULUMI_BACKEND_URL === e.DELIVERY_BACKEND_URL), 'Missing or mismatched Pulumi profile');
     const env: NodeJS.ProcessEnv = { PATH: e.PATH, HOME: home, PULUMI_HOME: `${home}/.pulumi`,
         PULUMI_SKIP_UPDATE_CHECK: 'true', KUBECONFIG: '/dev/null' };
     for (const name of ['PULUMI_BACKEND_URL', 'PULUMI_CONFIG_PASSPHRASE', 'PULUMI_ACCESS_TOKEN', 'AWS_ACCESS_KEY_ID',
@@ -263,10 +304,10 @@ function environment(target: Target, config: Fields, home: string): NodeJS.Proce
         requireSafe(!Object.keys(additional).length || ['homelab-mcp', 'tekton'].includes(target.project));
         if (shared) requireSafe(settings['kubernetes:context'] === e.DELIVERY_CLUSTER, 'Missing shared cluster context');
         else checkCluster(yaml(env.KUBECONFIG), e.DELIVERY_CLUSTER, e.DELIVERY_CLUSTER_SERVER ?? '', additional, settings['kubernetes:context']);
-    } else requireSafe(!Object.keys(target.images).length && !('kubernetes:context' in settings), 'Missing cluster profile');
+    } else requireSafe((publicStack || !Object.keys(target.images).length) && !('kubernetes:context' in settings), 'Missing cluster profile');
     if (target.project === 'beamspeak') {
-        requireSafe(e.DELIVERY_CLUSTER === 'none' && e.BEAMSPEAK_PACKAGE_FILE, 'Missing public package profile');
-        env.BEAMSPEAK_PACKAGE_FILE = e.BEAMSPEAK_PACKAGE_FILE;
+        requireSafe(publicStack && e.DELIVERY_CLUSTER === 'none' && e.HCLOUD_TOKEN?.trim() && e.CLOUDFLARE_API_TOKEN?.trim(),
+            'Missing public BeamSpeak profile');
     }
     if (['artifacts', 're-search'].includes(target.project)) {
         const credentials = readSessionFile(`/session/${target.project}-${target.stack}.creds`, 16384);
@@ -319,7 +360,7 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         }
         const counts = checkPreview(input, result);
         if (operation !== 'release') {
-            const review = reviewPreview(result, [project, stack, input.commit, images, input.packageHash, yaml(config),
+            const review = reviewPreview(result, [project, stack, input.commit, images, yaml(config),
                 env.PULUMI_BACKEND_URL, process.env.DELIVERY_CLUSTER, process.env.DELIVERY_CLUSTER_SERVER,
                 process.env.DELIVERY_ADDITIONAL_CONTEXTS, process.env.SERVICE_ACCOUNT, process.env.DELIVERY_PROFILE_ID]);
             console.log(JSON.stringify(review));

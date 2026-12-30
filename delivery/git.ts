@@ -20,6 +20,10 @@ export function remote(repo: string): Map<string, string> {
     return refs;
 }
 
+export function checkBeamSpeakTag(ref: string, object: string): void {
+    if (!sha.test(object) || git('ls-remote', '--refs', `${origin}beamspeak.git`, ref) !== `${object}\t${ref}`) throw Error('BeamSpeak tag changed');
+}
+
 export function head(): string {
     const revision = remote('homelab').get('refs/heads/main');
     if (!revision) throw Error('Missing Homelab main');

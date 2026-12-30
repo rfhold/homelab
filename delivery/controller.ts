@@ -66,29 +66,41 @@ export function eligible(data: Record<string, string>, job: Pick<Job, 'operation
 const prefix = process.env.DELIVERY_PREFIX ?? '';
 const config = (name: string): string => `/api/v1/namespaces/${read('namespace')}/configmaps/${prefix}${name}`;
 
-export async function locked(job: Job, action: () => Promise<void>): Promise<void> {
+export async function locked(job: Job, action: () => Promise<void>, stage: 'single' | 'verify' | 'resume' = 'single'): Promise<void> {
     const path = config('delivery-state');
     const state = await api(path);
     const owner = process.env.RUN_UID;
-    if (!owner || state.data.owner) throw Error('Stack locked');
+    if (!owner || (stage !== 'single' && (job.operation !== 'release' || job.target !== 'beamspeak/prod'))) throw Error('Invalid lock owner');
     const attempt = `${job.operation}-attempt`;
-    if (!eligible(state.data, job)) return;
+    if (stage === 'resume') {
+        if (state.data.owner !== owner || state.data[attempt] !== job.id) throw Error('Release lock lost');
+    } else {
+        if (state.data.owner) throw Error('Stack locked');
+        if (!eligible(state.data, job)) return;
+    }
     if (job.operation !== 'release') {
         const value = (await api(config(job.operation))).data?.request;
         if (manual(value, job.target, job.operation, job.revision).approval !== job.approval) throw Error('Wrong approval');
         if (fingerprint(value) !== job.id) throw Error('Superseded request');
     }
     state.data.owner = owner;
-    if (job.operation === 'release') state.data.failures = String(state.data[attempt] === job.id ? Number(state.data.failures) + 1 : 1);
+    if (job.operation === 'release' && stage !== 'resume') state.data.failures = String(state.data[attempt] === job.id ? Number(state.data.failures) + 1 : 1);
     state.data[attempt] = job.id;
-    const claimed = await api(path, 'PUT', state);
+    const claimed = stage === 'resume' ? state : await api(path, 'PUT', state);
+    let handoff = false;
     try {
         await action();
+        if (stage === 'verify') {
+            handoff = true;
+            return;
+        }
         claimed.data[job.operation] = job.id;
         claimed.data[attempt] = '';
     } finally {
-        claimed.data.owner = '';
-        await api(path, 'PUT', claimed);
+        if (!handoff) {
+            claimed.data.owner = '';
+            await api(path, 'PUT', claimed);
+        }
     }
 }
 

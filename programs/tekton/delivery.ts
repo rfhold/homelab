@@ -30,6 +30,7 @@ export function resources(profile: Profile): object[] {
     const nats = ['artifacts', 're-search'].includes(project);
     const id = `delivery-${project}-${stack.replaceAll('.', '-')}`;
     const shared = profile.shared === true;
+    const hetzner = target === 'beamspeak/prod';
     const namespace = shared ? 'pipelines-as-code' : id;
     const nameFor = (name: string) => shared ? `${id}-${name}` : name;
     const existing = shared && (admin || nats);
@@ -38,7 +39,8 @@ export function resources(profile: Profile): object[] {
     if (held || !operations.includes('preview') || new Set(operations).size !== operations.length ||
         operations.some(o => !['preview', 'up', 'release'].includes(o)) || (automatic && (!route || !operations.includes('up'))) ||
         !/^cr\.holdenitdown\.net\/rfhold\/general-ci@sha256:[0-9a-f]{64}$/.test(image) ||
-        (shared ? cluster !== 'pantheon' : !/^s3:\/\/[a-z0-9.-]+(?:[/?][^\s@]*)?$/.test(backend ?? '') || !cluster || (cluster !== 'none' && !server?.startsWith('https://'))) ||
+        (hetzner && !shared) ||
+        (shared ? cluster !== (hetzner ? 'none' : 'pantheon') : !/^s3:\/\/[a-z0-9.-]+(?:[/?][^\s@]*)?$/.test(backend ?? '') || !cluster || (cluster !== 'none' && !server?.startsWith('https://'))) ||
         (route && cluster !== (project === 'beamspeak' ? 'none' : 'pantheon')) ||
         (['pantheon', 'romulus'].includes(stack) && stack !== cluster)) throw Error(`Invalid profile for ${target}`);
     const metadata = (name: string) => ({ name: nameFor(name), namespace });
@@ -90,7 +92,10 @@ export function resources(profile: Profile): object[] {
                 { downwardAPI: { items: [{ path: 'namespace', fieldRef: { fieldPath: 'metadata.namespace' } }] } },
             ] } }] : []),
             { name: 'checkout', emptyDir: {} }, { name: 'code', configMap: { name: nameFor('controller') } },
-            { name: 'profile', secret: { secretName: shared ? 'tekton-cluster-kubeconfig' : 'profile' } }, { name: 'session', emptyDir: { medium: 'Memory' } },
+            ...(hetzner ? [] : [{ name: 'profile', secret: { secretName: shared ? 'tekton-cluster-kubeconfig' : 'profile' } }]),
+            { name: 'session', emptyDir: { medium: 'Memory' } },
+            ...(hetzner && release ? [{ name: 'signers', secret: { secretName: 'release-trusted-signers' } },
+                { name: 'ghcr', secret: { secretName: 'delivery-beamspeak-prod-ghcr', defaultMode: 0o400 } }] : []),
             ...(release ? [{ name: 'writer', secret: { secretName: shared ? 'git-pac-token' : 'pin-writer', defaultMode: 0o400 } }] : []),
             ...(admin ? [{ name: 'openbao-ci-jwt', ...jwt(login) }, { name: 'openbao-ci-session', emptyDir: { medium: 'Memory' } }] : []),
             ...(nats ? [{ name: 'identity', ...jwt(shared ? 'openbao-nats-v1' : namespace) },
@@ -112,7 +117,37 @@ exec bun /code/prepare.ts
         if (nats) steps.push({ name: 'nats', image, command: ['bun', '/code/nats.ts'], env, volumeMounts: [session,
             { name: 'identity', mountPath: '/identity', readOnly: true }, { name: 'code', mountPath: '/code', readOnly: true },
             { name: 'nats', mountPath: '/profile', readOnly: true }] });
-        const secrets = shared ? ['pulumi-credentials', 'authentik-credentials', ...project === 'homelab-mcp' ? ['grafana-credentials'] : []] : ['credentials'];
+        if (hetzner && release) steps.push({
+            name: 'verify-release', image, env: [...env, { name: 'JOB', value: '$(params.job)' },
+                { name: 'RUN_UID', valueFrom: { fieldRef: { fieldPath: 'metadata.uid' } } }],
+            workingDir: '/work/source', command: ['bun', 'delivery/beamspeak.ts'],
+            volumeMounts: [checkout, { name: 'signers', mountPath: '/signers', readOnly: true }],
+        }, {
+            name: 'publish-ghcr', onError: 'continue', image: 'quay.io/skopeo/stable@sha256:47853bb9fb24202af9110531ebd6e43c5f97701254ca290596640290d17942f4',
+            volumeMounts: [checkout, { name: 'ghcr', mountPath: '/ghcr', readOnly: true }],
+            script: `#!/bin/sh
+set -eu
+umask 077
+revision=$(cat /work/revision)
+digest=$(cat /work/digest)
+auth=$(mktemp -d)
+trap 'rm -rf "$auth"' EXIT
+skopeo login --authfile "$auth/config.json" --username rfhold --password-stdin ghcr.io </ghcr/GHCR_TOKEN
+repo=ghcr.io/rfhold/beamspeak-server
+if skopeo inspect --authfile "$auth/config.json" --raw "docker://$repo:$revision" > "$auth/current" 2>"$auth/error"; then
+  test "sha256:$(sha256sum "$auth/current" | cut -d' ' -f1)" = "$digest" || { echo "GHCR SHA conflict" >&2; exit 1; }
+else
+  grep -qi 'manifest unknown' "$auth/error" || { cat "$auth/error" >&2; exit 1; }
+  skopeo copy --all --preserve-digests --dest-authfile "$auth/config.json" --src-no-creds "docker://cr.holdenitdown.net/rfhold/beamspeak-server@$digest" "docker://$repo:$revision"
+fi
+skopeo inspect --no-creds --raw "docker://$repo:$revision" > "$auth/index"
+test "sha256:$(sha256sum "$auth/index" | cut -d' ' -f1)" = "$digest"
+skopeo copy --src-no-creds --all --preserve-digests "docker://$repo@$digest" "oci:$auth/check:verified"
+printf %s "$digest" >/work/promoted
+`,
+        });
+        const secrets = hetzner ? ['pulumi-credentials', 'delivery-beamspeak-prod-cloudflare', 'delivery-beamspeak-prod-hcloud']
+            : shared ? ['pulumi-credentials', 'authentik-credentials', ...project === 'homelab-mcp' ? ['grafana-credentials'] : []] : ['credentials'];
         steps.push({ name: 'execute', image, envFrom: secrets.map(name => ({ secretRef: { name } })), env: [
             ...env, { name: 'OPERATION', value: operation }, { name: 'JOB', value: '$(params.job)' },
             { name: 'DELIVERY_TARGET', value: target }, { name: 'DELIVERY_CLUSTER', value: cluster },
@@ -120,7 +155,7 @@ exec bun /code/prepare.ts
             { name: 'DELIVERY_CLUSTER_SERVER', value: server ?? '' }, { name: 'DELIVERY_BACKEND_URL', value: backend },
             { name: 'RUN_UID', valueFrom: { fieldRef: { fieldPath: 'metadata.uid' } } },
             { name: 'SERVICE_ACCOUNT', valueFrom: { fieldRef: { fieldPath: 'spec.serviceAccountName' } } },
-        ], volumeMounts: [checkout, session, { name: 'profile', mountPath: '/profile', readOnly: true },
+        ], volumeMounts: [checkout, session, ...(hetzner ? [] : [{ name: 'profile', mountPath: '/profile', readOnly: true }]),
             ...(existing ? [{ name: 'api', mountPath: '/var/run/secrets/delivery-api', readOnly: true }] : []),
             ...(release ? [{ name: 'writer', mountPath: '/writer', readOnly: true }] : []),
             ...(admin ? [{ name: 'openbao-ci-session', mountPath: '/var/run/secrets/openbao-ci/session' }] : [])],

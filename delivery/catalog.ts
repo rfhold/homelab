@@ -42,6 +42,7 @@ export const routes: Route[] = [
         indexOperatorImage: ['screenroom-index-operator', 'dual'], webImage: ['screenroom-web', 'dual'],
     } },
     { repo: 'beamspeak', event: 'main', target: 'beamspeak-server/pantheon', pipeline: 'beamspeak-server', artifacts: single('beamspeak-server') },
+    { repo: 'beamspeak', event: 'tag', target: 'beamspeak/prod', pipeline: 'beamspeak-release', artifacts: single('beamspeak-server') },
 ];
 
 const targets = new Set([
@@ -52,7 +53,7 @@ const targets = new Set([
     ...'authentik bitwarden dav forgejo kiwix meilisearch rss searxng sourcebot tplink-omada trmnl'.split(' ').map(p => `${p}/romulus`),
     ...'backup cloudnative-pg dns ingress monitoring nebula-peer object-storage reloader storage'.split(' ').flatMap(p => [`${p}/romulus`, `${p}/pantheon`]),
     ...'agent-gateway akvorado beamspeak-backup buildkit container-registry firecrawl grafana-alerts grafana-dashboards grafana-recording-rules grafana immich nats nvidia-runtime nvr openbao package-mirrors strimzi tekton'.split(' ').map(p => `${p}/pantheon`),
-    'backup/jupiter', 'monitoring/jupiter', 'beamspeak/prod',
+    'backup/jupiter', 'monitoring/jupiter',
 ]);
 
 export function resolveTarget(target: string) {
@@ -60,7 +61,7 @@ export function resolveTarget(target: string) {
     const [project, stack] = target.split('/');
     const directory = `programs/${project}`;
     const route = routes.find(r => r.target === target);
-    const held = stack === 'jupiter' || target === 'tekton/pantheon' || target === 'beamspeak/prod';
+    const held = stack === 'jupiter' || target === 'tekton/pantheon';
     return { project, stack, directory, route, held };
 }
 
@@ -95,9 +96,19 @@ export function compareTags(left: string, right: string): number {
     return 0;
 }
 
+export function publicBaseline(route: Route, pins: Pins): boolean {
+    return route.target === 'beamspeak/prod' && pins.ref === main &&
+        pins.revision === '8010b7fa56a78dfa0e8ed89966254470dd0a7b54' &&
+        pins.images?.image === `${registry}beamspeak-server@sha256:2e4fe7f4d754a613ec9b518792eb564ae0dc4a8ba2341164bfa62b7fa7bb208d`;
+}
+
 export function changed(route: Route, current: Pins, next: Pins): boolean {
-    validatePins(route, current);
     validatePins(route, next);
+    if (publicBaseline(route, current)) {
+        validatePins(resolveTarget('beamspeak-server/pantheon').route!, current);
+        return true;
+    }
+    validatePins(route, current);
     if (route.event === 'tag' && compareTags(next.ref, current.ref) < 0) throw Error('Stale version');
     if (current.ref !== next.ref) return true;
     if (current.revision !== next.revision) {
