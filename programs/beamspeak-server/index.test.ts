@@ -71,6 +71,8 @@ test("private BeamSpeak requires explicit access and isolated stores", async () 
     }]);
     assert.equal(get("NetworkPolicy", role).spec.ingress[0].ports[0].port, 8000);
   }
+  assert.equal(get("Service", "server").spec.ports[0].appProtocol, "kubernetes.io/ws");
+  assert.equal(get("Service", "accounts").spec.ports[0].appProtocol, undefined);
   const media = get("Service", "media").spec;
   assert.equal(media.allocateLoadBalancerNodePorts, false);
   assert.deepEqual(media.loadBalancerSourceRanges, [config.lanCidr, config.nebulaSourceCidr]);

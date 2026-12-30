@@ -4,7 +4,7 @@ config:
   beamspeak-server:accountsStorage: 2Gi
   beamspeak-server:attachments: persistent
   beamspeak-server:caddyImage: docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
-  beamspeak-server:enrollmentOnly: "true"
+  beamspeak-server:enrollmentOnly: "false"
   beamspeak-server:gatewayLabels:
     app.kubernetes.io/name: default-gateway
   beamspeak-server:lanCidr: 172.16.0.0/16
@@ -16,3 +16,5 @@ config:
   beamspeak-server:storageClass: database
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
+  beamspeak-server:owner:
+    secure: v1:koGZH3kKUfe1gLcv:PI/Xs6nO/wlseYWeGbFdS9Be3IJ0TCA4qmdVAaE1CvASMLFuS4qgta25tTuuFZJTbcN2HBDxqa7jTbJmVsmwuSRyg21DoTrqBto8PqmOtyw=

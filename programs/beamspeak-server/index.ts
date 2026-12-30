@@ -135,7 +135,7 @@ for (const role of ["accounts", "server"] as const) {
     },
   }, { dependsOn: [policy] });
   const service = new k8s.core.v1.Service(role, {
-    metadata, spec: { selector: labels, ports: [{ name: "http", port: 8000 }] },
+    metadata, spec: { selector: labels, ports: [{ name: "http", port: 8000, ...(server && { appProtocol: "kubernetes.io/ws" }) }] },
   });
   new k8s.apiextensions.CustomResource(role, {
     apiVersion: "gateway.networking.k8s.io/v1", kind: "HTTPRoute", metadata,
