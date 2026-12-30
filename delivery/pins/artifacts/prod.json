@@ -1,9 +1,9 @@
 {
-  "revision": "aaa7850d2c0afe30d6196b82bd8467680098964f",
+  "revision": "59767e9b1c92f8e3ac6ac9df8b4f48bf7c0620fe",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/artifacts@sha256:7f937936c2fc71cfa1cf8a43473b60d44b5e285b352b918a5121b977bf8af6d5",
-    "workerImage": "cr.holdenitdown.net/rfhold/artifacts-worker@sha256:6276132e568ee0d90022b3a829806cedb645929f2bf5ec58d899e414ccb44fbd",
-    "postgresImage": "cr.holdenitdown.net/rfhold/artifacts-postgres@sha256:b1af12dfa144843b774a1a93d77973af1651c2a71680be6eff2c71547be24112"
+    "image": "cr.holdenitdown.net/rfhold/artifacts@sha256:1dfc2f6f76bdd62ece024dba528b9429c3c759190bdc3d6f12fc6374fe9c6576",
+    "workerImage": "cr.holdenitdown.net/rfhold/artifacts-worker@sha256:9f56855ef25e14e5f954a0f8dbac3cce668fde9f2e28399d8c8a4c328d95d345",
+    "postgresImage": "cr.holdenitdown.net/rfhold/artifacts-postgres@sha256:e4d05005aa152a7d1f0fb6d7305e659b3ff546273668a8ed6defcd032cd4b54b"
   }
 }
