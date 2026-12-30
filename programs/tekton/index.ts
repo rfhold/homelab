@@ -37,6 +37,7 @@ interface IngressConfig {
 interface GitConfig {
   host: string;
   repositories?: string[];
+  retiredRepositories?: string[];
 }
 
 interface GlobalParamsConfig {
@@ -202,6 +203,7 @@ const tekton = new Tekton("tekton", {
       host: gitConfig.host,
       token: gitToken,
       repositories: gitConfig.repositories,
+      retiredRepositories: gitConfig.retiredRepositories,
     },
     globalParams: globalParams,
     kuriAndroidSigningCertSha256,

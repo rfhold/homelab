@@ -11,6 +11,8 @@ The ordinary [main workflow](../../.tekton/push-main.yaml) does not deploy pin c
 
 The [catalog](../../delivery/catalog.ts) includes manual infrastructure targets, the media submodule and the three Whispers projects.
 It excludes Screenroom production, Inbox, retired servers and unowned historical records. Codex Proxy uses only `codex-proxy/prod`. Legacy Jupiter stacks and Tekton administration remain on hold.
+
+Inbox retains its repository registration for NATS. `retiredRepositories` removes incoming hooks and loads pipeline definitions from the default branch, where Inbox has no workflows. This prevents old tagged definitions from deploying either environment. Keep both Inbox stacks for recovery.
 The optional [dot CronJob](../../programs/tekton/dot-plugin-scheduler.yaml) suppresses the webhook response. It retains the hourly schedule.
 See [app delivery operations](operations/app-delivery.md) for prerequisites and recovery.
 

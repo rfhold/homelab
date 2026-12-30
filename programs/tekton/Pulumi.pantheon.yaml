@@ -117,6 +117,7 @@ config:
       enabled: true
       secretName: tekton-pac-tls
   tekton:git:
+    retiredRepositories: [rfhold/inbox]
     host: git.holdenitdown.net
     repositories:
       - rfhold/homelab

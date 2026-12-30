@@ -52,6 +52,7 @@ export interface TektonArgs extends WorkloadLabelArgs {
       host: string;
       token: pulumi.Input<string>;
       repositories?: string[];
+      retiredRepositories?: string[];
     };
     globalParams?: {
       buildkitAmd64Addr: string;
@@ -555,6 +556,7 @@ export class Tekton extends pulumi.ComponentResource {
 
     const repos = git.repositories ?? [];
     for (const repoPath of repos) {
+      const retired = git.retiredRepositories?.includes(repoPath);
       const repoName = repoPath.replace(/\//g, "-").toLowerCase();
       const repositoryParams = [...globalRepositoryParams];
       if (androidSigningCertSha256ByRepository && Object.prototype.hasOwnProperty.call(androidSigningCertSha256ByRepository, repoPath)) {
@@ -593,7 +595,8 @@ export class Tekton extends pulumi.ComponentResource {
                 },
               },
               params: repositoryParams.length > 0 ? repositoryParams : undefined,
-              incoming: [
+              ...(retired && { settings: { pipelinerun_provenance: "default_branch" } }),
+              incoming: retired ? [] : [
                 {
                   targets: ["main"],
                   secret: {
