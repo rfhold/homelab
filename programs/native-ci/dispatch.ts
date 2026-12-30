@@ -30,7 +30,10 @@ export function releaseRun(line: string): { metadata: { name: string; annotation
             params: apple ? identity : [job, { name: "revision", value: revision }] }] : []),
           ...(platform === "ios" ? [] : [{ name: "publish", timeout: "45m", taskRef: { name: publish },
             params: [...identity, { name: "signed", value: android || apple ? "$(tasks.sign.results.sha256)" : "" },
-              { name: "mode", value: "publish" }] }])],
+              { name: "mode", value: "publish" }] }]),
+          ...(android || platform === "ios" ? [{ name: "catalog", timeout: "5m", taskRef: { name: "catalog-ingest" },
+            runAfter: [android ? "publish" : "sign"],
+            params: [...identity, { name: "signed", value: "$(tasks.sign.results.sha256)" }] }] : [])],
       },
     },
   };

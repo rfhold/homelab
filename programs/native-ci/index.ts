@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import * as vault from "@pulumi/vault";
 import { readFileSync } from "node:fs";
+import { registry } from "./catalog/store";
 import { parse } from "yaml";
 import { getStackOutput } from "../../src/adapters/stack-reference";
 import type { NatsPipelineCredential } from "../../src/nats-accounts";
@@ -237,3 +238,57 @@ new k8s.apiextensions.CustomResource("native-publish", {
     }],
   },
 }, { dependsOn: publishRole });
+
+const catalog = "app-catalog";
+const catalogMeta = { name: catalog, namespace };
+const catalogLabels = { app: catalog };
+const catalogFiles = ["ingest.ts", "store.ts", "types.ts", "serve.ts", "obtainium.ts", "page.ts"];
+const catalogCode = new k8s.core.v1.ConfigMap(catalog, {
+  metadata: { namespace },
+  data: Object.fromEntries(catalogFiles.map(file => [file, readFileSync(`${__dirname}/catalog/${file}`, "utf8")])),
+  binaryData: Object.fromEntries(registry.map(({ id }) => [`${id}.png`, readFileSync(`${__dirname}/catalog/${id}.png`, "base64")])),
+});
+const catalogClaim = new k8s.core.v1.PersistentVolumeClaim(catalog, {
+  metadata: catalogMeta, spec: {
+    storageClassName: "shared-fs", accessModes: ["ReadWriteMany"], resources: { requests: { storage: "10Gi" } },
+  },
+}, { protect: true });
+const catalogVolumes = [
+  { name: "catalog", persistentVolumeClaim: { claimName: catalogClaim.metadata.name } },
+  { name: "code", configMap: { name: catalogCode.metadata.name } },
+];
+const catalogMount = { name: "catalog", mountPath: "/catalog" };
+new k8s.apps.v1.Deployment(catalog, {
+  metadata: { ...catalogMeta, labels: catalogLabels }, spec: { replicas: 1, selector: { matchLabels: catalogLabels },
+    template: { metadata: { labels: catalogLabels }, spec: {
+      automountServiceAccountToken: false, securityContext, volumes: catalogVolumes,
+      containers: [{ name: "web", image: ciImage, command: ["bun", "/code/serve.ts"], securityContext: secure,
+        volumeMounts: [codeMount, { ...catalogMount, readOnly: true }], ports: [{ containerPort: 8080 }],
+        readinessProbe: { httpGet: { path: "/health", port: 8080 } },
+        resources: { requests: { cpu: "10m", memory: "32Mi" }, limits: { memory: "192Mi" } },
+      }],
+    } },
+  },
+});
+const catalogService = new k8s.core.v1.Service(catalog, {
+  metadata: catalogMeta, spec: { selector: catalogLabels, ports: [{ port: 8080 }] },
+});
+new k8s.apiextensions.CustomResource(catalog, {
+  apiVersion: "gateway.networking.k8s.io/v1", kind: "HTTPRoute", metadata: catalogMeta,
+  spec: { parentRefs: [{ namespace: "ingress", name: "default-gateway", sectionName: "https-0", port: 443 }],
+    hostnames: ["install.holdenitdown.net"], rules: [{
+      matches: [{ path: { type: "PathPrefix", value: "/" } }], timeouts: { request: "900s" },
+      backendRefs: [{ name: catalogService.metadata.name, port: 8080 }],
+    }] },
+});
+new k8s.apiextensions.CustomResource("catalog-ingest", {
+  apiVersion: "tekton.dev/v1", kind: "Task", metadata: { namespace, name: "catalog-ingest" },
+  spec: {
+    params: [...signingParams, { name: "signed", type: "string" }], volumes: [...catalogVolumes, artifacts],
+    steps: [{ name: "ingest", image: ciImage, command: ["bun", "/code/ingest.ts"],
+      env: [...signingEnv, { name: "SIGNED", value: "$(params.signed)" }],
+      securityContext: { ...secure, runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true },
+      volumeMounts: [codeMount, catalogMount, { ...mount, readOnly: true }],
+    }],
+  },
+});

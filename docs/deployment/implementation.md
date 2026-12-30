@@ -30,6 +30,10 @@ The [Mac signing service](../../deploys/native-ci/net.holdenitdown.apple-signer.
 
 The [publisher](../../programs/native-ci/publish.sh) checks the manifest and signed digest where applicable. It reads the shared Forgejo release credential through its own OpenBao role. Each platform appends files and checksums to `release/vX.Y.Z-rc.N` at a single commit. Debian uses `trixie-rc/main`, Arch uses `beamspeak-rc`, and the macOS generic package feeds `rfhold/homebrew-tap` cask `beamspeak-rc`. Serialize retries for each platform. Never move an RC tag or overwrite a conflicting package. If an Apple submission has no saved ID, reconcile with Apple before retrying.
 
+The [private app catalog](../../programs/native-ci/catalog/serve.ts) serves `https://install.holdenitdown.net` on Pantheon's default gateway. Anyone with network access can download an IPA, including its embedded device identifiers. Use Safari on a provisioned device. On Android, open the Obtainium link or import the JSON file. The config follows Forgejo releases, including prereleases.
+
+The [ingestion Task](../../programs/native-ci/catalog/ingest.ts) checks the signed digest after iOS signing or Android publication, then retains the five newest versions per app and platform. Only iOS binaries and release metadata go to the protected catalog volume. The web pod mounts it read-only and has no signing credentials. To onboard an app, add its identity and Forgejo APK pattern to the [registry](../../programs/native-ci/catalog/store.ts), add its PNG icon, and connect its verified signing pipeline to `catalog-ingest`. Supply the original job ID, platform, revision, RC version and signer's SHA-256 result. Retry from the same job before CI staging expires.
+
 ## Image Classes
 
 | Class | Tracked source | Publishing path |

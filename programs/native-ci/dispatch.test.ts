@@ -8,14 +8,16 @@ for (const platform of ["ios", "macos", "android", "arch", "debian", "windows"])
   test(`BeamSpeak ${platform} release boundary`, () => {
     const run = releaseRun(`${revision} v0.1.0-rc.8-${platform}`);
     const { pipelineSpec, taskRunSpecs } = run.spec as {
-      pipelineSpec: { tasks: { name: string; taskRef: { name: string }; params: { name: string; value: string }[] }[] };
+      pipelineSpec: { tasks: { name: string; runAfter?: string[]; taskRef: { name: string }; params: { name: string; value: string }[] }[] };
       taskRunSpecs: { pipelineTaskName: string; serviceAccountName: string }[];
     };
     const tasks = pipelineSpec.tasks;
     expect(tasks[0].taskRef.name).toBe("native-build");
     expect(taskRunSpecs.some(t => t.pipelineTaskName === "build")).toBe(false);
     const signed = ["ios", "macos", "android"].includes(platform);
-    expect(tasks.map(t => t.name)).toEqual(["build", ...(signed ? ["sign"] : []), ...(platform === "ios" ? [] : ["publish"])]);
+    const mobile = platform === "ios" || platform === "android";
+    expect(tasks.map(t => t.name)).toEqual(["build", ...(signed ? ["sign"] : []), ...(platform === "ios" ? [] : ["publish"]), ...(mobile ? ["catalog"] : [])]);
+    if (mobile) expect(tasks.at(-1)?.runAfter).toEqual([platform === "ios" ? "sign" : "publish"]);
     if (platform === "ios") {
       expect(JSON.stringify(run)).not.toContain("publish");
     } else {
