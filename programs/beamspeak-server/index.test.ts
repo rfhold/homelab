@@ -6,7 +6,6 @@ import { settings } from "./config";
 const project = "beamspeak-server";
 const config = {
   image: `cr.holdenitdown.net/rfhold/beamspeak-server@sha256:${"a".repeat(64)}`,
-  caddyImage: `caddy@sha256:${"b".repeat(64)}`,
   mediaAddress: "172.16.3.244", lanCidr: "172.16.3.0/24", nebulaSourceCidr: "10.2.3.4/32",
   serverListener: "https-0", accountsListener: "https-accounts", gatewayLabels: '{"gateway":"default"}',
   attachments: "disabled", membership: "invite-only", storageClass: "test", serverStorage: "5Gi",
@@ -62,26 +61,37 @@ test("private BeamSpeak requires explicit access and isolated stores", async () 
     assert.equal(pod.volumes[0].persistentVolumeClaim.claimName, role);
     assert.equal(pod.volumes[1].secret.secretName, role);
     assert.equal(pod.containers[0].image, config.image);
-    assert.equal(pod.containers[0].env[0].name, "BEAMSPEAK_STORE_KEY");
-    assert.equal(pod.containers[1].volumeMounts.length, 1);
+    assert.equal(pod.containers[0].env[0].valueFrom.fieldRef.fieldPath, "status.podIP");
+    assert.equal(pod.containers[0].env[1].name, "BEAMSPEAK_STORE_KEY");
+    assert.equal(pod.containers.length, 1);
+    assert.equal(pod.volumes.length, 2);
+    assert.equal(pod.containers[0].readinessProbe.httpGet.port, role === "accounts" ? 8070 : 8091);
     assert.equal(get("Secret", role).immutable, true);
     assert.deepEqual(get("HTTPRoute", role).spec.parentRefs, [{
       namespace: "ingress", name: "default-gateway", port: 443,
       sectionName: role === "accounts" ? config.accountsListener : config.serverListener,
     }]);
-    assert.equal(get("NetworkPolicy", role).spec.ingress[0].ports[0].port, 8000);
+    const ports = role === "accounts" ? [8070] : [8090, 8091];
+    assert.deepEqual(get("NetworkPolicy", role).spec.ingress[0].ports.map((p: {port: number}) => p.port), ports);
+    assert.deepEqual(get("HTTPRoute", role).spec.rules.map((r: pulumi.Inputs) => r.backendRefs[0].port), ports);
   }
   assert.equal(get("Service", "server").spec.ports[0].appProtocol, "kubernetes.io/ws");
+  const [socket, web] = get("HTTPRoute", "server").spec.rules;
+  assert.deepEqual(socket.matches[0].headers, [{ type: "Exact", name: "Upgrade", value: "websocket" }]);
+  assert.deepEqual(socket.matches.slice(1).map((match: pulumi.Inputs) => match.path.value),
+    ["/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"]);
+  assert.deepEqual(web.filters[0].responseHeaderModifier.set, [{ name: "Cache-Control", value: "no-cache" }]);
+  assert.equal(resources.filter(resource => resource.type.endsWith(":ConfigMap")).length, 0);
   assert.equal(get("Service", "accounts").spec.ports[0].appProtocol, undefined);
   const media = get("Service", "media").spec;
   assert.equal(media.allocateLoadBalancerNodePorts, false);
   assert.deepEqual(media.loadBalancerSourceRanges, [config.lanCidr, config.nebulaSourceCidr]);
   assert.deepEqual(media.ports.map((p: { name: string }) => p.name), ["tcp-8080", "udp-8080", "tcp-8081", "udp-8081", "tcp-8082", "udp-8082"]);
   const server = get("Deployment", "server").spec.template.spec.containers[0];
-  assert.ok(server.args.includes("127.0.0.1:8090") && server.args.includes("--members"));
+  assert.ok(server.args.includes("$(BEAMSPEAK_TLS_GATEWAY_POD_IP):8090") && server.args.includes("--members"));
   assert.ok(server.args.includes(`--voice-address=${config.mediaAddress}`));
   assert.ok(server.args.includes("--files=nobody"));
-  assert.ok(server.args.includes("--gateway-port=8081") && server.args.includes("--web-addr=127.0.0.1:8091"));
+  assert.ok(server.args.includes("--gateway-port=8081") && server.args.includes("--web-addr=$(BEAMSPEAK_TLS_GATEWAY_POD_IP):8091"));
   const accounts = get("Deployment", "accounts").spec.template.spec.containers[0];
-  assert.ok(accounts.args.includes("serve") && accounts.args.includes("127.0.0.1:8070"));
+  assert.ok(accounts.args.includes("serve") && accounts.args.includes("$(BEAMSPEAK_TLS_GATEWAY_POD_IP):8070"));
 });

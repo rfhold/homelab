@@ -17,7 +17,6 @@ test("enrollment exposes only accounts and backs up only its store", async () =>
   }, project, "pantheon", false);
   const values = {
     image: `cr.holdenitdown.net/rfhold/beamspeak-server@sha256:${"a".repeat(64)}`,
-    caddyImage: `caddy@sha256:${"b".repeat(64)}`,
     mediaAddress: "172.16.3.66", lanCidr: "172.16.0.0/16", nebulaSourceCidr: "10.42.0.0/16",
     serverListener: "https-0", accountsListener: "https-4", gatewayLabels: '{"gateway":"default"}',
     attachments: "persistent", membership: "invite-only", storageClass: "database",

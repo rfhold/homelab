@@ -3,7 +3,6 @@ import type { Config, Output } from "@pulumi/pulumi";
 
 interface Settings {
   image: string;
-  proxyImage: string;
   mediaAddress: string;
   ranges: string[];
   listeners: Record<"server" | "accounts", string>;
@@ -27,10 +26,8 @@ function privateRange(cidr: string): boolean {
 
 export function settings(config: Config): Settings {
   const image = config.require("image");
-  const proxyImage = config.require("caddyImage");
-  if (!/^cr\.holdenitdown\.net\/rfhold\/beamspeak-server@sha256:[a-f0-9]{64}$/.test(image) ||
-      !/^(?:docker\.io\/library\/)?caddy@sha256:[a-f0-9]{64}$/.test(proxyImage)) {
-    throw new Error("Expected pinned BeamSpeak and Caddy OCI digests");
+  if (!/^cr\.holdenitdown\.net\/rfhold\/beamspeak-server@sha256:[a-f0-9]{64}$/.test(image)) {
+    throw new Error("Expected a pinned BeamSpeak OCI digest");
   }
   const mediaAddress = config.require("mediaAddress");
   if (!isIPv4(mediaAddress) || !mediaAddress.startsWith("172.16.3.") || /\.(0|255)$/.test(mediaAddress)) {
@@ -58,5 +55,5 @@ export function settings(config: Config): Settings {
     if (!/^[a-f0-9]{64}$/.test(id)) throw new Error("Provide a private owner account ID");
     return id;
   });
-  return { image, proxyImage, mediaAddress, ranges, listeners, gatewayLabels, attachments, storageClassName, sizes, owner };
+  return { image, mediaAddress, ranges, listeners, gatewayLabels, attachments, storageClassName, sizes, owner };
 }
