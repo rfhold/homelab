@@ -4,22 +4,33 @@ export function releaseRun(line: string): { metadata: { name: string; annotation
   const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|ios|macos|arch|debian|windows)$/.exec(line);
   if (!match) throw Error("Invalid verified tag");
   const [, revision, version, number, platform] = match;
-  const signer = "beamspeak-android-sign-v1";
   const android = platform === "android";
+  const apple = platform === "ios" || platform === "macos";
+  const signer = android ? "beamspeak-android-sign-v1" : "beamspeak-apple-sign-v1";
+  const publish = "beamspeak-publish-v1";
+  const job = { name: "job", value: "$(tasks.build.results.job)" };
   const task = "native-build";
   const params = Object.entries({ revision, version, number, platform }).map(([name, value]) => ({ name, value }));
+  const identity = [job, ...params.filter(p => p.name !== "number")];
   return {
     apiVersion: "tekton.dev/v1", kind: "PipelineRun",
     metadata: { name: `beamspeak-${version.replaceAll(".", "-")}-${platform}`, annotations: { "native-ci/revision": revision } },
     spec: {
-      timeouts: { pipeline: "3h20m", tasks: "3h20m" },
-      taskRunSpecs: android ? [{ pipelineTaskName: "sign", serviceAccountName: signer,
-        podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }] : [],
+      timeouts: { pipeline: "6h", tasks: "6h" },
+      taskRunSpecs: [
+        ...(android ? [{ pipelineTaskName: "sign", serviceAccountName: signer,
+          podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }] : []),
+        ...(platform === "ios" ? [] : [{ pipelineTaskName: "publish", serviceAccountName: publish,
+          podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }]),
+      ],
       pipelineSpec: {
-        results: [{ name: "job", value: "$(tasks.build.results.job)" }],
+        results: [job],
         tasks: [{ name: "build", timeout: "3h5m", taskRef: { name: task }, params },
-          ...(android ? [{ name: "sign", timeout: "15m", taskRef: { name: signer },
-            params: [{ name: "job", value: "$(tasks.build.results.job)" }, { name: "revision", value: revision }] }] : [])],
+          ...(android || apple ? [{ name: "sign", timeout: apple ? "2h" : "15m", taskRef: { name: signer },
+            params: apple ? identity : [job, { name: "revision", value: revision }] }] : []),
+          ...(platform === "ios" ? [] : [{ name: "publish", timeout: "45m", taskRef: { name: publish },
+            params: [...identity, { name: "signed", value: android || apple ? "$(tasks.sign.results.sha256)" : "" },
+              { name: "mode", value: "publish" }] }])],
       },
     },
   };

@@ -51,12 +51,21 @@ new k8s.apps.v1.Deployment(name, {
   },
 });
 const service = new k8s.core.v1.Service(name, { metadata, spec: { selector: labels, ports: [{ port: 8080 }] } });
+const appleName = "beamspeak-apple-sign-v1";
+const appleLabels = { app: appleName };
+const appleMeta = { name: appleName, namespace, labels: appleLabels };
+const appleService = new k8s.core.v1.Service(appleName, {
+  metadata: appleMeta, spec: { selector: appleLabels, ports: [{ port: 8080 }] },
+});
 new k8s.apiextensions.CustomResource("relay", {
   apiVersion: "gateway.networking.k8s.io/v1", kind: "HTTPRoute", metadata,
   spec: { parentRefs: [{ namespace: "ingress", name: "default-gateway", sectionName: "https-0", port: 443 }],
     hostnames: ["native-ci.holdenitdown.net"], rules: [{
       matches: ["claim", "jobs"].map(key => ({ path: { type: "PathPrefix", value: `/${key}` } })),
       timeouts: { request: "900s" }, backendRefs: [{ name: service.metadata.name, port: 8080 }],
+    }, {
+      matches: [{ path: { type: "PathPrefix", value: "/apple/v1" } }],
+      timeouts: { request: "900s" }, backendRefs: [{ name: appleService.metadata.name, port: 8080 }],
     }] },
 });
 const ciImage = "cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a";
@@ -136,6 +145,7 @@ new k8s.apiextensions.CustomResource("android-sign", {
   apiVersion: "tekton.dev/v1", kind: "Task", metadata: { name: identity, namespace },
   spec: {
     params: [{ name: "job", type: "string" }, { name: "revision", type: "string" }],
+    results: [{ name: "sha256", type: "string" }],
     volumes: [artifacts, { name: "private", emptyDir: { medium: "Memory", sizeLimit: "2Mi" } },
       { name: "jwt", projected: { sources: [{ serviceAccountToken: { audience: identity, path: "token", expirationSeconds: 600 } }] } }],
     steps: [{ name: "sign", image: "cr.holdenitdown.net/rfhold/tauri-release-ci@sha256:b988abbdda88ad04016e2e6f3ce673589c7e5f2cb51217c64516070cd4f7e2c1",
@@ -147,3 +157,83 @@ new k8s.apiextensions.CustomResource("android-sign", {
     }],
   },
 });
+
+const jwtVolume = (audience: string) => ({ name: "jwt", projected: { sources: [
+  { serviceAccountToken: { audience, path: "token", expirationSeconds: 600 } },
+] } });
+function access(name: string, sa: pulumi.Input<string>, audience: string, paths: string[]): vault.kubernetes.AuthBackendRole {
+  const policy = new vault.Policy(name, {
+    name, allowOverwrite: false, policy: kv.apply(mount => paths.map(path =>
+      `path "${mount}/data/ci/${path}" { capabilities = ["read"] }`).join("\n")),
+  }, { provider });
+  return new vault.kubernetes.AuthBackendRole(name, {
+    backend, roleName: name, boundServiceAccountNames: [sa], boundServiceAccountNamespaces: [namespace],
+    audience, tokenNoDefaultPolicy: true, tokenPolicies: [policy.name], tokenTtl: 300, tokenMaxTtl: 300, tokenType: "batch",
+  }, { provider });
+}
+const fingerprint = config.require("signerFingerprint");
+if (!/^[a-f0-9]{64}$/.test(fingerprint) || [apple, linux].includes(fingerprint)) throw Error("Invalid signer fingerprint");
+const appleAccount = new k8s.core.v1.ServiceAccount(appleName, { metadata: appleMeta, automountServiceAccountToken: false });
+const appleRoles = ["ios", "macos"].map(platform => access(`${appleName}-${platform}`, appleAccount.metadata.name,
+  appleName, [`beamspeak/${platform}-distribution`, `beamspeak/${platform}-key`,
+    ...(platform === "macos" ? ["beamspeak/macos-notarization"] : [])]));
+const appleCode = readFileSync(`${__dirname}/apple.ts`, "utf8");
+const appleScript = new k8s.core.v1.ConfigMap(appleName, { metadata: { namespace }, data: { "apple.ts": appleCode } });
+const code = { name: "code", configMap: { name: appleScript.metadata.name } };
+const codeMount = { name: "code", mountPath: "/code", readOnly: true };
+const jwtMount = { name: "jwt", mountPath: "/jwt", readOnly: true };
+new k8s.apps.v1.Deployment(appleName, {
+  metadata: appleMeta, spec: { replicas: 1, strategy: { type: "Recreate" }, selector: { matchLabels: appleLabels },
+    template: { metadata: { labels: appleLabels }, spec: {
+      serviceAccountName: appleAccount.metadata.name, automountServiceAccountToken: false, securityContext,
+      volumes: [code, artifacts, jwtVolume(appleName)],
+      containers: [{ name: "signing", image: ciImage, securityContext: secure, command: ["bun", "/code/apple.ts"],
+        ports: [{ containerPort: 8080 }], volumeMounts: [mount, jwtMount, codeMount],
+        resources: { requests: { cpu: "25m", memory: "64Mi" }, limits: { memory: "768Mi" } },
+        readinessProbe: { httpGet: { path: "/health", port: 8080 } },
+        env: Object.entries({ ROLE: appleName, AUTH: backend, BAO: address, FINGERPRINT: fingerprint })
+          .map(([name, value]) => ({ name, value })),
+      }],
+    } },
+  },
+}, { dependsOn: appleRoles });
+const signingParams = ["job", "revision", "platform", "version"].map(name => ({ name, type: "string" }));
+const signingEnv = signingParams.map(({ name }) => ({ name: name.toUpperCase(), value: `$(params.${name})` }));
+new k8s.apiextensions.CustomResource("apple-sign", {
+  apiVersion: "tekton.dev/v1", kind: "Task", metadata: { name: appleName, namespace },
+  spec: {
+    params: signingParams, results: [{ name: "sha256", type: "string" }], volumes: [artifacts, code],
+    steps: [{ name: "sign", image: ciImage, command: ["bun", "/code/apple.ts", "enqueue"],
+      env: [...signingEnv, { name: "RESULT", value: "$(results.sha256.path)" }],
+      securityContext: { ...secure, runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true },
+      volumeMounts: [mount, codeMount],
+    }],
+  },
+});
+
+const publisher = "beamspeak-publish-v1";
+const publisherMeta = { namespace, name: publisher };
+const publisherAccount = new k8s.core.v1.ServiceAccount(publisher, {
+  metadata: publisherMeta, automountServiceAccountToken: false,
+});
+const publishRole = access(publisher, publisherAccount.metadata.name, publisher, ["forgejo/release"]);
+const publisherImage = config.require("publisherImage");
+if (!/^cr\.holdenitdown\.net\/rfhold\/native-ci-publisher@sha256:[0-9a-f]{64}$/.test(publisherImage)) {
+  throw Error("Expected a pinned RC publisher");
+}
+new k8s.apiextensions.CustomResource("native-publish", {
+  apiVersion: "tekton.dev/v1", kind: "Task", metadata: publisherMeta,
+  spec: {
+    params: [...signingParams, { name: "signed", type: "string" }, { name: "mode", type: "string", default: "dry-run" }],
+    volumes: [artifacts, jwtVolume(publisher), { name: "private", emptyDir: { medium: "Memory", sizeLimit: "1Mi" } }],
+    steps: [{ name: "publish", image: publisherImage,
+      env: [...signingEnv, ...Object.entries({
+        SIGNED: "$(params.signed)", MODE: "$(params.mode)", ROLE: publisher, BAO: address, AUTH: backend,
+        KEY_PATH: pulumi.interpolate`${kv}/data/ci/forgejo/release`,
+      }).map(([name, value]) => ({ name, value }))],
+      securityContext: { runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } },
+      volumeMounts: [{ ...mount, readOnly: true }, jwtMount, { name: "private", mountPath: "/private" }],
+      script: readFileSync(`${__dirname}/publish.sh`, "utf8"),
+    }],
+  },
+}, { dependsOn: publishRole });
