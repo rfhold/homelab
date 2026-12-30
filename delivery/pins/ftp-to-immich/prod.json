@@ -1,7 +1,7 @@
 {
-  "revision": "7b029004b5d04715aa1be5394f0161f1adcb320f",
+  "revision": "5c0b229ab4b09e6aaf33c8d26265afb4b94dd37e",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/ftp-to-immich@sha256:eee9672e74a8c10c27d50d1ea304aa8f6ad65777bfbe695eac1a186cb4e9afc6"
+    "image": "cr.holdenitdown.net/rfhold/ftp-to-immich@sha256:b44bdd1ce85eac5c503141e5381a5d48176580bb7cecd30a9cd92bc0d317d8a4"
   }
 }
