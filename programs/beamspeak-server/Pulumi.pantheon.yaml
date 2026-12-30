@@ -1,0 +1,18 @@
+encryptionsalt: v1:Xep/mus7/Ag=:v1:yrJcSSdQQD4Z09UK:GEGlUywVCeguy4eSUwLbxqFOi6eDdA==
+config:
+  beamspeak-server:accountsListener: https-4
+  beamspeak-server:accountsStorage: 2Gi
+  beamspeak-server:attachments: persistent
+  beamspeak-server:caddyImage: docker.io/library/caddy@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+  beamspeak-server:enrollmentOnly: "true"
+  beamspeak-server:gatewayLabels:
+    app.kubernetes.io/name: default-gateway
+  beamspeak-server:lanCidr: 172.16.0.0/16
+  beamspeak-server:mediaAddress: 172.16.3.66
+  beamspeak-server:membership: invite-only
+  beamspeak-server:nebulaSourceCidr: 10.42.0.0/16
+  beamspeak-server:serverListener: https-0
+  beamspeak-server:serverStorage: 20Gi
+  beamspeak-server:storageClass: database
+  kubernetes:clusterIdentifier: pantheon
+  kubernetes:context: pantheon

@@ -74,11 +74,12 @@ test("private BeamSpeak requires explicit access and isolated stores", async () 
   const media = get("Service", "media").spec;
   assert.equal(media.allocateLoadBalancerNodePorts, false);
   assert.deepEqual(media.loadBalancerSourceRanges, [config.lanCidr, config.nebulaSourceCidr]);
-  assert.deepEqual(media.ports.map((p: { name: string }) => p.name), ["tcp-8080", "udp-8080", "tcp-8082", "udp-8082"]);
+  assert.deepEqual(media.ports.map((p: { name: string }) => p.name), ["tcp-8080", "udp-8080", "tcp-8081", "udp-8081", "tcp-8082", "udp-8082"]);
   const server = get("Deployment", "server").spec.template.spec.containers[0];
   assert.ok(server.args.includes("127.0.0.1:8090") && server.args.includes("--members"));
   assert.ok(server.args.includes(`--voice-address=${config.mediaAddress}`));
   assert.ok(server.args.includes("--files=nobody"));
+  assert.ok(server.args.includes("--gateway-port=8081") && server.args.includes("--web-addr=127.0.0.1:8091"));
   const accounts = get("Deployment", "accounts").spec.template.spec.containers[0];
   assert.ok(accounts.args.includes("serve") && accounts.args.includes("127.0.0.1:8070"));
 });

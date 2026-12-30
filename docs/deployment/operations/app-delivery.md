@@ -66,15 +66,20 @@ Leave retired resources, data and credentials intact until separate retention an
 
 ## BeamSpeak gates
 
-Before enrolling `rfhold/beamspeak` in PaC, verify that app pipelines cannot access legacy deployment credentials. Verify immutable stable tags, OCI 1.1 support and registry write access for `beamspeak-server` and `beamspeak-deb`.
+Keep deployment credentials out of the BeamSpeak build. On `main`, publish the `beamspeak-server` index for Linux amd64 and arm64. Verify both platforms against the source revision before deployment.
+Before enabling public delivery, verify immutable stable tags, OCI 1.1 support and registry write access for `beamspeak-deb`.
 For [public BeamSpeak](../../../programs/beamspeak/index.ts), preserve the original stack config, package bytes, SSH access, protected issuer and host identity.
 Check the existing backup and restore procedure. Require a no-change preview before the first separately approved package release.
 Stop on any cloud resource change or remote script change. Verify the next public backup after cutover.
 
 For [private BeamSpeak](../../../programs/beamspeak-server/config.ts), verify the runtime image, Caddy digest, private Gateway selectors and TLS listeners.
 Confirm private DNS for `beamspeak.holdenitdown.net` and `id.beamspeak.holdenitdown.net`. Verify the accounts certificate and passkey domain.
-Reserve the media address. Check effective LAN and Nebula source ranges, NAT and policy enforcement for TCP and UDP 8080 and 8082.
+Reserve the media address. Check effective LAN and Nebula source ranges, NAT and policy enforcement for TCP and UDP 8080 (voice), 8081 (private conversations) and 8082 (video).
 Require an outside-network denial test for both HTTPS hosts and media. Never expose these services through WAN port forwards.
 Decide storage, invite policy, attachment retention and separate backup recovery before launch. Start with `enrollmentOnly: true` after first-create approval.
 Enroll the private owner, supply its secret account ID and preview `enrollmentOnly: false` separately.
 Test passkeys, chat, voice, TCP fallback, screen share, reconnect, persistence and an isolated restore. Preserve storage on failure.
+
+`backup-accounts` and `backup-server` run at 03:15 and 03:45 UTC respectively once their role is enabled. Each job clones its Ceph claim, exports the encrypted SQLite store and includes the server's persistent files. It checks the encrypted archive against the source, restores the store in scratch space and checks for data before publishing under `beamspeak-pantheon` on the cluster backup share. It removes that role's archives older than 30 days only after success. Test after enrollment: an empty store fails the check.
+
+Keep the protected backup identities, backup key, per-role store keys and accounts issuer recoverable independently of NFS. For recovery, use the matching role identity to decrypt into isolated storage, restore `store.tar` with `beamspeak-backup restore` into an empty store, run `beamspeak-backup check` and restore any `files` directory alongside the server store. Preserve the original issuer and verify authentication and attachments before switching claims. Never print keys or overwrite a live store.

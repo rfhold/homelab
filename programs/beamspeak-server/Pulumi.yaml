@@ -1,3 +1,6 @@
 name: beamspeak-server
-runtime: nodejs
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
 description: Private BeamSpeak server and accounts on Pantheon

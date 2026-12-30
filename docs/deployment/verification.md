@@ -9,8 +9,8 @@ On 2026-12-29 the namespace, Deployment and protected PVC UIDs in `codex-proxy/p
 Smarthome MCP preview run `smarthome-mcp-preview-82zj6` published main revision `2a2a40a` after Tekton rejected a result with an embedded expression. Use a direct Task result for `published-images`. A manual invocation of the dispatcher selected the successful build. TaskRun `delivery-smarthome-mcp-preview-release-7fl4j` wrote only the preview pin in `5735cb9`, applied one update and left the preview pod ready on `396931ab`. Production retained `876e0550`. This pilot used shared credentials. Other routes, isolated credentials and the optional writer hook remain unverified.
 Confirm that provider diffs match the preview checks and that unrelated stacks retain their pins.
 Homelab MCP uses the tracked encrypted stack configuration. Public BeamSpeak needs its own locked provider versions and a package parity check.
-Neither BeamSpeak route has initial pins. Private DNS, TLS, effective source ranges, media access and backup recovery remain open.
-The private program provisions a backup key. It lacks a backup schedule and retention policy.
+Pantheon's `*.beamspeak.holdenitdown.net` certificate was Ready on 2026-12-29. The `https-4` listener accepted the certificate and a TLS request for `id.beamspeak.holdenitdown.net` succeeded before route creation. Confirm DNS, effective source ranges, media access and recovery separately.
+The private program schedules encrypted daily backups with separate per-role directories and 30-day retention. Verify cloning a mounted claim, writing to NFS, restoring a populated store and cleaning up the ephemeral claim after enrollment.
 See [cutover and recovery](operations/app-delivery.md) before any activation.
 
 Source inspection establishes tracked configuration only. The dated recovery evidence below records separately authorized live inspection and mutation.

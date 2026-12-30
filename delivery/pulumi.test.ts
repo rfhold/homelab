@@ -61,6 +61,22 @@ test('accepts only a pinned rollout or an idempotent replay and returns counts',
     throws(() => checkPreview({ ...target, images: { 'other:image': image } }, preview(value)));
 });
 
+test('BeamSpeak backup jobs can follow the server image without changing their schedule', () => {
+    const project = 'beamspeak-server';
+    const input = { ...target, project, stack: 'pantheon' };
+    const job = (ref: string, schedule = '15 3 * * *') => ({ spec: { schedule, jobTemplate: pod(ref) } });
+    const change = (step: ReturnType<typeof update>) => {
+        step.urn = step.oldState.urn = step.newState.urn = step.urn.replace(':prod::', ':pantheon::');
+        return step;
+    };
+    const server = change(update(project));
+    const backup = (name: string, schedule?: string) => change(update(project, 'kubernetes:batch/v1:CronJob', name, job(old), job(image, schedule)));
+    deepEqual(checkPreview(input, preview(server, backup('backup-accounts'), backup('backup-server'))), { create: 0, update: 3 });
+    throws(() => checkPreview(input, preview(server, backup('backup-server', '* * * * *'))));
+    throws(() => checkPreview(input, preview(server, backup('unrelated'))));
+    throws(() => checkPreview(input, preview(backup('backup-server'))));
+});
+
 test('full-stack releases block provider, policy and credential changes alongside an image', () => {
     for (const [project, type] of [['homelab-mcp', 'pulumi:providers:kubernetes'],
         ['homelab-mcp', 'vault:ssh/secretBackendRole:SecretBackendRole'], ['artifacts', 'pulumi:index:Stash'],

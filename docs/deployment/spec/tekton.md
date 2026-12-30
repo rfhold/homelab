@@ -20,7 +20,9 @@ For example, Smarthome MCP supplies only `image`. Artifacts supplies `image`, `w
 Require the commit alias on main and the version alias on stable tags. Verify platform configs against the Git revision.
 Only the current main commit or highest stable tag qualifies. Skip unsupported events. Reject stale, conflicting or incomplete releases.
 
-BeamSpeak publishes its public Debian package as `serverPackage` in `beamspeak-deb`.
+Private BeamSpeak uses the same verified image for the accounts and server Deployments and their `backup-accounts` and `backup-server` CronJobs. Automatic releases may change only those image references. A backup job alone cannot satisfy the required workload image check.
+
+The public delivery contract remains deferred. It specifies a Debian package as `serverPackage` in `beamspeak-deb`.
 The OCI 1.1 empty configuration must match the size and SHA-256 digest of `{}`. It may reference a registry blob or carry exactly `e30=` inline. The package layer must reference a registry blob.
 Use an OCI image manifest with `artifactType` and one layer of type `application/vnd.debian.binary-package`.
 Set `org.opencontainers.image.revision` on the manifest and use the empty OCI config `{}`.

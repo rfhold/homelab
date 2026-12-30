@@ -4,6 +4,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import * as tls from "@pulumi/tls";
 import { settings } from "./config";
+import { createBackup } from "./backup";
 
 if (pulumi.getStack() !== "pantheon") throw new Error("Expected the private pantheon stack");
 const config = settings(new pulumi.Config());
@@ -15,12 +16,12 @@ const namespace = new k8s.core.v1.Namespace(name, { metadata: { name } }, protec
 const issuer = new tls.PrivateKey("issuer", { algorithm: "ED25519" }, protect);
 const rawKey = (pem: string): string => Buffer.from(pem.replace(/-----[^-]+-----/g, ""), "base64").subarray(-32).toString("hex");
 const key = (id: string): pulumi.Output<string> => pulumi.secret(new random.RandomBytes(id, { length: 32 }, protect).hex);
-new k8s.core.v1.Secret("backup", {
+const backup = new k8s.core.v1.Secret("backup", {
   metadata: { namespace, name: "backup" }, immutable: true,
   stringData: { "backup.key": key("backup") },
 }, protect);
 
-const media = [8080, 8082].flatMap(port => ["TCP", "UDP"].map(protocol => ({
+const media = [8080, 8081, 8082].flatMap(port => ["TCP", "UDP"].map(protocol => ({
   name: `${protocol.toLowerCase()}-${port}`, port, protocol,
 })));
 const securityContext = {
@@ -37,7 +38,7 @@ const proxy = `:8000 {
   reverse_proxy @socket 127.0.0.1:8090
   reverse_proxy @agents 127.0.0.1:8090
   header Cache-Control no-cache
-  reverse_proxy 127.0.0.1:8081
+  reverse_proxy 127.0.0.1:8091
 }`;
 
 for (const role of ["accounts", "server"] as const) {
@@ -67,12 +68,24 @@ for (const role of ["accounts", "server"] as const) {
         }],
         ports: [{ port: 8000, protocol: "TCP" }],
       }, ...(server ? [{
-        from: config.ranges.map(cidr => ({ ipBlock: { cidr } })),
+        from: [
+          { ipBlock: { cidr: config.ranges[0] } },
+          {
+            namespaceSelector: { matchLabels: { "kubernetes.io/metadata.name": "nebula" } },
+            podSelector: { matchLabels: { "app.kubernetes.io/name": "nebula-peer" } },
+          },
+          { podSelector: { matchLabels: labels } },
+        ],
         ports: media.map(({ port, protocol }) => ({ port, protocol })),
       }] : [])],
     },
   });
   if (server && !config.owner) continue;
+  createBackup({
+    namespace, role, image: config.image, storageClassName: config.storageClassName,
+    size: config.sizes[role], claimName: claim.metadata.name, storeSecret: keys.metadata.name,
+    backupSecret: backup.metadata.name, attachments: config.attachments,
+  });
   const owner = server && config.owner ? new k8s.core.v1.Secret("owner", {
     metadata: { namespace }, immutable: true, stringData: { id: config.owner },
   }, { replaceOnChanges: ["stringData"] }) : undefined;
@@ -82,8 +95,8 @@ for (const role of ["accounts", "server"] as const) {
     "127.0.0.1:8090", `--public-url=wss://${domain}`, `--accounts=https://${accountsHost}`,
     pulumi.interpolate`--trust-issuer=${issuer.publicKeyPem.apply(rawKey)}`,
     "--store=/data/store.sqlite", "--members", "--owner=$(OWNER)",
-    "--web-dir=/usr/share/beamspeak/web", "--web-addr=127.0.0.1:8081",
-    `--voice-address=${config.mediaAddress}`, "--voice-port=8080", "--video-port=8082",
+    "--web-dir=/usr/share/beamspeak/web", "--web-addr=127.0.0.1:8091",
+    `--voice-address=${config.mediaAddress}`, "--voice-port=8080", "--gateway-port=8081", "--video-port=8082",
     ...(config.attachments === "persistent" ? ["--files-dir=/data/files"] : ["--files=nobody"]),
   ] : [
     "--data=/data", "--store=/data/accounts.sqlite", "--issuer-key=/keys/issuer.key", "serve",

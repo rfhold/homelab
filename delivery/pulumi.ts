@@ -66,7 +66,9 @@ function checkRollout(target: Target, step: Fields, seen: Set<string>): void {
         && String(step.urn).endsWith('::artifacts-postgres-images');
     const telemetry = target.project === 'screenroom' && current.type === 'kubernetes:core/v1:ConfigMap'
         && String(step.urn).endsWith('::screenroom-web-config');
-    if (!deployment && !postgres && !telemetry) {
+    const backup = target.project === 'beamspeak-server' && target.stack === 'pantheon'
+        && current.type === 'kubernetes:batch/v1:CronJob' && /::backup-(accounts|server)$/.test(String(step.urn));
+    if (!deployment && !postgres && !telemetry && !backup) {
         requireSafe(!updated, 'Unexpected infrastructure update');
         return;
     }
@@ -79,6 +81,18 @@ function checkRollout(target: Target, step: Fields, seen: Set<string>): void {
         requireSafe(typeof js === 'string' && version);
         fields(before.data)[key] = js.replace(/"version":"sha256:[0-9a-f]{64}"/, `"version":"${version}"`);
         allowed.add('data["screenroom-config.js"]');
+    } else if (backup && updated) {
+        const container = (inputs: Fields): Fields => {
+            const job = fields(fields(fields(inputs.spec).jobTemplate).spec);
+            const containers = fields(fields(job.template).spec).containers;
+            requireSafe(Array.isArray(containers) && containers.length === 1);
+            return fields(containers[0]);
+        };
+        const next = container(after).image;
+        requireSafe(next === pin(target, 'image'));
+        digestChange(container(before).image, next);
+        container(before).image = next;
+        allowed.add('spec.jobTemplate.spec.template.spec.containers[0].image');
     } else if (deployment || postgres) {
         const pod = (inputs: Fields): Fields => postgres ? fields(inputs.spec) : fields(fields(fields(inputs.spec).template).spec);
         for (const group of postgres ? ['images'] : ['containers', 'initContainers']) {
