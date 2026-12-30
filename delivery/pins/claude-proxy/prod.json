@@ -1,7 +1,7 @@
 {
-  "revision": "652d246028c40a9150e84aff4bff05f6b506e22b",
+  "revision": "bb89e001d74392ea05f4c7f83682a1b53cc83ea8",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/claude-proxy@sha256:b45939736e26c4e0b89ce4e100535d67948c944d31a9270f1ba189caa9232084"
+    "image": "cr.holdenitdown.net/rfhold/claude-proxy@sha256:f0b68dd6493fda7958d3a6ab347cf090849f3b04e1c5400a292364083af7d147"
   }
 }
