@@ -11,7 +11,7 @@ Keep the shared v1 interfaces available for producers during the transition. Kee
 | Codex Proxy | prod | None |
 | Faktory, Homelab MCP, Re-search, Smarthome MCP, Waltr | preview | prod |
 | Screenroom | preview | None |
-| BeamSpeak | `beamspeak-server/pantheon` | `beamspeak/prod` |
+| BeamSpeak | `beamspeak-server/pantheon` | Deferred |
 
 Use [the catalog](../../../delivery/catalog.ts) for exact producer names, repositories, platforms and stack identities.
 Require one successful push PipelineRun with a string result named `published-images`.
@@ -22,10 +22,7 @@ Only the current main commit or highest stable tag qualifies. Skip unsupported e
 
 Private BeamSpeak uses the same verified image for the accounts and server Deployments and their `backup-accounts` and `backup-server` CronJobs. Automatic releases may change only those image references. A backup job alone cannot satisfy the required workload image check.
 
-The public delivery contract remains deferred. It specifies a Debian package as `serverPackage` in `beamspeak-deb`.
-The OCI 1.1 empty configuration must match the size and SHA-256 digest of `{}`. It may reference a registry blob or carry exactly `e30=` inline. The package layer must reference a registry blob.
-Use an OCI image manifest with `artifactType` and one layer of type `application/vnd.debian.binary-package`.
-Set `org.opencontainers.image.revision` on the manifest and use the empty OCI config `{}`.
+Public delivery is manual. Copy the verified multi-platform server image to GHCR under the approved source revision, preserve the index digest and verify anonymous pulls. Pin `beamspeak/prod` to that digest. Keep the legacy Debian package route disabled.
 Keep public Hetzner state, DNS and data independent from the private LAN and Nebula server.
 
 Each release can change one pin file and deploy one stack. Check the staged path and validate the pin before pushing. Shared profiles use the existing PaC writer. Isolated profiles require a server-side path and content check.

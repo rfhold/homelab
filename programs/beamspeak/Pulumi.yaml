@@ -3,4 +3,4 @@ runtime:
   name: nodejs
   options:
     packagemanager: bun
-description: The private and the public BeamSpeak server, on one or three Hetzner machines
+description: BeamSpeak accounts and four containerized servers on the existing Hetzner host

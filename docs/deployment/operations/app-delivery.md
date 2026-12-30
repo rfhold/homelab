@@ -67,10 +67,9 @@ Leave retired resources, data and credentials intact until separate retention an
 ## BeamSpeak gates
 
 Keep deployment credentials out of the BeamSpeak build. On `main`, publish the `beamspeak-server` index for Linux amd64 and arm64. Verify both platforms against the source revision before deployment.
-Before enabling public delivery, verify immutable stable tags, OCI 1.1 support and registry write access for `beamspeak-deb`.
-For [public BeamSpeak](../../../programs/beamspeak/index.ts), preserve the original stack config, package bytes, SSH access, protected issuer and host identity.
-Check the existing backup and restore procedure. Require a no-change preview before the first separately approved package release.
-Stop on any cloud resource change or remote script change. Verify the next public backup after cutover.
+For [public BeamSpeak](../../../programs/beamspeak/index.ts), verify the approved GHCR image digest and anonymous pulls before a manual full-stack preview. Keep automatic public releases disabled. Stop on cloud infrastructure changes, unexpected script changes or missing host state.
+The program upgrades the existing Hetzner host only. It requires the installed backup tools, issuer, keys, environment files and original store paths. Preflight checks restricted backup access and restores all five encrypted stores in temporary storage. The installer stops the old writers before copying stores and attachments under `/root/beamspeak-rollback.*`. It rolls back the service and Caddy configuration on failure. Verify store compatibility before each upgrade; rollback reuses live stores.
+Check `beamspeak-container@` units for accounts, private, public, thinktank and bool. Check HTTPS and WebSocket routes and run the Pantheon `beamspeak-backup` job. The scheduled backup covers stores only. Retain the original package and rollback directory until recovery is verified.
 
 For [private BeamSpeak](../../../programs/beamspeak-server/config.ts), verify the runtime image, Caddy digest, private Gateway selectors and TLS listeners.
 Confirm private DNS for `beamspeak.holdenitdown.net` and `id.beamspeak.holdenitdown.net`. Verify the accounts certificate and passkey domain.
