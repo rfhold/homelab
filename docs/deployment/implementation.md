@@ -20,7 +20,7 @@ This document summarizes repository source. It is not evidence that a build ran,
 
 ## BeamSpeak native release candidates
 
-The [native CI stack](../../programs/native-ci/index.ts) runs in `native-ci` on Pantheon. Every two minutes the [tag verifier](../../programs/native-ci/tags.sh) checks signed annotated tags on BeamSpeak main history against the Tekton release keys. The [dispatcher](../../programs/native-ci/dispatch.ts) creates a PipelineRun for each `vX.Y.Z-rc.N-PLATFORM` tag. Platforms are `android`, `ios`, `macos`, `arch`, `debian` and `windows`. The RC number is the build number. Keep the PipelineRun while its tag exists: removing it permits redispatch.
+The [native CI stack](../../programs/native-ci/index.ts) runs in `native-ci` on Pantheon. Every two minutes the [tag verifier](../../programs/native-ci/tags.sh) checks signed annotated tags against the Tekton release keys and each repository's main history. The [dispatcher](../../programs/native-ci/dispatch.ts) creates a PipelineRun for each `vX.Y.Z-rc.N-PLATFORM` tag. BeamSpeak supports `android`, `ios`, `macos`, `arch`, `debian` and `windows`. Screenroom supports `android`, `android-tv`, `ios` and `tvos`. The RC number is the build number. Keep the PipelineRun while its tag exists: removing it permits redispatch.
 
 `native-build` submits work to the relay. Only worker claims and job traffic cross the private HTTPS route. The relay uses a dedicated NATS account and stages artifacts and checksums on a protected 20 GiB CephFS claim. Daily cleanup removes job directories older than three full days. Use separate worker tokens and configure their SHA-256 fingerprints in the stack.
 
@@ -32,7 +32,7 @@ The [publisher](../../programs/native-ci/publish.sh) checks the manifest and sig
 
 The [private app catalog](../../programs/native-ci/catalog/serve.ts) serves `https://install.holdenitdown.net` on Pantheon's default gateway. Anyone with network access can download an IPA, including its embedded device identifiers. Use Safari on a provisioned device. On Android, open the Obtainium link or import the JSON file. The config follows Forgejo releases, including prereleases.
 
-The [ingestion Task](../../programs/native-ci/catalog/ingest.ts) checks the signed digest after iOS signing or Android publication, then retains the five newest versions per app and platform. Only iOS binaries and release metadata go to the protected catalog volume. The web pod mounts it read-only and has no signing credentials. To onboard an app, add its identity and Forgejo APK pattern to the [registry](../../programs/native-ci/catalog/store.ts), add its PNG icon, and connect its verified signing pipeline to `catalog-ingest`. Supply the original job ID, platform, revision, RC version and signer's SHA-256 result. Retry from the same job before CI staging expires.
+The [ingestion Task](../../programs/native-ci/catalog/ingest.ts) checks the signed digest after iOS or tvOS signing or Android publication, then retains the five newest versions per app and platform. Only private IPAs and release metadata go to the protected catalog volume. The web pod mounts it read-only and has no signing credentials. For Apple TV, download the tvOS IPA on a Mac and install it with Apple Configurator on a provisioned device. Screenroom's mobile and TV APKs have separate Obtainium filters and share a dedicated Screenroom signing key. Replacing an install signed with the old shared key requires uninstalling it, which clears local data.
 
 ## Image Classes
 

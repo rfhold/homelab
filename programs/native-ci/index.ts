@@ -3,6 +3,7 @@ import * as pulumi from "@pulumi/pulumi";
 import * as random from "@pulumi/random";
 import * as vault from "@pulumi/vault";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { registry } from "./catalog/store";
 import { parse } from "yaml";
 import { getStackOutput } from "../../src/adapters/stack-reference";
@@ -107,16 +108,16 @@ new k8s.batch.v1.CronJob("expire", {
 });
 new k8s.apiextensions.CustomResource("dispatch", {
   apiVersion: "tekton.dev/v1", kind: "Task", metadata: { name: "native-build", namespace },
-  spec: { params: ["revision", "platform", "version", "number"].map(name => ({ name, type: "string" })),
+  spec: { params: ["revision", "platform", "version", "number", "application"].map(name => ({ name, type: "string", ...(name === "application" ? { default: "beamspeak" } : {}) })),
     results: [{ name: "job", type: "string" }],
     volumes: [{ name: "dispatch", secret: { secretName: auth.metadata.name, items: [{ key: "tekton", path: "token" }] } }],
     steps: [{ name: "build", image: ciImage,
-      env: ["revision", "platform", "version", "number"].map(name => ({ name: name.toUpperCase(), value: `$(params.${name})` })),
+      env: ["revision", "platform", "version", "number", "application"].map(name => ({ name: name.toUpperCase(), value: `$(params.${name})` })),
       volumeMounts: [{ name: "dispatch", mountPath: "/auth", readOnly: true }],
       script: `#!/usr/bin/env bash
 set -euo pipefail
 umask 077
-payload=$(jq -cn --arg revision "$REVISION" --arg platform "$PLATFORM" --arg version "$VERSION" --argjson number "$NUMBER" '{application:"beamspeak",$revision,$platform,$version,$number}')
+payload=$(jq -cn --arg application "$APPLICATION" --arg revision "$REVISION" --arg platform "$PLATFORM" --arg version "$VERSION" --argjson number "$NUMBER" '{$application,$revision,$platform,$version,$number}')
 printf 'Authorization: Bearer %s\\n' "$(cat /auth/token)" | curl -fsSN --max-time 10800 -H @- -H 'Content-Type: application/json' --data "$payload" http://native-ci.native-ci.svc:8080/submit | tee /tmp/remote.log
 tail -1 /tmp/remote.log | grep -Eq '^result [a-f0-9]{32} ok$'
 tail -1 /tmp/remote.log | cut -d' ' -f2 | tr -d '\\n' > "$(results.job.path)"
@@ -129,11 +130,12 @@ const address = getStackOutput<string>(bao, "openbaoUrl");
 const backend = getStackOutput<string>(bao, "openbaoKubernetesAuthMountPath");
 const kv = getStackOutput<string>(bao, "openbaoKvMountPath");
 const provider = new vault.Provider("native-signing", { address, skipChildToken: true });
-const identity = "beamspeak-android-sign-v1";
+for (const application of ["beamspeak", "screenroom"]) {
+const identity = `${application}-android-sign-v1`;
 const account = new k8s.core.v1.ServiceAccount(identity, {
   metadata: { namespace, name: identity }, automountServiceAccountToken: false,
 });
-const keyPath = pulumi.interpolate`${kv}/data/ci/beamspeak/android-signing`;
+const keyPath = pulumi.interpolate`${kv}/data/ci/${application}/android-signing`;
 const policy = new vault.Policy(identity, {
   name: identity, allowOverwrite: false, policy: pulumi.interpolate`path "${keyPath}" { capabilities = ["read"] }`,
 }, { provider });
@@ -142,22 +144,24 @@ new vault.kubernetes.AuthBackendRole(identity, {
   boundServiceAccountNamespaces: [namespace], audience: identity, tokenNoDefaultPolicy: true,
   tokenPolicies: [policy.name], tokenTtl: 300, tokenMaxTtl: 300, tokenType: "batch",
 }, { provider });
-new k8s.apiextensions.CustomResource("android-sign", {
+new k8s.apiextensions.CustomResource(application === "beamspeak" ? "android-sign" : "screenroom-android-sign", {
   apiVersion: "tekton.dev/v1", kind: "Task", metadata: { name: identity, namespace },
   spec: {
-    params: [{ name: "job", type: "string" }, { name: "revision", type: "string" }],
+    params: [{ name: "job", type: "string" }, { name: "revision", type: "string" }, { name: "platform", type: "string", default: "android" }],
     results: [{ name: "sha256", type: "string" }],
     volumes: [artifacts, { name: "private", emptyDir: { medium: "Memory", sizeLimit: "2Mi" } },
       { name: "jwt", projected: { sources: [{ serviceAccountToken: { audience: identity, path: "token", expirationSeconds: 600 } }] } }],
     steps: [{ name: "sign", image: "cr.holdenitdown.net/rfhold/tauri-release-ci@sha256:b988abbdda88ad04016e2e6f3ce673589c7e5f2cb51217c64516070cd4f7e2c1",
       env: Object.entries({ JOB: "$(params.job)", REVISION: "$(params.revision)", ROLE: identity, KEY_PATH: keyPath,
-        BAO: address, AUTH: backend }).map(([name, value]) => ({ name, value })),
+        APPLICATION: application, PLATFORM: "$(params.platform)", BAO: address, AUTH: backend }).map(([name, value]) => ({ name, value })),
       securityContext: { runAsUser: 10001, runAsGroup: 1002, runAsNonRoot: true, allowPrivilegeEscalation: false, capabilities: { drop: ["ALL"] } },
       volumeMounts: [mount, { name: "private", mountPath: "/private" }, { name: "jwt", mountPath: "/jwt", readOnly: true }],
       script: readFileSync(`${__dirname}/android-sign.sh`, "utf8"),
     }],
   },
 });
+
+}
 
 const jwtVolume = (audience: string) => ({ name: "jwt", projected: { sources: [
   { serviceAccountToken: { audience, path: "token", expirationSeconds: 600 } },
@@ -178,6 +182,10 @@ const appleAccount = new k8s.core.v1.ServiceAccount(appleName, { metadata: apple
 const appleRoles = ["ios", "macos"].map(platform => access(`${appleName}-${platform}`, appleAccount.metadata.name,
   appleName, [`beamspeak/${platform}-distribution`, `beamspeak/${platform}-key`,
     ...(platform === "macos" ? ["beamspeak/macos-notarization"] : [])]));
+for (const platform of ["ios", "tvos"]) {
+  appleRoles.push(access(`screenroom-apple-sign-v1-${platform}`, appleAccount.metadata.name,
+    appleName, [`screenroom/${platform}-distribution`, "beamspeak/ios-key"]));
+}
 const appleCode = readFileSync(`${__dirname}/apple.ts`, "utf8");
 const appleScript = new k8s.core.v1.ConfigMap(appleName, { metadata: { namespace }, data: { "apple.ts": appleCode } });
 const code = { name: "code", configMap: { name: appleScript.metadata.name } };
@@ -185,7 +193,7 @@ const codeMount = { name: "code", mountPath: "/code", readOnly: true };
 const jwtMount = { name: "jwt", mountPath: "/jwt", readOnly: true };
 new k8s.apps.v1.Deployment(appleName, {
   metadata: appleMeta, spec: { replicas: 1, strategy: { type: "Recreate" }, selector: { matchLabels: appleLabels },
-    template: { metadata: { labels: appleLabels }, spec: {
+    template: { metadata: { labels: appleLabels, annotations: { "native-ci/code": createHash("sha256").update(appleCode).digest("hex") } }, spec: {
       serviceAccountName: appleAccount.metadata.name, automountServiceAccountToken: false, securityContext,
       volumes: [code, artifacts, jwtVolume(appleName)],
       containers: [{ name: "signing", image: ciImage, securityContext: secure, command: ["bun", "/code/apple.ts"],
@@ -198,7 +206,7 @@ new k8s.apps.v1.Deployment(appleName, {
     } },
   },
 }, { dependsOn: appleRoles });
-const signingParams = ["job", "revision", "platform", "version"].map(name => ({ name, type: "string" }));
+const signingParams = ["job", "revision", "platform", "version", "application"].map(name => ({ name, type: "string", ...(name === "application" ? { default: "beamspeak" } : {}) }));
 const signingEnv = signingParams.map(({ name }) => ({ name: name.toUpperCase(), value: `$(params.${name})` }));
 new k8s.apiextensions.CustomResource("apple-sign", {
   apiVersion: "tekton.dev/v1", kind: "Task", metadata: { name: appleName, namespace },
@@ -260,7 +268,9 @@ const catalogVolumes = [
 const catalogMount = { name: "catalog", mountPath: "/catalog" };
 new k8s.apps.v1.Deployment(catalog, {
   metadata: { ...catalogMeta, labels: catalogLabels }, spec: { replicas: 1, selector: { matchLabels: catalogLabels },
-    template: { metadata: { labels: catalogLabels }, spec: {
+    template: { metadata: { labels: catalogLabels, annotations: {
+      "native-ci/code": pulumi.all([catalogCode.data, catalogCode.binaryData]).apply(files => createHash("sha256").update(JSON.stringify(files)).digest("hex")),
+    } }, spec: {
       automountServiceAccountToken: false, securityContext, volumes: catalogVolumes,
       containers: [{ name: "web", image: ciImage, command: ["bun", "/code/serve.ts"], securityContext: secure,
         volumeMounts: [codeMount, { ...catalogMount, readOnly: true }], ports: [{ containerPort: 8080 }],

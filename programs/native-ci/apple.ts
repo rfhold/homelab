@@ -5,33 +5,33 @@ const id = /^[a-f0-9]{32}$/;
 const digest = /^[a-f0-9]{64}$/;
 const queue = "/artifacts/apple-requests";
 const lifetime = 110 * 60 * 1000;
-type RequestData = { job: string; platform: string; revision: string; version: string; expires: number; request: string };
+type RequestData = { application: string; job: string; platform: string; revision: string; version: string; expires: number; request: string };
 const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const blank = (status = 204) => new Response(null, { status });
 
 export function locate(req: RequestData): { dir: string; archive: string; filename: string; sha256: string } {
-  const { job, platform, revision, version, expires } = req;
+  const { application, job, platform, revision, version, expires } = req;
   const match = /^\d{1,5}\.\d{1,2}\.\d{1,2}-rc\.([1-9]\d{0,3})$/.exec(version);
-  if (!id.test(job) || !["macos", "ios"].includes(platform) || !/^[a-f0-9]{40}$/.test(revision)
+  if (!id.test(job) || !["beamspeak:macos", "beamspeak:ios", "screenroom:ios", "screenroom:tvos"].includes(`${application}:${platform}`) || !/^[a-f0-9]{40}$/.test(revision)
       || !match || !Number.isSafeInteger(expires) || expires <= Date.now()) throw Error("Invalid signing request");
   const attempts = readdirSync(`/artifacts/${job}`).filter(a => id.test(a) && existsSync(`/artifacts/${job}/${a}/manifest.json`));
   if (attempts.length !== 1) throw Error("Expected one completed build");
   const dir = `/artifacts/${job}/${attempts[0]}`;
   const manifest = read(`${dir}/manifest.json`);
-  const stem = `beamspeak-${platform}-${version}-${match[1]}`;
-  const archive = stem + (platform === "ios" ? ".xcarchive.zip" : ".zip");
-  if (manifest.application !== "beamspeak" || manifest.id !== job || manifest.attempt !== attempts[0] ||
+  const stem = `${application}-${platform}-${version}-${match[1]}`;
+  const archive = stem + (platform === "macos" ? ".zip" : ".xcarchive.zip");
+  if (manifest.application !== application || manifest.id !== job || manifest.attempt !== attempts[0] ||
       manifest.platform !== platform || manifest.version !== version || manifest.number !== Number(match[1]) ||
       manifest.revision !== revision || Object.keys(manifest.files).length !== 1 || !digest.test(manifest.files[archive])) {
     throw Error("Build manifest mismatch");
   }
-  return { dir, archive, filename: stem + (platform === "ios" ? ".ipa" : ".zip"), sha256: manifest.files[archive] };
+  return { dir, archive, filename: stem + (platform === "macos" ? ".zip" : ".ipa"), sha256: manifest.files[archive] };
 }
 
 async function enqueue(): Promise<void> {
   const { JOB: job, PLATFORM: platform, REVISION: revision, VERSION: version } = process.env as Record<string, string>;
-  const req = { job, platform, revision, version, expires: Date.now() + lifetime, request: randomBytes(16).toString("hex") };
+  const req = { application: process.env.APPLICATION ?? "beamspeak", job, platform, revision, version, expires: Date.now() + lifetime, request: randomBytes(16).toString("hex") };
   const { dir, filename } = locate(req);
   mkdirSync(queue, { recursive: true, mode: 0o700 });
   const path = `${queue}/${job}`;
@@ -87,7 +87,7 @@ function serve(): void {
           const lease = randomBytes(16).toString("hex");
           claims.set(job, { lease, expires: request.expires, request: request.request, issued: false, writing: false });
           const { platform, revision, version } = request;
-          return Response.json({ job, platform, revision, version, lease, sha256 });
+          return Response.json({ application: request.application, job, platform, revision, version, lease, sha256 });
         }
         return blank();
       }
@@ -104,7 +104,7 @@ function serve(): void {
         claim.issued = true;
         const login = await fetch(`${BAO}/v1/auth/${AUTH}/login`, {
           method: "POST", redirect: "error", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ jwt: readFileSync("/jwt/token","utf8"), role: `${ROLE}-${req.platform}` }),
+          body: JSON.stringify({ jwt: readFileSync("/jwt/token","utf8"), role: `${req.application === "screenroom" ? "screenroom-apple-sign-v1" : ROLE}-${req.platform}` }),
           signal: AbortSignal.timeout(20000),
         });
         if (!login.ok) return blank(502);

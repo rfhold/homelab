@@ -1,4 +1,4 @@
-import type { App } from "./types";
+import type { App, AppleBuild } from "./types";
 
 export function page(apps: App[]): string {
   const escape = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;")
@@ -11,16 +11,19 @@ export function page(apps: App[]): string {
   const lock = icon("M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2ZM12 14v3");
   const download = icon("M12 3v12m-5-5 5 5 5-5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3");
   const plus = icon("M5 12h14M12 5v14");
-  const release = (build: App["ios"][number], latest: boolean) => {
+  const release = (build: AppleBuild, latest: boolean, label: "iOS" | "tvOS") => {
+    const tv = label === "tvOS";
+    const guidance = tv ? "Download the IPA on a Mac. Use Apple Configurator to install it on a registered Apple TV."
+      : "Open this page in Safari on a registered device.";
     const size = (build.size / 1_000_000).toLocaleString("en-US", { maximumFractionDigits: 1 });
     return `<div class="release">
       <div class="row">
-        ${latest ? "<h3>iOS</h3>" : ""}
+        ${latest ? `<h3>${label}</h3>` : ""}
         <strong>${escape(build.version)} <span>· Build ${escape(build.build)}</span></strong>
       </div>
       <p class="meta">${date(build.date)} · ${size} MB${build.expires ? ` · Expires ${date(build.expires)}` : ""}</p>
-      ${latest ? "<p>Open this page in Safari on a registered device.</p>" : ""}
-      <a class="action" href="${escape(build.install)}">${download}Install${latest ? " for iOS" : ` build ${escape(build.build)}`}</a>
+      ${latest ? `<p>${guidance}</p>` : ""}
+      <a class="action" href="${escape(build.install)}">${download}${tv ? "Download IPA" : "Install"}${latest ? ` for ${label}` : ` build ${escape(build.build)}`}</a>
       ${build.notes.trim() ? `<details><summary>Release notes</summary><p class="notes">${escape(build.notes)}</p></details>` : ""}
     </div>`;
   };
@@ -99,24 +102,23 @@ export function page(apps: App[]): string {
 <body>
 <main>
   <div class="row"><h1>Apps</h1><aside>${lock}Private network</aside></div>
-  ${apps.map(({ name, icon, ios, android }) => {
-    const [latest, ...previous] = ios;
+  ${apps.map(({ name, icon, apple, android }) => {
     return `<article>
       <header>${icon ? `<img src="${escape(icon)}" alt="" width="64" height="64">` : ""}<h2>${escape(name)}</h2></header>
-      ${latest ? `<section>
-        ${release(latest, true)}
+      ${apple.map(({ label, builds: [latest, ...previous] }) => `<section>
+        ${release(latest, true, label)}
         ${previous.length ? `<details><summary>Previous builds (${previous.length})</summary>
-          ${previous.map(build => release(build, false)).join("")}</details>` : ""}
-      </section>` : ""}
-      ${android ? `<section>
-        <div class="row"><h3>Android</h3><strong>${escape(android.version)}</strong></div>
+          ${previous.map(build => release(build, false, label)).join("")}</details>` : ""}
+      </section>`).join("")}
+      ${android.map(({ label, version, add, config, apk }) => `<section>
+        <div class="row"><h3>${escape(label)}</h3><strong>${escape(version)}</strong></div>
         <p>Use Obtainium to install the app and check for updates.</p>
-        <a class="action" href="${escape(android.add)}">${plus}Add to Obtainium</a>
-        <nav aria-label="Android downloads for ${escape(name)}">
-          <a download href="${escape(android.config)}">Download JSON</a>
-          ${android.apk ? `<a href="${escape(android.apk)}">Download APK</a>` : ""}
+        <a class="action" href="${escape(add)}">${plus}Add to Obtainium</a>
+        <nav aria-label="${escape(label)} downloads for ${escape(name)}">
+          <a download href="${escape(config)}">Download JSON</a>
+          ${apk ? `<a href="${escape(apk)}">Download APK</a>` : ""}
         </nav>
-      </section>` : ""}
+      </section>`).join("")}
     </article>`;
   }).join("") || "<p>No apps available.</p>"}
 </main>

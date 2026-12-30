@@ -8,16 +8,20 @@ set -- /artifacts/"$JOB"/*/manifest.json
 [[ $# == 1 && -f $1 && ! -L $1 ]]
 cd "$(dirname "$1")"
 [[ ${PWD##*/} =~ ^[0-9a-f]{32}$ ]]
-jq -e --arg id "$JOB" --arg sha "$REVISION" --arg attempt "${PWD##*/}" --arg version "$VERSION" --arg platform "$PLATFORM" --argjson number "$number" '
-  .application=="beamspeak" and .platform==$platform and .id==$id and .attempt==$attempt and
+case "$APPLICATION:$PLATFORM" in
+  beamspeak:android|beamspeak:macos|beamspeak:arch|beamspeak:windows|beamspeak:debian|screenroom:android|screenroom:android-tv) ;;
+  *) exit 1 ;;
+esac
+jq -e --arg app "$APPLICATION" --arg id "$JOB" --arg sha "$REVISION" --arg attempt "${PWD##*/}" --arg version "$VERSION" --arg platform "$PLATFORM" --argjson number "$number" '
+  .application==$app and .platform==$platform and .id==$id and .attempt==$attempt and
   .revision==$sha and .version==$version and .number==$number' manifest.json >/dev/null
 dir=$(mktemp -d /tmp/publish.XXXXXXXX)
 trap 'rm -rf "$dir"; rm -f /private/token' EXIT
 case "$PLATFORM" in
-  android|macos)
+  android|android-tv|macos)
     ext=apk
     if [[ $PLATFORM == macos ]]; then ext=zip; fi
-    file="beamspeak-$PLATFORM-$VERSION-$number.$ext"
+    file="$APPLICATION-$PLATFORM-$VERSION-$number.$ext"
     [[ $SIGNED =~ ^[a-f0-9]{64}$ && -f signed/$file && ! -L signed/$file ]]
     cp "signed/$file" "$dir/$file"
     jq -cn --arg file "$file" --arg sum "$SIGNED" '{($file):$sum}' > "$dir/sha256.json"
@@ -32,7 +36,7 @@ case "$PLATFORM" in
     ;;
   *) exit 1 ;;
 esac
-args=(--dir "$dir" --platform "$PLATFORM" --version "$VERSION" --revision "$REVISION")
+args=(--application "$APPLICATION" --dir "$dir" --platform "$PLATFORM" --version "$VERSION" --revision "$REVISION")
 publish-rc "${args[@]}" --dry-run
 [[ ${MODE:-} == publish ]] || exit 0
 jq -cn --rawfile jwt /jwt/token --arg role "$ROLE" '{$jwt,$role}' |

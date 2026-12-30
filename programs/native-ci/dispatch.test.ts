@@ -27,6 +27,27 @@ for (const platform of ["ios", "macos", "android", "arch", "debian", "windows"])
   });
 }
 
+test("Screenroom keeps both Apple targets private and signs Android with its own identity", () => {
+  for (const platform of ["android", "android-tv", "ios", "tvos"]) {
+    const run = releaseRun(`${revision} v0.1.0-rc.20-${platform} screenroom`);
+    const android = platform.startsWith("android");
+    expect(run.metadata.name).toBe(`screenroom-0-1-0-rc-20-${platform}`);
+    const { pipelineSpec, taskRunSpecs } = run.spec as {
+      pipelineSpec: { tasks: { name: string; params: { name: string; value: string }[] }[] };
+      taskRunSpecs: { serviceAccountName: string }[];
+    };
+    expect(pipelineSpec.tasks.map(t => t.name)).toEqual(["build", "sign", ...(android ? ["publish"] : []), "catalog"]);
+    if (android) expect(taskRunSpecs[0].serviceAccountName).toBe("screenroom-android-sign-v1");
+    else expect(JSON.stringify(run)).not.toContain("publish");
+    for (const task of pipelineSpec.tasks.filter(t => !android || t.name !== "sign")) {
+      expect(task.params.find(p => p.name === "application")?.value).toBe("screenroom");
+    }
+  }
+  for (const suffix of ["macos screenroom", "tvos beamspeak", "android-tv beamspeak", "android other"]) {
+    expect(() => releaseRun(`${revision} v0.1.0-rc.20-${suffix}`)).toThrow();
+  }
+});
+
 test("stable and unrelated tags stay out of native CI", () => {
   for (const tag of ["v0.1.0", "v0.1.0-7", "v0.1.0-rc.8", "v0.1.0-rc.08-ios", "v0.1.0-rc.8-server"]) {
     expect(() => releaseRun(`${revision} ${tag}`)).toThrow();

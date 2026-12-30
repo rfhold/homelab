@@ -16,30 +16,47 @@ export function respond(req: Request, root = "/catalog"): Response {
   for (const app of registry) {
     const base = `/${app.id}`;
     if (path === `${base}/icon.png`) return new Response(Bun.file(`${import.meta.dir}/${app.id}.png`), { headers });
-    const ios = releases(`${root}${base}/ios`);
-    const [android] = releases(`${root}${base}/android`);
-    const config = obtainium(app.repository, app.android, app.apk);
-    const download = `${base}/obtainium.json`;
-    if (android && path === download) return Response.json(config.config, {
-      headers: { ...headers, "Content-Disposition": `attachment; filename="${app.id}-obtainium.json"` },
-    });
-    for (const release of ios) {
-      const prefix = `${base}/${release.version}`;
-      if (path === `${prefix}/manifest.plist`) return new Response(manifest(app, release), {
-        headers: { ...headers, "Content-Type": "application/xml" },
+    const android: App["android"] = [];
+    for (const tv of [false, true]) {
+      const packageId = tv ? app.androidTv : app.android;
+      const pattern = tv ? app.tvApk : app.apk;
+      if (!packageId || !pattern) continue;
+      const platform = tv ? "android-tv" : "android";
+      const [latest] = releases(`${root}${base}/${platform}`);
+      if (!latest) continue;
+      const config = obtainium(app.repository, packageId, pattern, tv ? `${app.name} TV` : app.name);
+      const download = `${base}${tv ? "/android-tv" : ""}/obtainium.json`;
+      if (path === download) return Response.json(config.config, {
+        headers: { ...headers, "Content-Disposition": `attachment; filename="${app.id}${tv ? "-android-tv" : ""}-obtainium.json"` },
       });
-      if (path === `${prefix}/app.ipa`) return new Response(Bun.file(`${root}${base}/ios/${release.version}/app.ipa`), {
-        headers: { ...headers, "Content-Type": "application/octet-stream", ETag: `"${release.sha256}"` },
-      });
+      android.push({ label: tv ? "Android TV" : "Android", version: latest.version, apk: latest.apk, add: config.add, config: download });
     }
-    if (ios.length || android) apps.push({
-      id: app.id, name: app.name, icon: `${base}/icon.png`,
-      ios: ios.map(r => ({
-        version: r.version, build: r.version.split(".").at(-1)!, date: r.date, expires: r.expires!, size: r.size,
-        notes: r.notes ?? "", install: `itms-services://?action=download-manifest&url=${encodeURIComponent(`${origin}${base}/${r.version}/manifest.plist`)}`,
-      })),
-      android: android ? { version: android.version, repository: app.repository, apk: android.apk!, add: config.add, config: download } : undefined,
-    });
+    const apple: App["apple"] = [];
+    for (const platform of ["ios", "tvos"] as const) {
+      const tv = platform === "tvos";
+      if (tv && !app.tvos) continue;
+      const dir = `${root}${base}/${platform}`;
+      const builds: App["apple"][number]["builds"] = [];
+      for (const release of releases(dir)) {
+        const prefix = `${base}${tv ? "/tvos" : ""}/${release.version}`;
+        if (!tv && path === `${prefix}/manifest.plist`) return new Response(manifest(app, release), {
+          headers: { ...headers, "Content-Type": "application/xml" },
+        });
+        if (path === `${prefix}/app.ipa`) return new Response(Bun.file(`${dir}/${release.version}/app.ipa`), {
+          headers: {
+            ...headers, "Content-Type": "application/octet-stream", ETag: `"${release.sha256}"`,
+            ...(tv ? { "Content-Disposition": `attachment; filename="${app.id}-tvos-${release.version}.ipa"` } : {}),
+          },
+        });
+        builds.push({
+          version: release.version, build: release.version.split(".").at(-1)!, date: release.date,
+          expires: release.expires, size: release.size, notes: release.notes ?? "",
+          install: tv ? `${prefix}/app.ipa` : `itms-services://?action=download-manifest&url=${encodeURIComponent(`${origin}${prefix}/manifest.plist`)}`,
+        });
+      }
+      if (builds.length) apple.push({ label: tv ? "tvOS" : "iOS", builds });
+    }
+    if (apple.length || android.length) apps.push({ id: app.id, name: app.name, icon: `${base}/icon.png`, apple, android });
   }
   if (path !== "/") return new Response(null, { status: 404 });
   return new Response(page(apps), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });

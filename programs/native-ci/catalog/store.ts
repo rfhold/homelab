@@ -5,6 +5,13 @@ export const registry = [{
   id: "beamspeak", name: "BeamSpeak", bundle: "io.beamspeak", android: "io.beamspeak",
   repository: "https://git.holdenitdown.net/rfhold/beamspeak",
   apk: String.raw`^beamspeak-android-[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,3}-[1-9][0-9]{0,3}\.apk$`,
+}, {
+  id: "screenroom", name: "Screenroom", bundle: "tv.screenroom", android: "tv.screenroom",
+  repository: "https://git.holdenitdown.net/rfhold/screenroom",
+  apk: String.raw`^screenroom-android-[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,3}-[1-9][0-9]{0,3}\.apk$`,
+  androidTv: "tv.screenroom.tv",
+  tvApk: String.raw`^screenroom-android-tv-[0-9]+\.[0-9]+\.[0-9]+-rc\.[1-9][0-9]{0,3}-[1-9][0-9]{0,3}\.apk$`,
+  tvos: true,
 }];
 export type Entry = typeof registry[number];
 export interface Release {

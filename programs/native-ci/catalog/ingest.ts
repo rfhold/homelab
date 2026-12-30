@@ -7,12 +7,14 @@ function check(value: unknown): asserts value {
   if (!value) throw Error("Invalid signed catalog input");
 }
 
-export function expiration(data: Buffer, bundle: string): string {
+export function expiration(data: Buffer, bundle: string, platform: "ios" | "tvos" = "ios"): string {
   const xml = data.toString("utf8");
   const expiry = /<key>ExpirationDate<\/key>\s*<date>([\d:T-]+Z)<\/date>/.exec(xml)?.[1];
   check(expiry && Date.parse(expiry) > Date.now() && xml.includes("<key>ProvisionedDevices</key>"));
   const application = /<key>application-identifier<\/key>\s*<string>[A-Z0-9]+\.([^<]+)<\/string>/.exec(xml)?.[1];
   check(application === bundle && !/<key>get-task-allow<\/key>\s*<true/.test(xml));
+  const platforms = /<key>Platform<\/key>\s*<array>([\s\S]*?)<\/array>/.exec(xml)?.[1];
+  check(platforms?.includes(`<string>${platform === "ios" ? "iOS" : "tvOS"}</string>`));
   return expiry;
 }
 
@@ -41,7 +43,6 @@ if (import.meta.main) {
   const { JOB: job, REVISION: revision, PLATFORM: platform, VERSION: version, SIGNED: sha256 } = process.env;
   check(job && /^[a-f0-9]{32}$/.test(job) && revision && /^[a-f0-9]{40}$/.test(revision));
   check(version && rc.test(version) && sha256 && /^[a-f0-9]{64}$/.test(sha256));
-  check(platform === "ios" || platform === "android");
   const base = `/artifacts/${job}`;
   const attempts = readdirSync(base).filter(a => /^[a-f0-9]{32}$/.test(a));
   check(attempts.length === 1);
@@ -50,8 +51,11 @@ if (import.meta.main) {
   const app = registry.find(a => a.id === m.application);
   check(app && m.id === job && m.attempt === attempts[0] && m.platform === platform && m.revision === revision &&
     m.version === version && m.number === Number(rc.exec(version)![4]));
-  const ios = platform === "ios";
-  const file = `${app.id}-${platform}-${version}-${m.number}.${ios ? "ipa" : "apk"}`;
+  check(!process.env.APPLICATION || process.env.APPLICATION === app.id);
+  check(platform === "ios" || platform === "android" || (platform === "tvos" && app.tvos) ||
+    (platform === "android-tv" && app.androidTv));
+  const apple = platform === "ios" || platform === "tvos";
+  const file = `${app.id}-${platform}-${version}-${m.number}.${apple ? "ipa" : "apk"}`;
   const src = `${dir}/signed/${file}`;
   const { size, mtime } = statSync(src);
   check(size > 0 && size < 512 * 1024 * 1024);
@@ -59,12 +63,12 @@ if (import.meta.main) {
   for await (const chunk of Bun.file(src).stream()) hash.update(chunk);
   check(hash.digest("hex") === sha256);
   const release: Release = { revision, version, sha256, size, date: mtime.toISOString() };
-  if (ios) {
+  if (apple) {
     const profile = execFileSync("/usr/bin/unzip", ["-p", src, "Payload/*.app/embedded.mobileprovision"], { stdio: ["ignore", "pipe", "ignore"] });
-    release.expires = expiration(profile, app.bundle);
+    release.expires = expiration(profile, app.bundle, platform);
   } else {
     release.apk = `${app.repository}/releases/download/release%2Fv${version}/${file}`;
   }
-  commit(`/catalog/${app.id}/${platform}`, release, ios ? src : undefined);
+  commit(`/catalog/${app.id}/${platform}`, release, apple ? src : undefined);
   console.log(app.id, platform, version, sha256);
 }

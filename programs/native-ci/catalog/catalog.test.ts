@@ -43,10 +43,67 @@ test("serve only listed files and link the signed package", async () => {
   expect(await get("/").text()).toContain("obtainium://app/");
   expect((await get("/beamspeak/obtainium.json").json()).apps[0].id).toBe("io.beamspeak");
 });
-test("profile must match the app, have devices and be current", () => {
+test("Screenroom separates Android and Android TV prerelease imports", async () => {
+  const root = stage();
+  const get = (path: string) => respond(new Request(`https://install.holdenitdown.net${path}`), root);
+  const variants = [
+    ["android-tv", "tv.screenroom.tv", "/screenroom/android-tv/obtainium.json"],
+    ["android", "tv.screenroom", "/screenroom/obtainium.json"],
+  ] as const;
+  const filename = (platform: string) => `screenroom-${platform}-0.1.0-rc.20-20.apk`;
+  for (const [platform, id, path] of variants) {
+    expect(get(path).status).toBe(404);
+    const apk = `https://git.holdenitdown.net/rfhold/screenroom/releases/download/release%2Fv0.1.0-rc.20/${filename(platform)}`;
+    commit(`${root}/screenroom/${platform}`, { ...entry, version: "0.1.0-rc.20", apk });
+    const { apps: [app] } = await get(path).json();
+    expect(app.id).toBe(id);
+    expect(app.url).toBe("https://git.holdenitdown.net/rfhold/screenroom");
+    const settings = JSON.parse(app.additionalSettings);
+    expect(settings.includePrereleases).toBe(true);
+    const filter = new RegExp(settings.apkFilterRegEx);
+    for (const [other] of variants) expect(filter.test(filename(other))).toBe(other === platform);
+    expect(filter.test(filename(platform).replace(".apk", "-unsigned.apk"))).toBe(false);
+    expect(filter.test(filename(platform).replace("-rc.20", ""))).toBe(false);
+    const html = await get("/").text();
+    expect(html).toContain(`obtainium://app/${encodeURIComponent(JSON.stringify(app))}`);
+    expect(html).toContain(apk);
+    expect(html).toContain(path);
+  }
+  expect(get("/beamspeak/android-tv/obtainium.json").status).toBe(404);
+});
+test("Screenroom serves a private tvOS IPA and an independent iOS install manifest", async () => {
+  const root = stage();
+  const get = (path: string) => respond(new Request(`https://install.holdenitdown.net${path}`), root);
+  const tv = `/screenroom/tvos/${entry.version}`;
+  const ios = `/screenroom/${entry.version}`;
+  writeFileSync(`${root}/input`, "tv");
+  commit(`${root}/screenroom/tvos`, { ...entry, size: 2, sha256: createHash("sha256").update("tv").digest("hex") }, `${root}/input`);
+  const html = await get("/").text();
+  expect(html).toContain("Apple Configurator");
+  expect(html).toContain(`${tv}/app.ipa`);
+  expect(html).not.toContain("Safari");
+  expect(html).not.toContain("itms-services");
+  expect(get(`${ios}/manifest.plist`).status).toBe(404);
+  writeFileSync(`${root}/input`, "ipa");
+  commit(`${root}/screenroom/ios`, entry, `${root}/input`);
+  expect(get(`${tv}/manifest.plist`).status).toBe(404);
+  const download = get(`${tv}/app.ipa`);
+  expect(download.headers.get("Content-Disposition")).toContain("attachment");
+  expect(download.headers.get("Cache-Control")).toContain("private");
+  expect(await download.text()).toBe("tv");
+  const plist = await get(`${ios}/manifest.plist`).text();
+  expect(plist).toContain("<string>tv.screenroom</string>");
+  expect(plist).toContain(`https://install.holdenitdown.net${ios}/app.ipa`);
+  expect(await get(`${ios}/app.ipa`).text()).toBe("ipa");
+  expect((await get("/").text()).match(/itms-services:/g)).toHaveLength(1);
+  expect((await get("/screenroom/icon.png").arrayBuffer()).byteLength).toBeGreaterThan(0);
+});
+test("profile must match the app and platform, have devices and be current", () => {
   const expiry = "2099-01-01T00:00:00Z";
-  const xml = `<key>application-identifier</key><string>TEAM.io.app</string><key>ExpirationDate</key><date>${expiry}</date><key>ProvisionedDevices</key>`;
+  const xml = `<key>application-identifier</key><string>TEAM.io.app</string><key>ExpirationDate</key><date>${expiry}</date><key>ProvisionedDevices</key><key>Platform</key><array><string>iOS</string></array>`;
   expect(expiration(Buffer.from(xml), "io.app")).toBe(expiry);
+  expect(() => expiration(Buffer.from(xml), "io.app", "tvos")).toThrow();
+  expect(expiration(Buffer.from(xml.replace("iOS", "tvOS")), "io.app", "tvos")).toBe(expiry);
   for (const part of ["io.app", "2099", "ProvisionedDevices"]) {
     expect(() => expiration(Buffer.from(xml.replace(part, "2001")), "io.app")).toThrow();
   }

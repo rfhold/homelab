@@ -1,7 +1,7 @@
 config:
-  native-ci:publisherImage: cr.holdenitdown.net/rfhold/native-ci-publisher@sha256:7149812448b2f98bb7fe4d5f69f86e666f0402b26c76b964de82a248d5997a33
+  native-ci:publisherImage: cr.holdenitdown.net/rfhold/native-ci-publisher@sha256:b324f004caacff07a93616afb3ac276cf2571c8ee759dc31b8dfdbcb3e54a6a2
   native-ci:signerFingerprint: 70cafd9a1eddc5d4ada61324a8844491c3189f11b683a5d89d349bca41ea9d62
-  native-ci:image: cr.holdenitdown.net/rfhold/native-ci-relay@sha256:85110b37ae713728f4f8ea31bc4c847b76517df8203651bd3cd7a3d733d44a15
+  native-ci:image: cr.holdenitdown.net/rfhold/native-ci-relay@sha256:01a328a252fb4aacd3d6ffeb3767b64ece600aca19ed064d6520434b72d38a62
   native-ci:apple: "11177a5d8efb781b2b5069a2858886523284a426cde0acb5cbcd0171cd818552"
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon

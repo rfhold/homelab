@@ -2,6 +2,7 @@ export function obtainium(
   repo: string,
   packageId: string,
   pattern: string,
+  displayName?: string,
 ): { add: string; config: unknown } {
   const url = new URL(repo);
   if (url.protocol !== "https:" || url.username || url.password || url.search || url.hash) {
@@ -12,7 +13,7 @@ export function obtainium(
     id: packageId,
     url: repo,
     author,
-    name: packageId === "io.beamspeak" ? "BeamSpeak" : name,
+    name: displayName ?? (packageId === "io.beamspeak" ? "BeamSpeak" : name),
     overrideSource: "Codeberg",
     additionalSettings: JSON.stringify({
       includePrereleases: true,

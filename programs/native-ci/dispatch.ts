@@ -1,37 +1,39 @@
 import { readFileSync } from "node:fs";
 
 export function releaseRun(line: string): { metadata: { name: string; annotations: Record<string,string> }; spec: object; apiVersion: string; kind: string } {
-  const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|ios|macos|arch|debian|windows)$/.exec(line);
+  const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|android-tv|ios|tvos|macos|arch|debian|windows)(?: (beamspeak|screenroom))?$/.exec(line);
   if (!match) throw Error("Invalid verified tag");
-  const [, revision, version, number, platform] = match;
-  const android = platform === "android";
-  const apple = platform === "ios" || platform === "macos";
-  const signer = android ? "beamspeak-android-sign-v1" : "beamspeak-apple-sign-v1";
+  const [, revision, version, number, platform, application = "beamspeak"] = match;
+  const android = platform === "android" || platform === "android-tv";
+  const privateApple = platform === "ios" || platform === "tvos";
+  if (application === "screenroom" ? !android && !privateApple : ["tvos", "android-tv"].includes(platform)) throw Error("Invalid platform");
+  const apple = privateApple || platform === "macos";
+  const signer = android ? `${application}-android-sign-v1` : "beamspeak-apple-sign-v1";
   const publish = "beamspeak-publish-v1";
   const job = { name: "job", value: "$(tasks.build.results.job)" };
   const task = "native-build";
-  const params = Object.entries({ revision, version, number, platform }).map(([name, value]) => ({ name, value }));
+  const params = Object.entries({ revision, version, number, platform, application }).map(([name, value]) => ({ name, value }));
   const identity = [job, ...params.filter(p => p.name !== "number")];
   return {
     apiVersion: "tekton.dev/v1", kind: "PipelineRun",
-    metadata: { name: `beamspeak-${version.replaceAll(".", "-")}-${platform}`, annotations: { "native-ci/revision": revision } },
+    metadata: { name: `${application}-${version.replaceAll(".", "-")}-${platform}`, annotations: { "native-ci/revision": revision } },
     spec: {
       timeouts: { pipeline: "6h", tasks: "6h" },
       taskRunSpecs: [
         ...(android ? [{ pipelineTaskName: "sign", serviceAccountName: signer,
           podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }] : []),
-        ...(platform === "ios" ? [] : [{ pipelineTaskName: "publish", serviceAccountName: publish,
+        ...(privateApple ? [] : [{ pipelineTaskName: "publish", serviceAccountName: publish,
           podTemplate: { nodeSelector: { "kubernetes.io/arch": "amd64" } } }]),
       ],
       pipelineSpec: {
         results: [job],
         tasks: [{ name: "build", timeout: "3h5m", taskRef: { name: task }, params },
           ...(android || apple ? [{ name: "sign", timeout: apple ? "2h" : "15m", taskRef: { name: signer },
-            params: apple ? identity : [job, { name: "revision", value: revision }] }] : []),
-          ...(platform === "ios" ? [] : [{ name: "publish", timeout: "45m", taskRef: { name: publish },
+            params: apple ? identity : [job, { name: "revision", value: revision }, { name: "platform", value: platform }] }] : []),
+          ...(privateApple ? [] : [{ name: "publish", timeout: "45m", taskRef: { name: publish },
             params: [...identity, { name: "signed", value: android || apple ? "$(tasks.sign.results.sha256)" : "" },
               { name: "mode", value: "publish" }] }]),
-          ...(android || platform === "ios" ? [{ name: "catalog", timeout: "5m", taskRef: { name: "catalog-ingest" },
+          ...(android || privateApple ? [{ name: "catalog", timeout: "5m", taskRef: { name: "catalog-ingest" },
             runAfter: [android ? "publish" : "sign"],
             params: [...identity, { name: "signed", value: "$(tasks.sign.results.sha256)" }] }] : [])],
       },
