@@ -1,0 +1,16 @@
+[Unit]
+Description=Native build worker
+Requires=docker.service
+After=docker.service
+
+[Service]
+WorkingDirectory=%h
+ExecStart=/usr/local/bin/build-worker -root %h/jobs -token-file %h/worker.token
+Restart=always
+RestartSec=15
+TimeoutStopSec=60
+UMask=0077
+Nice=10
+
+[Install]
+WantedBy=default.target

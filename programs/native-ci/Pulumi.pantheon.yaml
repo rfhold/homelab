@@ -1,0 +1,7 @@
+config:
+  native-ci:image: cr.holdenitdown.net/rfhold/native-ci-relay@sha256:85110b37ae713728f4f8ea31bc4c847b76517df8203651bd3cd7a3d733d44a15
+  native-ci:apple: "11177a5d8efb781b2b5069a2858886523284a426cde0acb5cbcd0171cd818552"
+  kubernetes:clusterIdentifier: pantheon
+  kubernetes:context: pantheon
+  native-ci:linux: ede02f3e9e1d2d7f95f939a6a1df2ba5934a531242115562d045cfcd4dd22240
+encryptionsalt: v1:v1d5lzrfKOI=:v1:Yr7RbgKZpGTF+see:9aExaANkZQpaGgjXdx1aUFloXCp3yg==

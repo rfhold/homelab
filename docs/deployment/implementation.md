@@ -18,6 +18,14 @@ See [app delivery operations](operations/app-delivery.md) for prerequisites and 
 
 This document summarizes repository source. It is not evidence that a build ran, an image exists in a registry, or a rendered resource matches a live cluster.
 
+## BeamSpeak native release candidates
+
+The [native CI stack](../../programs/native-ci/index.ts) runs in `native-ci` on Pantheon. Every two minutes the [tag verifier](../../programs/native-ci/tags.sh) checks signed annotated tags on BeamSpeak main history against the Tekton release keys. The [dispatcher](../../programs/native-ci/dispatch.ts) creates a PipelineRun for each `vX.Y.Z-rc.N-PLATFORM` tag. Platforms are `android`, `ios`, `macos`, `arch`, `debian` and `windows`. The RC number is the build number. Keep the PipelineRun while its tag exists: removing it permits redispatch.
+
+`native-build` submits work to the relay. Only worker claims and job traffic cross the private HTTPS route. The relay uses a dedicated NATS account and stages artifacts and checksums on a protected 20 GiB CephFS claim. Daily cleanup removes job directories older than three full days. Use separate worker tokens and configure their SHA-256 fingerprints in the stack.
+
+The [Mac worker](../../deploys/native-ci/net.holdenitdown.build-worker.plist) runs Apple builds as `ci`. Vulkan runs the other builds in rootless Docker through the [user service](../../deploys/native-ci/build-worker.service). Keep signing identities outside recipe environments. The [Android signer](../../programs/native-ci/android-sign.sh) uses a dedicated OpenBao role and checks the APK certificate. Apple signing runs separately as `ci-sign`, with a dedicated default keychain containing Apple intermediate certificates and a temporary signing keychain. Keep Ad Hoc builds private. The dispatcher currently stops at staging and Android signing. Apple signing, notarization, publication and tap updates require separate steps.
+
 ## Image Classes
 
 | Class | Tracked source | Publishing path |
