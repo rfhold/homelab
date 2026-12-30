@@ -42,7 +42,6 @@ export const routes: Route[] = [
         indexOperatorImage: ['screenroom-index-operator', 'dual'], webImage: ['screenroom-web', 'dual'],
     } },
     { repo: 'beamspeak', event: 'main', target: 'beamspeak-server/pantheon', pipeline: 'beamspeak-server', artifacts: single('beamspeak-server') },
-    { repo: 'beamspeak', event: 'tag', target: 'beamspeak/prod', pipeline: 'beamspeak-release', artifacts: { serverPackage: ['beamspeak-deb', 'deb'] } },
 ];
 
 const targets = new Set([
@@ -53,7 +52,7 @@ const targets = new Set([
     ...'authentik bitwarden dav forgejo kiwix meilisearch rss searxng sourcebot tplink-omada trmnl'.split(' ').map(p => `${p}/romulus`),
     ...'backup cloudnative-pg dns ingress monitoring nebula-peer object-storage reloader storage'.split(' ').flatMap(p => [`${p}/romulus`, `${p}/pantheon`]),
     ...'agent-gateway akvorado beamspeak-backup buildkit container-registry firecrawl grafana-alerts grafana-dashboards grafana-recording-rules grafana immich nats nvidia-runtime nvr openbao package-mirrors strimzi tekton'.split(' ').map(p => `${p}/pantheon`),
-    'backup/jupiter', 'monitoring/jupiter',
+    'backup/jupiter', 'monitoring/jupiter', 'beamspeak/prod',
 ]);
 
 export function resolveTarget(target: string) {
@@ -61,7 +60,7 @@ export function resolveTarget(target: string) {
     const [project, stack] = target.split('/');
     const directory = `programs/${project}`;
     const route = routes.find(r => r.target === target);
-    const held = stack === 'jupiter' || target === 'tekton/pantheon';
+    const held = stack === 'jupiter' || target === 'tekton/pantheon' || target === 'beamspeak/prod';
     return { project, stack, directory, route, held };
 }
 

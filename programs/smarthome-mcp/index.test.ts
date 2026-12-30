@@ -263,6 +263,8 @@ describe("configuration policy", () => {
     );
     assert.match(preview, /^\s*smarthome-mcp:protectData: (?:"false"|false)$/m);
     assert.match(production, /^\s*smarthome-mcp:protectData: (?:"true"|true)$/m);
+    assert.match(production, /^\s*smarthome-mcp:databaseStorageSize: 20Gi$/m);
+    assert.match(production, /^\s*smarthome-mcp:backupRetention: 30d$/m);
     assert.match(
       preview,
       /^\s*smarthome-mcp:homeAssistantSshHost: 172\.16\.1\.10$/m,

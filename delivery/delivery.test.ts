@@ -54,7 +54,7 @@ function run(r: Route) {
 }
 
 test('each producer and ref resolves to one program, complete artifact set and isolated stack', () => {
-    expect(new Set(routes.map(r => r.target)).size).toBe(17);
+    expect(new Set(routes.map(r => r.target)).size).toBe(16);
     for (const r of routes) {
         const { directory, project } = resolveTarget(r.target);
         expect(parse(readFileSync(`${directory}/Pulumi.yaml`, 'utf8')).name).toBe(project);
@@ -64,18 +64,17 @@ test('each producer and ref resolves to one program, complete artifact set and i
         expect(() => validateImages(r, {})).toThrow();
         expect(() => validateImages(r, { ...pins.images, extra: 'x' })).toThrow();
         expect(() => validateImages(r, { ...pins.images, [Object.keys(pins.images)[0]]: 'other:latest' })).toThrow();
-        if (r.repo !== 'beamspeak') {
-            const observed = JSON.parse(readFileSync(`delivery/pins/${r.target}.json`, 'utf8'));
-            validateImages(r, observed.images);
-            if (observed.revision) expect(changed(r, observed, observed)).toBeFalse();
-            else expect(() => changed(r, observed, pins)).toThrow();
-        }
+        const observed = JSON.parse(readFileSync(`delivery/pins/${r.target}.json`, 'utf8'));
+        validateImages(r, observed.images);
+        if (observed.revision) expect(changed(r, observed, observed)).toBeFalse();
+        else expect(() => changed(r, observed, pins)).toThrow();
     }
     expect(routeFor('screenroom', tag)).toBeUndefined();
     expect(routeFor('artifacts', tag)).toBeUndefined();
     expect(routeFor('waltr', `${tag}-rc1`)).toBeUndefined();
     expect(routeFor('beamspeak', main)?.target).toBe('beamspeak-server/pantheon');
-    expect(routeFor('beamspeak', tag)?.target).toBe('beamspeak/prod');
+    expect(routeFor('beamspeak', tag)).toBeUndefined();
+    expect(resolveTarget('beamspeak/prod').held).toBeTrue();
     expect(routeFor('faktory', tag)?.artifacts.visualRendererImage[1]).toBe('amd64');
     expect(() => routeFor('inbox', main)).toThrow();
 });
