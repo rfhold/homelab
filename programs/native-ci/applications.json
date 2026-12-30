@@ -16,6 +16,16 @@
     },
     "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
   },
+  "silverfish": {
+    "name": "Silverfish",
+    "repository": "rfhold/silverfish",
+    "androidCertificate": "4a69756e1a4376a6179e902bf6054b6accdeb1f84500100285c4e943aaddc964",
+    "platforms": {
+      "android": { "package": "net.silverfish" },
+      "ios": { "bundleId": "net.silverfish", "keyOwner": "beamspeak" }
+    },
+    "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
+  },
   "screenroom": {
     "name": "Screenroom",
     "repository": "rfhold/screenroom",
