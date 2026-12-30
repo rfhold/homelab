@@ -1,0 +1,24 @@
+{
+  "name": "beamspeak-server-infra",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "build": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@pulumi/kubernetes": "4.28.0",
+    "@pulumi/pulumi": "3.226.0",
+    "@pulumi/random": "4.19.1",
+    "@pulumi/tls": "5.3.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.19.15",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "@pulumi/pulumi": "3.226.0",
+    "brace-expansion": "5.0.8",
+    "tar": "7.5.22"
+  }
+}
