@@ -6,4 +6,5 @@ config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
   native-ci:linux: ede02f3e9e1d2d7f95f939a6a1df2ba5934a531242115562d045cfcd4dd22240
-encryptionsalt: v1:v1d5lzrfKOI=:v1:Yr7RbgKZpGTF+see:9aExaANkZQpaGgjXdx1aUFloXCp3yg==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6MWJkNFl3R04waTA0TW5uZ0RJUktIVXFheVMvSGswQWNCQis5WXZkOVl4Vy9uNjVPYk9XVENYNStYUEpjMC9KUzMrWmdlTzhRQVAwZmx3d2k=
