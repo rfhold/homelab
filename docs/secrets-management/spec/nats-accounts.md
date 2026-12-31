@@ -55,8 +55,9 @@ The account remains declared, so brokers retain its revocation claim and data.
 For access restoration, increase the generation and clear `revoked` through an approved platform change.
 A deliberate `revoked: false` change alone restores the same user; platform reviewers must reject accidental reactivation.
 
-Pulumi applies re-sign JWTs under the same keys.
-JWT bytes and OpenBao credential records can change without a user-key rotation.
+Pulumi retains signed JWTs in encrypted Stashes. Each Stash name includes a digest of the verified header and claims, excluding only top-level issuance time and token ID.
+The program verifies the retained signature and compares its claims with the current declaration before reuse.
+Changed quotas or revocations replace the affected account claim. Unchanged user JWTs stay stable.
 Only a generation increase creates another user identity.
 An application Secret update does not restart application pods.
 Rotation requires coordinated Tekton, NATS, and application updates.

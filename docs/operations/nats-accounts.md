@@ -104,6 +104,11 @@ Preserve the same keys and complete the approved rollout; do not generate replac
 Account JWTs use an in-memory preload; claim changes force a broker pod rollout.
 Private account keys and JetStream data identity remain stable.
 
+An unchanged preview should leave the broker configuration, StatefulSet checksum and administrator Secret unchanged.
+The first adoption of JWT Stashes issues fresh tokens under the existing keys. Verify the rolling restart and repeat the preview.
+Subsequent policy changes can create and retire claim Stashes. Check that only the expected claim identities change.
+Stop on any proposed replacement of protected entropy, user generation, storage or account identity.
+
 ## Application pipeline interface
 
 NATS and application stacks enable `kubernetes:enableSecretMutable` for in-place Secret updates.

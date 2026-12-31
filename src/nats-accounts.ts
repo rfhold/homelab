@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { encodeAccount, encodeOperator, encodeUser, fmtCreds } from "@nats-io/jwt";
+import { decode, encodeAccount, encodeOperator, encodeUser, fmtCreds } from "@nats-io/jwt";
 import { fromSeed, Prefix, type KeyPair } from "@nats-io/nkeys";
 import { Codec } from "@nats-io/nkeys/lib/codec";
 
@@ -55,6 +55,21 @@ export interface NatsPipelineCredential {
 
 const text = new TextDecoder();
 const bytes = new TextEncoder();
+
+export function claimIdentity(jwt: string): string {
+  try {
+    const { iat, jti, ...claims } = decode(jwt);
+    if (!Number.isSafeInteger(iat) || !jti) throw new Error();
+    return createHash("sha256").update(JSON.stringify([jwt.split(".")[0], claims])).digest("hex");
+  } catch {
+    throw new Error("Invalid signed NATS claim");
+  }
+}
+
+export function reuseClaim(candidate: string, retained: string): string {
+  if (claimIdentity(candidate) !== claimIdentity(retained)) throw new Error("NATS claim identity mismatch");
+  return retained;
+}
 
 function key(prefix: Prefix, entropy: Uint8Array): KeyPair {
   if (entropy.length !== 32) throw new Error("NATS keys require 32 bytes of protected entropy");

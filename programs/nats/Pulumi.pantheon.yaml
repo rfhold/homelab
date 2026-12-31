@@ -24,7 +24,7 @@ config:
       maxDisk: 16777216
       maxMemory: 8388608
       maxStreams: 1
-      maxConsumers: 8
+      maxConsumers: 9
       maxConnections: 4
     - repository: rfhold/artifacts
       environments:
