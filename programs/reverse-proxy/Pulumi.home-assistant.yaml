@@ -1,4 +1,3 @@
-encryptionsalt: v1:5E1cHbBw/bw=:v1:LO4I+yEe5px12XEK:gSV4/HXFOMGg/TyT6RvqODlbOq5ExA==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -20,3 +19,5 @@ config:
   reverse-proxy:websocketSupport: true
   reverse-proxy:hostnames:
     - home.rholden.dev
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6eWdWVlZVQmVvdkVzNm5iNUZXa1JydTg2YjBCY2EvTTMram9Zeml0cDFOSUhnemF2TzIxZi9aaGNpZEt3UFR2U21GVnN1WC90MmcydVNRUkQ=
