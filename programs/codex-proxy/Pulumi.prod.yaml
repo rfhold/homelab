@@ -5,3 +5,5 @@ config:
   codex-proxy:storageClass: shared-fs
   codex-proxy:dataStorageSize: 10Gi
   codex-proxy:protectData: true
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6ajJKMDg0VWdNVGZFdU55UGJuUnNhaWNpYVBHWmMveFFBclJBeWI1K2hJc3VwTm1qWW1rclo1MDc3S090R0NMaVhnSHRabnVMTGNEalZ0c20=

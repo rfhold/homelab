@@ -23,6 +23,7 @@ config:
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
     - target: codex-proxy/prod
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
@@ -53,11 +54,13 @@ config:
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
     - target: faktory/preview
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
     - target: faktory/prod
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a

@@ -13,7 +13,8 @@ config:
   faktory:backupRetention: 30d
   faktory:databaseStorageSize: 20Gi
   faktory:protectData: "true"
-  faktory:mcpOAuthCimdTrustedPrivateOrigins: [https://waltr.holdenitdown.net]
+  faktory:mcpOAuthCimdTrustedPrivateOrigins: ['https://waltr.holdenitdown.net']
   faktory:oauthWrappingKeyVersions: [v1]
   faktory:oauthActiveWrappingKeyVersion: v1
-encryptionsalt: v1:I4fbvllTLew=:v1:NOh8yTi9RQAa1XQc:a7J7InNeTE84heeM6Py3aX/ExETd9Q==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6V3FXeVRaUEhieDkyL0p2U3hnRkh6dkZmUnR3YmJ4d21FcEZqdityM1N5YnNaRnlxOTZLRlcrMGxhOFBtWkthUmZCaS9GbUU2Nm9uWnRvcmI=
