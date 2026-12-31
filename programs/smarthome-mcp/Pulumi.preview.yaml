@@ -25,4 +25,5 @@ config:
     - https://preview-waltr.holdenitdown.net
   smarthome-mcp:mcpOAuthWrappingKeyVersions: [v1]
   smarthome-mcp:mcpOAuthActiveWrappingKeyVersion: v1
-encryptionsalt: v1:JpursO2VfUY=:v1:b36ZTkbO7H7FZE0d:kQRTPgYHEdvYZTV5kFmLRAlYatccPg==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6dS9sLzFaSmZRUy9TQWtpZ1B6TVFUL3dtQjNzdUtYY0xLTEVVYlZ4UEEzSkZCamtNc3ZlMlNwd3B2NkQxZ2VRWnpkUkpJSVhxMWxDNG9KNFM=

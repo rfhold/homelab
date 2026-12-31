@@ -26,4 +26,5 @@ config:
   screenroom:credentialStorageClass: shared-fs
   screenroom:backupRetention: 14d
   screenroom:backupSchedule: 0 0 2 * * *
-encryptionsalt: v1:Vme/yzxqCjQ=:v1:HE7iyX7e6GruYP7E:1h7E+fPRMlQsnX6Ja6RQ80MM0wdmVw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6bmlFSmFFQkU5YjFwRVFpTVFNWUg4c0xodHErK0M0a1hiWnp5dC9FVDBVdWpkTXdTeXB6dk53czk0Ylo2NHZsYm10ZWVCWXowb291NXpsTGk=
