@@ -55,6 +55,7 @@ test('Recall Transit opt-in isolates the JWT and removes passphrase injection fo
         expect(spec.volumes.find((v: any) => v.name === 'openbao-ci-jwt').projected.sources[0].serviceAccountToken.audience).toBe(role);
         expect(JSON.stringify(prepare)).not.toContain('openbao-ci');
         expect(JSON.stringify(execute)).not.toMatch(/PASSPHRASE|openbao-ci-jwt/);
+        expect(execute.env.some((v: any) => v.value === '')).toBe(false);
         expect(execute.envFrom.map((v: any) => v.secretRef.name)).toEqual(['authentik-credentials']);
         expect(execute.env.filter((v: any) => v.valueFrom?.secretKeyRef).map((v: any) => v.name))
             .toEqual(['PULUMI_BACKEND_URL', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']);

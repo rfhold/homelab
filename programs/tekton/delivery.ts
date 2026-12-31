@@ -172,7 +172,7 @@ printf %s "$digest" >/work/promoted
             ...env, { name: 'OPERATION', value: operation }, { name: 'JOB', value: '$(params.job)' },
             { name: 'DELIVERY_TARGET', value: target }, { name: 'DELIVERY_CLUSTER', value: cluster },
             { name: 'DELIVERY_PROFILE_ID', value: fingerprint(profile) },
-            { name: 'DELIVERY_CLUSTER_SERVER', value: server ?? '' }, { name: 'DELIVERY_BACKEND_URL', value: backend },
+            { name: 'DELIVERY_CLUSTER_SERVER', value: server ?? (transit ? undefined : '') }, { name: 'DELIVERY_BACKEND_URL', value: backend },
             { name: 'RUN_UID', valueFrom: { fieldRef: { fieldPath: 'metadata.uid' } } },
             { name: 'SERVICE_ACCOUNT', valueFrom: { fieldRef: { fieldPath: 'spec.serviceAccountName' } } },
         ], volumeMounts: [checkout, session, ...(hetzner ? [] : [{ name: 'profile', mountPath: '/profile', readOnly: true }]),
