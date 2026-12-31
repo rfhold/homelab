@@ -1,0 +1,6 @@
+name: recall
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Restricted Recall reports and MCP service on Pantheon

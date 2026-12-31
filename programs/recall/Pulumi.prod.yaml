@@ -1,0 +1,14 @@
+config:
+  kubernetes:context: pantheon
+  recall:namespace: recall
+  recall:hostname: recall.holdenitdown.net
+  recall:authentikBaseUrl: https://auth.holdenitdown.net
+  recall:operatorGroup: authentik Admins
+  recall:mcpCallback: http://127.0.0.1:19876/mcp/oauth/callback
+  recall:httpsIngressEgressCidr: 172.16.4.60/32
+  recall:databaseImage: ghcr.io/cloudnative-pg/postgresql:18.0-system-trixie@sha256:8221c6455c5b90bcdc739ebf2bb977fcb9525db4f3ff2339dd88054f920b1413
+  recall:databaseStorageSize: 20Gi
+  recall:backupEndpoint: https://s3.pantheon.holdenitdown.net
+  recall:backupRetention: 30d
+  recall:backupSchedule: "0 15 3 * * *"
+encryptionsalt: v1:5JggZPIHYVA=:v1:zd3Ad/EoJPslUJAf:XkhndAchWHWCj8MDhzmPgpypPTdbTg==

@@ -1,5 +1,19 @@
 # App delivery operations
 
+## Recall on Pantheon
+
+The [Recall CI project](../../../programs/recall-ci/index.ts) owns only `pac-rfhold-recall` and the shared `delivery-recall-prod-*` resources. It uses the [existing delivery generator](../../../programs/tekton/delivery.ts). Keep this enrollment out of `tekton/pantheon` to avoid duplicate ownership. Review the full `recall-ci/pantheon` diff separately when changing the profile or embedded delivery code.
+
+The [application project](../../../programs/recall/index.ts) has one stack, `recall/prod`. Its first pin must match a successful main publication and pass registry verification for both architectures. Bootstrap with manual preview and approved up before enabling release. Subsequent main pushes may change only the application image. The single replica uses `Recreate`; consumers should reconnect and read `recall://events?after={id}` with the last processed report ID.
+
+Check the SPA and `/.well-known/oauth-protected-resource/mcp` on `https://recall.holdenitdown.net`. Unauthenticated requests to `/api/reports` and `/mcp` must return 401. Keep `/livez` and `/readyz` internal. Verify operator sign-in, MCP discovery and notification delivery with a synthetic submission. Use synthetic reports only until retention, consent, deletion, application-specific access and auditing are available.
+
+The three [Authentik providers](../../../programs/recall/authentik.ts) use distinct audiences. The browser and MCP client use public authorization flows. The server holds per-provider introspection credentials for Authentik 2025.10.2. Revalidate public-provider introspection before Authentik upgrades. Restart the deployment after rotating credentials. Never include tokens or report contents in diagnostics.
+
+For recovery, suspend the Recall dispatcher with authorization, verify migration compatibility, and restore known-good code through a reviewed main commit. Preserve the protected namespace, database and backup claim. Validate restores separately before switching databases.
+
+## Shared and isolated delivery
+
 Each step that changes infrastructure, credentials or a repository requires separate approval.
 Pantheon app profiles use `shared: true` and the existing `pipelines-as-code` credentials. Keep the deployer bindings active. The Git token has broader access than the single pin path checked by the runner. Treat every workflow with access to those credentials as trusted.
 

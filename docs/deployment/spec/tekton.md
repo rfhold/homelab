@@ -9,7 +9,7 @@ Keep the shared v1 interfaces available for producers during the transition. Kee
 | --- | --- | --- |
 | Artifacts, Claude Proxy, FTP to Immich | prod | None |
 | Codex Proxy | prod | None |
-| Silverfish | prod | None |
+| Recall, Silverfish | prod | None |
 | Faktory, Homelab MCP, Re-search, Smarthome MCP, Waltr | preview | prod |
 | Screenroom | preview | None |
 | BeamSpeak | `beamspeak-server/pantheon` | `beamspeak/prod` |

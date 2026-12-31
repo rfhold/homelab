@@ -25,7 +25,7 @@ function pair(repo: string, artifacts: Record<string, Artifact>): Route[] {
 }
 
 export const routes: Route[] = [
-    ...['artifacts', 'claude-proxy', 'codex-proxy', 'ftp-to-immich', 'silverfish'].map((repo): Route => ({
+    ...['artifacts', 'claude-proxy', 'codex-proxy', 'ftp-to-immich', 'recall', 'silverfish'].map((repo): Route => ({
         repo, event: 'main', target: `${repo}/prod`, pipeline: repo === 'ftp-to-immich' ? `${repo}-prod` : repo,
         artifacts: repo === 'artifacts' ? single(repo, {
             workerImage: ['artifacts-worker', 'dual'], postgresImage: ['artifacts-postgres', 'dual'],
@@ -53,7 +53,7 @@ const targets = new Set([
     ...'authentik bitwarden dav forgejo kiwix meilisearch rss searxng sourcebot tplink-omada trmnl'.split(' ').map(p => `${p}/romulus`),
     ...'backup cloudnative-pg dns ingress monitoring nebula-peer object-storage reloader storage'.split(' ').flatMap(p => [`${p}/romulus`, `${p}/pantheon`]),
     ...'agent-gateway akvorado beamspeak-backup buildkit container-registry firecrawl grafana-alerts grafana-dashboards grafana-recording-rules grafana immich nats nvidia-runtime nvr openbao package-mirrors strimzi tekton'.split(' ').map(p => `${p}/pantheon`),
-    'backup/jupiter', 'monitoring/jupiter', 'native-ci/pantheon',
+    'backup/jupiter', 'monitoring/jupiter', 'native-ci/pantheon', 'recall-ci/pantheon',
 ]);
 
 export function resolveTarget(target: string) {
@@ -61,7 +61,7 @@ export function resolveTarget(target: string) {
     const [project, stack] = target.split('/');
     const directory = `programs/${project}`;
     const route = routes.find(r => r.target === target);
-    const held = stack === 'jupiter' || target === 'tekton/pantheon' || target === 'native-ci/pantheon';
+    const held = stack === 'jupiter' || ['tekton/pantheon', 'native-ci/pantheon', 'recall-ci/pantheon'].includes(target);
     return { project, stack, directory, route, held };
 }
 

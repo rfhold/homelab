@@ -53,24 +53,26 @@ function run(r: Route) {
     };
 }
 
-test('Silverfish main publishes one dual-platform image to the shared Pantheon prod profile', () => {
-    const producer = routeFor('silverfish', main)!;
-    expect(producer).toEqual({ repo: 'silverfish', event: 'main', target: 'silverfish/prod',
-        pipeline: 'silverfish', artifacts: { image: ['silverfish', 'dual'] } });
-    expect(routeFor('silverfish', tag)).toBeUndefined();
-    expect(() => resolveTarget('silverfish/preview')).toThrow();
+test.each(['silverfish', 'recall'])('%s main publishes one dual-platform image to the shared Pantheon prod profile', repo => {
+    const producer = routeFor(repo, main)!;
+    expect(producer).toEqual({ repo, event: 'main', target: `${repo}/prod`,
+        pipeline: repo, artifacts: { image: [repo, 'dual'] } });
+    expect(routeFor(repo, tag)).toBeUndefined();
+    expect(() => resolveTarget(`${repo}/preview`)).toThrow();
     const config = parse(readFileSync('programs/tekton/Pulumi.pantheon.yaml', 'utf8')).config;
-    expect(config['tekton:git'].repositories.filter((repo: string) => repo === 'rfhold/silverfish')).toHaveLength(1);
-    const profiles = config['tekton:deliveryProfiles'].filter((p: Profile) => p.target === producer.target);
+    const recall = parse(readFileSync('programs/recall-ci/Pulumi.pantheon.yaml', 'utf8')).config;
+    expect([...config['tekton:git'].repositories, recall['recall-ci:repository']].filter(name => name === `rfhold/${repo}`)).toHaveLength(1);
+    const profiles = [...config['tekton:deliveryProfiles'], recall['recall-ci:profile']].filter((p: Profile) => p.target === producer.target);
     expect(profiles).toHaveLength(1);
-    expect(profiles[0]).toMatchObject({ shared: true, cluster: 'pantheon', operations: ['preview', 'up', 'release'] });
+    const operations = repo === 'recall' ? ['preview', 'up'] : ['preview', 'up', 'release'];
+    expect(profiles[0]).toMatchObject({ shared: true, cluster: 'pantheon', operations });
     const tasks = resources(profiles[0]).filter((o: any) => o.kind === 'Task');
     expect(tasks.map((o: any) => [o.metadata.namespace, o.metadata.name])).toEqual(
-        ['preview', 'up', 'release'].map(op => ['pipelines-as-code', `delivery-silverfish-prod-${op}`]));
+        operations.map(op => ['pipelines-as-code', `delivery-${repo}-prod-${op}`]));
 });
 
 test('each producer and ref resolves to one program, complete artifact set and isolated stack', () => {
-    expect(new Set(routes.map(r => r.target)).size).toBe(18);
+    expect(new Set(routes.map(r => r.target)).size).toBe(19);
     for (const r of routes) {
         const { directory, project } = resolveTarget(r.target);
         expect(parse(readFileSync(`${directory}/Pulumi.yaml`, 'utf8')).name).toBe(project);
@@ -124,7 +126,7 @@ test('only registered maintained stacks; preserve dotted names and deny held pro
         if (project === 'screenroom' && stack === 'prod') continue;
         expect(resolveTarget(`${project}/${stack}`).directory).toBe(`programs/${folder}`);
     }
-    for (const target of ['codex-proxy/pantheon', 'backup/jupiter', 'inbox/preview', '../tekton/pantheon', 'screenroom/prod']) {
+    for (const target of ['codex-proxy/pantheon', 'backup/jupiter', 'inbox/preview', '../tekton/pantheon', 'screenroom/prod', 'recall-ci/pantheon']) {
         expect(() => resources({ ...profile, target })).toThrow();
     }
     expect(resolveTarget('openbao-secrets-canary/canary').project).toBe('openbao-secrets-canary');

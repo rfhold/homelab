@@ -1,0 +1,15 @@
+config:
+  kubernetes:context: pantheon
+  recall-ci:repository: rfhold/recall
+  recall-ci:params:
+    BUILDKIT_AMD64_ADDR: buildkit-amd64.buildkit.svc.cluster.local:1234
+    BUILDKIT_ARM64_ADDR: buildkit-arm64.buildkit.svc.cluster.local:1234
+    CONTAINER_REGISTRY: cr.holdenitdown.net
+    GIT_URL: https://git.holdenitdown.net
+  recall-ci:profile:
+    target: recall/prod
+    shared: true
+    cluster: pantheon
+    image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+    operations: [preview, up]
+encryptionsalt: v1:1H6yc+KCEu0=:v1:wBJrCTnD+NCSa03c:pZFHEnij3kKqgXMWKlNqVts89Y4uug==
