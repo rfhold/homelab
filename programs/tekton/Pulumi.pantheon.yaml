@@ -2,6 +2,7 @@ encryptionsalt: v1:QNoSGtVUU0Q=:v1:r60tbuVAkzY0313p:p6Vva0ThQv0vBkd836hrEWp5QANO
 config:
   tekton:deliveryProfiles:
     - target: beamspeak/prod
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: none
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a

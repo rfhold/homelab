@@ -1,17 +1,18 @@
-encryptionsalt: v1:hetNneJYt/k=:v1:DvQm+NKkZ/WdIa4+:H+LMFeo25p+XuBRkkivsm5mstzzlZg==
 config:
   beamspeak:domain: beamspeak.io
   beamspeak:location: ash
   beamspeak:serverType: cpx11
   beamspeak:image: ghcr.io/rfhold/beamspeak-server@sha256:2e4fe7f4d754a613ec9b518792eb564ae0dc4a8ba2341164bfa62b7fa7bb208d
   beamspeak:adminCidrs:
-    secure: v1:vrycfhHPhGJgFdMa:Bs1J4lUv3wb2FV9g4kOKhd9oHnmWz3JR2hO/LqW7gp3YElFBdw==
+    secure: v1:UTB7b3WYvtVYj27/:RFmJWLYU02XWvAiU9zrUc/aCW/sfKyAhyz9qR+2OcJWgS4Dz/A==
   beamspeak:zoneId: 1335de975981e745f368d9b5a57bf289
   beamspeak:owners:
-    - secure: v1:LC77iQJPEM9NYRj1:AQcIhvV67Or6xweCoyGqPm33k+qGoWGjTUOIkHgY7MJ1OxODs/S9dmeFyzyCXYsYKk7gvTwjCnFJNvNpAtqEXZX5aYu4I3sD3Hl/SEKFUpg=
+    - secure: v1:iU/5h5Au3IDI8ULA:/5BRNSGN9TanVs55wtcYP7vPXeS7An3N1ZrrrN130VrJC/PxYw5uky6DEI+MRazd880JV0ndixfR/ZfcO+DA0uo4ECIhwYQexSlv+pL8o0I=
   beamspeak:backupKeys:
     - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH4/lKPHU4kVZf7j9aVqJxE6xsUXmVcdupwrQosY+/wF
   beamspeak:storeKey:
-    secure: v1:IWnN4PWcmtbt3bLh:FnOZxS8zrxu2+4inII8evVp9RkM6V7dGnhzMoZiGfhfMYAlHWOATNqcEKPlB7ceSRTfIjS7Xw6mBMpe+vLuuant8FQ/OnICV92lSL2feU2Q=
+    secure: v1:OsW+BNhhaXfwa7CB:WFu7yB2idSvRh2EpnFhzC4Kxyzv1JjgsUE2kZKaIwjogeCUW5VY6lE5+7DUGWtQ7lWtb4VT16uhNs9/Y/0eHP9+RVYOT8LIW41OyuOTAjJo=
   beamspeak:backupKey:
-    secure: v1:RtONX+6HnuuyRMJK:/czWnz6GaSnQpBsxBEHrBP/wkqR+m2ZnU6+tCLHKmSEYu6kyNvZyE80nBK/3GeDm65klQhSqgNW1W6kx/MXoDdT4+c6k/bOfZF0v1gEKRE0=
+    secure: v1:F+7ydbUm6/Dfzmoy:OThcEAFP13psn+g2RCZPIiwvC47fnsyIrCt4n5WynQifMCFgSveskam6csCWyfS88b5bOaX2n0Ji6QGo8XTsWzqH6Isv5sKb53BRTHoYnXU=
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6SmVyUCs2dEVqNWR2UnUrN1FVUlJhQ1I4d3pxK3NScWxxUFRJSXBaT1F1dzZERkpXMkxkTHY2NnhtWVc4NWhrUTN2SmpZb3FKY1hyclUzcjQ=
