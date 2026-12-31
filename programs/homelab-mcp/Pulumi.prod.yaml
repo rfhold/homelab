@@ -42,5 +42,6 @@ config:
   homelab-mcp:openbaoPort: 443
   homelab-mcp:deployMachineSshEgressCidrs: []
   homelab-mcp:grafanaWebhookSecret:
-    secure: v1:zaB4IZYTKml6wQs3:TcqWo7SXD51gbqzdvAbV4HwZJ2quX99zbr6pCTgJQcq0h38fmG9ywoohGQv0q6z5elBShVMgv9EDBG7yy8NCxI6kPizAWQ3w+WwcsHNd6RY=
-encryptionsalt: v1:fIjtsgeazsQ=:v1:LHkgKsoC2To5QJ9j:lb3s2CCIYFbNFol+BYaLzfwSHZ2s3g==
+    secure: v1:oV5kBkZBEh80iN3e:Z/LFyIOLS4+r42q0TD1Q4gQ0gS/2agfseQBOzMczXfQYN/b9ad4YYHaOauF9Flw6CmEbQJpNBzkMfwh9sNxK7iUL/hy3UEL4kelhshNmncI=
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6R0tMMzZwRmtvWFBOTHRNa1g1RldEVmVzcVlMZmxBZjlaeFluYmFYTllmMzZlZVNIcHI5aUJxQWFRKzBweDYxQi9lQUtTZThUVFg1RisxZHM=
