@@ -1,5 +1,5 @@
 import * as pulumi from "@pulumi/pulumi";
-import { OpenBao, OpenBaoArgs } from "../components/openbao";
+import { OpenBao, OpenBaoArgs, validateOpenBaoTransitSeal } from "../components/openbao";
 import { WorkloadLabelArgs, withWorkloadLabels } from "../types";
 
 export interface OpenBaoModuleArgs extends OpenBaoArgs, WorkloadLabelArgs {}
@@ -8,6 +8,7 @@ export class OpenBaoModule extends pulumi.ComponentResource {
   public readonly instance: OpenBao;
 
   constructor(name: string, args: OpenBaoModuleArgs, opts?: pulumi.ComponentResourceOptions) {
+    validateOpenBaoTransitSeal(args.server);
     super("homelab:modules:OpenBao", name, args, withWorkloadLabels(opts, args.workloadLabels));
 
     this.instance = new OpenBao(name, args, { parent: this });

@@ -19,6 +19,8 @@ config:
   openbao:oidc-client-secret-version: "1"
   openbao:oidc-authorization-group: cyber
   openbao:mode: raft
+  openbao:peer-seal-phase: auto
+  openbao:backup-image: cr.holdenitdown.net/rfhold/openbao-backup@sha256:9e446dc4b7667a3dee75dcda8d1ff637feecbb06c9842686fb3d93d63fd00493
   openbao:replicas: "3"
   openbao:route-enabled: "true"
   openbao:gateway-name: default-gateway

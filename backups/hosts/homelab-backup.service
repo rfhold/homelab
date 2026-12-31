@@ -1,0 +1,10 @@
+[Unit]
+Description=Pull encrypted backups to enrolled drives
+
+[Service]
+Type=oneshot
+Environment=AWS_PROFILE=homelab-backup-read
+Environment=AWS_EC2_METADATA_DISABLED=true
+ExecStart=/usr/bin/python3 -IB /opt/homelab/backups/drive.py sync --endpoint https://s3.pantheon.holdenitdown.net --bucket portable-backups
+NoNewPrivileges=true
+UMask=0077

@@ -1,0 +1,5 @@
+**
+!backups/
+!backups/scheduled.py
+!scripts/
+!scripts/openbao-backup.py

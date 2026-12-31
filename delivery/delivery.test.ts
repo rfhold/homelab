@@ -125,11 +125,12 @@ test('only registered maintained stacks; preserve dotted names and deny held pro
         if (project === 'screenroom' && stack === 'prod') continue;
         expect(resolveTarget(`${project}/${stack}`).directory).toBe(`programs/${folder}`);
     }
-    for (const target of ['codex-proxy/pantheon', 'backup/jupiter', 'inbox/preview', '../tekton/pantheon', 'screenroom/prod', 'recall-ci/pantheon']) {
+    for (const target of ['codex-proxy/pantheon', 'backup/jupiter', 'inbox/preview', '../tekton/pantheon', 'screenroom/prod', 'recall-ci/pantheon', 'openbao/romulus']) {
         expect(() => resources({ ...profile, target })).toThrow();
     }
     expect(resolveTarget('openbao-secrets-canary/canary').project).toBe('openbao-secrets-canary');
     expect(() => resolveTarget('recall-ci/pantheon')).toThrow();
+    expect(resolveTarget('openbao/romulus').held).toBeTrue();
     expect(() => resolveTarget('codex-proxy/pantheon')).toThrow();
     expect(resolveTarget('codex-proxy/prod').directory).toBe('programs/codex-proxy');
     expect(resources({ ...profile, target: 'codex-proxy/prod' }).length).toBeGreaterThan(0);

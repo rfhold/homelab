@@ -3,6 +3,7 @@ import path from "node:path";
 import * as pulumi from "@pulumi/pulumi";
 import * as grafana from "@pulumiverse/grafana";
 import { getStackOutput } from "../../src/adapters/stack-reference";
+import { backupRules } from "./openbao";
 
 const config = new pulumi.Config();
 const grafanaStack = {
@@ -15,6 +16,10 @@ const provider = new grafana.Provider("grafana", {
   auth: pulumi.interpolate`${getStackOutput<string>(grafanaStack, "grafanaAdminUser")}:${getStackOutput<string>(grafanaStack, "grafanaAdminPassword")}`,
 });
 const rulesDirectory = path.join(__dirname, "rules");
+
+for (const rule of backupRules) {
+  new grafana.alerting.v0alpha1.AlertRule(rule.metadata.uid, rule, { provider });
+}
 
 for (const domain of fs.readdirSync(rulesDirectory).sort()) {
   for (const fileName of fs.readdirSync(path.join(rulesDirectory, domain)).filter(name => name.endsWith(".json")).sort()) {

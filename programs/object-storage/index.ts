@@ -46,6 +46,8 @@ interface BucketAdditionalConfig {
 
 interface BucketConfig {
   name: string;
+  protect?: boolean;
+  policyUsers?: string[];
   generateBucketName?: string;
   bucketName?: string;
   readUsers?: string[];
@@ -158,6 +160,10 @@ for (const storeConfig of objectStoresConfig) {
   if (storeConfig.buckets) {
     for (const bucketConfig of storeConfig.buckets) {
       const bucketName = `${storeName}-bucket-${bucketConfig.name}`;
+      const policyUsers = (bucketConfig.policyUsers ?? []).map(name => {
+        if (!Object.prototype.hasOwnProperty.call(users, name)) throw new Error(`Unknown bucket policy user: ${name}`);
+        return users[name].user;
+      });
 
       buckets[bucketConfig.name] = new RookCephBucket(bucketName, {
         name: bucketConfig.name,
@@ -169,7 +175,8 @@ for (const storeConfig of objectStoresConfig) {
         writeUsers: bucketConfig.writeUsers,
         additionalConfig: bucketConfig.additionalConfig,
       }, {
-        dependsOn: [objectStore],
+        dependsOn: [objectStore, ...policyUsers],
+        protect: bucketConfig.protect,
       });
 
       bucketOutputs[bucketConfig.name] = {

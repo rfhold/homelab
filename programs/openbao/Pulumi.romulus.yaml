@@ -1,0 +1,30 @@
+config:
+  kubernetes:clusterIdentifier: romulus
+  kubernetes:context: romulus
+  openbao:hostname: openbao-romulus.holdenitdown.net
+  openbao:peer-seal-phase: auto
+  openbao:backup-image: cr.holdenitdown.net/rfhold/openbao-backup@sha256:9e446dc4b7667a3dee75dcda8d1ff637feecbb06c9842686fb3d93d63fd00493
+  openbao:mode: raft
+  openbao:replicas: "3"
+  openbao:route-enabled: "true"
+  openbao:gateway-name: default-gateway
+  openbao:gateway-namespace: ingress
+  openbao:gateway-section-name: https-0
+  openbao:storage-class: shared-fs
+  openbao:storage-size: 10Gi
+  openbao:workloadLabels:
+    openbao:
+      app.kubernetes.io/name: openbao
+      app.kubernetes.io/instance: openbao
+      app.kubernetes.io/component: vault
+      app.kubernetes.io/part-of: secrets-management
+      app.kubernetes.io/managed-by: pulumi
+      rholden.dev/workload-layer: platform
+  openbao:resources:
+    requests:
+      memory: 512Mi
+      cpu: 250m
+    limits:
+      memory: 1Gi
+      cpu: "1"
+encryptionsalt: v1:JUqYsGFA+hk=:v1:7Fv/Ssa29c/+01Gf:+H/m4eM4Ba6v3x0LJc9VKTLDthkYRQ==

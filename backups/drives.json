@@ -1,0 +1,21 @@
+{
+  "profiles": {
+    "pantheon-snapshots": ["openbao-pantheon"],
+    "openbao-snapshots": ["openbao-pantheon", "openbao-romulus"],
+    "openbao": ["openbao-pantheon", "openbao-romulus", "escrow-pantheon", "escrow-romulus"],
+    "critical": [
+      "openbao-pantheon",
+      "openbao-romulus",
+      "escrow-pantheon",
+      "escrow-romulus",
+      "vaultwarden-romulus"
+    ]
+  },
+  "drives": {
+    "dev": {
+      "partitionUuid": "6409854B-2836-499E-9DB1-061B1139D2F3",
+      "profile": "openbao",
+      "reserveGiB": 50
+    }
+  }
+}

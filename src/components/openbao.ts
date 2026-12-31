@@ -14,6 +14,11 @@ export interface OpenBaoTransitConfig extends OpenBaoEngineConfig {
 
 export type OpenBaoMode = "standalone" | "raft";
 
+export interface OpenBaoTransitSeal {
+  address: string;
+  keyName: string;
+}
+
 export interface OpenBaoArgs extends WorkloadLabelArgs {
   namespace: pulumi.Input<string>;
 
@@ -40,6 +45,7 @@ export interface OpenBaoArgs extends WorkloadLabelArgs {
 
   server?: {
     mode?: OpenBaoMode;
+    transitSeal?: OpenBaoTransitSeal;
     replicas?: pulumi.Input<number>;
     nodeSelector?: pulumi.Input<Record<string, pulumi.Input<string>>>;
     tolerations?: pulumi.Input<k8s.types.input.core.v1.Toleration[]>;
@@ -56,6 +62,55 @@ export interface OpenBaoArgs extends WorkloadLabelArgs {
       cpu?: pulumi.Input<string>;
     };
   };
+}
+
+export function validateOpenBaoTransitSeal(server: OpenBaoArgs["server"]): void {
+  const seal = server?.transitSeal;
+  if (seal === undefined) return;
+  if (server?.mode !== "raft") {
+    throw new Error("OpenBao peer Transit seal requires Raft mode");
+  }
+  if (!seal || typeof seal !== "object" || Object.keys(seal).some(key => key !== "address" && key !== "keyName")) {
+    throw new Error("OpenBao Transit seal accepts only address and keyName");
+  }
+  if (typeof seal.address !== "string" ||
+      !/^https:\/\/[a-z0-9.-]+(?::[1-9][0-9]{0,4})?\/?$/.test(seal.address) ||
+      !URL.canParse(seal.address)) {
+    throw new Error("OpenBao Transit seal requires an HTTPS peer origin");
+  }
+  const { hostname } = new URL(seal.address);
+  if (hostname.length > 253 || hostname.split(".").some(label => !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label))) {
+    throw new Error("Invalid OpenBao Transit seal peer hostname");
+  }
+  if (typeof seal.keyName !== "string" || !/^unseal-[a-z0-9]+(?:-[a-z0-9]+)*$/.test(seal.keyName)) {
+    throw new Error("OpenBao Transit seal requires a dedicated unseal-<peer> key");
+  }
+}
+
+function createRaftConfig(seal: OpenBaoTransitSeal): string {
+  return [
+    "ui = true",
+    "",
+    'listener "tcp" {',
+    "  tls_disable = 1",
+    '  address = "[::]:8200"',
+    '  cluster_address = "[::]:8201"',
+    "}",
+    "",
+    'storage "raft" {',
+    '  path = "/openbao/data"',
+    "}",
+    "",
+    'service_registration "kubernetes" {}',
+    "",
+    'seal "transit" {',
+    `  address = "${seal.address}"`,
+    '  mount_path = "transit/"',
+    `  key_name = "${seal.keyName}"`,
+    '  disable_renewal = "false"',
+    '  tls_skip_verify = "false"',
+    "}",
+  ].join("\n");
 }
 
 function createStandaloneConfig(name: string, namespace: pulumi.Input<string>): pulumi.Output<string> {
@@ -89,6 +144,7 @@ export class OpenBao extends pulumi.ComponentResource {
   private readonly namespace: pulumi.Input<string>;
 
   constructor(name: string, args: OpenBaoArgs, opts?: pulumi.ComponentResourceOptions) {
+    validateOpenBaoTransitSeal(args.server);
     super("homelab:components:OpenBao", name, args, withWorkloadLabels(opts, args.workloadLabels));
 
     this.chartReleaseName = `${name}-chart`;
@@ -99,6 +155,7 @@ export class OpenBao extends pulumi.ComponentResource {
 
     const mode = args.server?.mode ?? "standalone";
     const raftEnabled = mode === "raft";
+    const seal = args.server?.transitSeal;
 
     this.chart = new k8s.helm.v4.Chart(
       this.chartReleaseName,
@@ -117,6 +174,14 @@ export class OpenBao extends pulumi.ComponentResource {
             enabled: false,
           },
           server: {
+            ...(seal && {
+              updateStrategyType: "OnDelete",
+              extraSecretEnvironmentVars: [{
+                envName: "VAULT_TRANSIT_SEAL_TOKEN",
+                secretName: "openbao-transit-seal",
+                secretKey: "token",
+              }],
+            }),
             authDelegator: {
               enabled: args.kubernetesAuth?.enabled ?? false,
             },
@@ -171,6 +236,7 @@ export class OpenBao extends pulumi.ComponentResource {
               raft: {
                 enabled: raftEnabled,
                 setNodeId: raftEnabled,
+                ...(seal && { config: createRaftConfig(seal) }),
               },
             },
             service: {

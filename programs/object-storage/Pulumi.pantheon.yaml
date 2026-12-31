@@ -46,7 +46,50 @@ config:
           displayName: "backup"
         - name: "registry"
           displayName: "registry"
+        - name: portable-reader
+          displayName: portable-reader
+        - name: backup-pantheon
+          displayName: backup-pantheon
+        - name: backup-romulus
+          displayName: backup-romulus
+        - name: backup-vaultwarden
+          displayName: backup-vaultwarden
       buckets:
+        - name: portable-backups
+          bucketName: portable-backups
+          protect: true
+          policyUsers: [portable-reader, backup-pantheon, backup-romulus, backup-vaultwarden]
+          additionalConfig:
+            bucketPolicy: |
+              {
+                "Version": "2012-10-17",
+                "Statement": [
+                  {
+                    "Effect": "Allow",
+                    "Principal": {"AWS": ["arn:aws:iam:::user/portable-reader"]},
+                    "Action": ["s3:ListBucket", "s3:GetObject"],
+                    "Resource": ["arn:aws:s3:::portable-backups", "arn:aws:s3:::portable-backups/*"]
+                  },
+                  {
+                    "Effect": "Allow",
+                    "Principal": {"AWS": ["arn:aws:iam:::user/backup-pantheon"]},
+                    "Action": ["s3:PutObject", "s3:GetObject"],
+                    "Resource": ["arn:aws:s3:::portable-backups/openbao-pantheon/*", "arn:aws:s3:::portable-backups/escrow-pantheon/*"]
+                  },
+                  {
+                    "Effect": "Allow",
+                    "Principal": {"AWS": ["arn:aws:iam:::user/backup-romulus"]},
+                    "Action": ["s3:PutObject", "s3:GetObject"],
+                    "Resource": ["arn:aws:s3:::portable-backups/openbao-romulus/*", "arn:aws:s3:::portable-backups/escrow-romulus/*"]
+                  },
+                  {
+                    "Effect": "Allow",
+                    "Principal": {"AWS": ["arn:aws:iam:::user/backup-vaultwarden"]},
+                    "Action": ["s3:PutObject", "s3:GetObject"],
+                    "Resource": ["arn:aws:s3:::portable-backups/vaultwarden-romulus/*"]
+                  }
+                ]
+              }
         - name: "pulumi-state"
           bucketName: "pulumi-state"
           readUsers:

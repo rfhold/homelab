@@ -53,7 +53,7 @@ const targets = new Set([
     ...'authentik bitwarden dav forgejo kiwix meilisearch rss searxng sourcebot tplink-omada trmnl'.split(' ').map(p => `${p}/romulus`),
     ...'backup cloudnative-pg dns ingress monitoring nebula-peer object-storage reloader storage'.split(' ').flatMap(p => [`${p}/romulus`, `${p}/pantheon`]),
     ...'agent-gateway akvorado beamspeak-backup buildkit container-registry firecrawl grafana-alerts grafana-dashboards grafana-recording-rules grafana immich nats nvidia-runtime nvr openbao package-mirrors strimzi tekton'.split(' ').map(p => `${p}/pantheon`),
-    'backup/jupiter', 'monitoring/jupiter', 'native-ci/pantheon',
+    'backup/jupiter', 'monitoring/jupiter', 'native-ci/pantheon', 'openbao/romulus',
 ]);
 
 export function resolveTarget(target: string) {
@@ -61,7 +61,7 @@ export function resolveTarget(target: string) {
     const [project, stack] = target.split('/');
     const directory = `programs/${project}`;
     const route = routes.find(r => r.target === target);
-    const held = stack === 'jupiter' || ['tekton/pantheon', 'native-ci/pantheon'].includes(target);
+    const held = stack === 'jupiter' || ['tekton/pantheon', 'native-ci/pantheon', 'openbao/romulus'].includes(target);
     return { project, stack, directory, route, held };
 }
 

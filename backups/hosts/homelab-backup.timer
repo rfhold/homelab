@@ -1,0 +1,9 @@
+[Unit]
+Description=Check mounted backup drives hourly
+
+[Timer]
+OnStartupSec=1min
+OnUnitInactiveSec=1h
+
+[Install]
+WantedBy=timers.target

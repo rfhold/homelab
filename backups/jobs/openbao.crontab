@@ -1,0 +1,3 @@
+PATH=/usr/local/bin:/usr/bin:/bin
+0 */6 * * * python3 -IB /opt/homelab/backups/produce.py openbao-pantheon --inputs /run/backup --endpoint "$BACKUP_ENDPOINT" --region "$BACKUP_REGION" --bucket "$BACKUP_BUCKET"
+15 */6 * * * python3 -IB /opt/homelab/backups/produce.py openbao-romulus --inputs /run/backup --endpoint "$BACKUP_ENDPOINT" --region "$BACKUP_REGION" --bucket "$BACKUP_BUCKET"

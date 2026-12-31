@@ -7,6 +7,8 @@ import { OpenBaoModule } from "../../src/modules/openbao";
 import { OpenBaoMode } from "../../src/components/openbao";
 import { AuthentikOIDCApp } from "../../src/components/authentik-oidc-app";
 import { compileOpenCode, provisionOpenCode } from "./opencode";
+import { peerPolicies, peerSettings } from "./peer";
+import { schedules } from "./schedule";
 
 interface ResourceConfig {
   requests?: {
@@ -62,6 +64,17 @@ const opencodeDefinition = compileOpenCode({
   oidc: oidcMountPath,
 });
 const apiManagementEnabled = oidcApiManagementEnabled || kvApiManagementEnabled || kubernetesApiManagementEnabled;
+const peerPhase = config.get("peer-seal-phase") ?? "bootstrap";
+const peer = peerSettings({
+  site: pulumi.getStack(),
+  context: new pulumi.Config("kubernetes").get("context"),
+  hostname,
+  phase: peerPhase,
+  raft: mode === "raft",
+  route: routeEnabled && gatewayName === "default-gateway" && gatewayNamespace === "ingress" && gatewaySectionName === "https-0",
+  platformApi: apiManagementEnabled || oidcRegistrationEnabled,
+  pulumiTransit: transitApiManagementEnabled,
+});
 if (oidcApiManagementEnabled && !oidcRegistrationEnabled) {
   throw new Error("OpenBao OIDC API management requires OIDC registration");
 }
@@ -74,7 +87,7 @@ if (transitApiManagementEnabled && mode !== "raft") {
 if (kvApiManagementEnabled && !kubernetesApiManagementEnabled) {
   throw new Error("OpenBao KV API management requires Kubernetes API management");
 }
-if (apiManagementEnabled && !process.env.VAULT_TOKEN?.trim()) {
+if ((apiManagementEnabled || peer) && !process.env.VAULT_TOKEN?.trim()) {
   throw new Error("OpenBao API management requires a non-empty VAULT_TOKEN environment variable");
 }
 const oidcClientSecretVersion = oidcApiManagementEnabled
@@ -119,6 +132,7 @@ const openbao = new OpenBaoModule("openbao", {
   server: {
     mode,
     replicas,
+    transitSeal: peer?.transitSeal,
   },
 }, {
   dependsOn: [namespace],
@@ -205,14 +219,42 @@ const effectiveOidcDiscoveryUrl = registeredOidcIssuerUrl
   ? pulumi.interpolate`${registeredOidcIssuerUrl}.well-known/openid-configuration`
   : pulumi.output(oidcDiscoveryUrl);
 
-const openbaoProvider = apiManagementEnabled ? new vault.Provider("openbao", {
+const openbaoProvider = apiManagementEnabled || peer ? new vault.Provider("openbao", {
   address: `https://${hostname}`,
   skipChildToken: true,
 }, {
   dependsOn: [openbao],
 }) : undefined;
 
-if (openbaoProvider) {
+function provisionTransit(openbaoProvider: vault.Provider, admin?: vault.Policy): vault.Mount {
+  const mount = new vault.Mount("openbao-transit", {
+    path: "transit",
+    type: "transit",
+  }, {
+    provider: openbaoProvider,
+    ...(peer && { protect: true }),
+  });
+  if (peer) {
+    const key = new vault.transit.SecretBackendKey(`openbao-${peer.key}`, {
+      backend: mount.path,
+      name: peer.key,
+      type: "aes256-gcm96",
+      allowPlaintextBackup: true,
+      exportable: true,
+      deletionAllowed: false,
+    }, { provider: openbaoProvider, protect: true, dependsOn: admin ? [mount, admin] : [mount] });
+    for (const [name, policy] of Object.entries(peerPolicies(peer.key))) {
+      new vault.Policy(name, { name, policy, allowOverwrite: false }, {
+        provider: openbaoProvider, dependsOn: [key], protect: true,
+      });
+    }
+  }
+  return mount;
+}
+
+if (openbaoProvider && !apiManagementEnabled && peer) provisionTransit(openbaoProvider);
+
+if (openbaoProvider && apiManagementEnabled) {
   if (kvApiManagementEnabled) {
     new vault.Mount("openbao-kv", {
       path: openbao.getKvMountPath(),
@@ -290,7 +332,19 @@ path "sys/storage/raft/*" {
 
 path "sys/step-down" {
   capabilities = ["deny"]
+}${peer ? `
+
+path "transit/backup/${peer.key}" {
+  capabilities = ["deny"]
 }
+
+path "transit/export/+/${peer.key}" {
+  capabilities = ["deny"]
+}
+
+path "transit/export/+/${peer.key}/*" {
+  capabilities = ["deny"]
+}` : ""}
 `,
   }, {
     provider: openbaoProvider,
@@ -386,13 +440,7 @@ path "auth/token/revoke-self" {
     });
 
     if (transitApiManagementEnabled) {
-      const openbaoTransitMount = new vault.Mount("openbao-transit", {
-        path: "transit",
-        type: "transit",
-      }, {
-        provider: openbaoProvider,
-      });
-
+      const openbaoTransitMount = provisionTransit(openbaoProvider, openbaoPulumiAdminPolicy);
       const openbaoTransitKey = new vault.transit.SecretBackendKey("openbao-transit-pulumi", {
         backend: openbaoTransitMount.path,
         name: "pulumi",
@@ -457,6 +505,17 @@ path "transit/decrypt/pulumi" {
       }
     );
   }
+}
+
+const backupImage = config.get("backup-image");
+if (backupImage) {
+  if (!peer?.transitSeal) throw new Error("Scheduled snapshots require the migrated site");
+  schedules(pulumi.getStack(), backupImage).forEach((spec, index) => {
+    const name = ["openbao-snapshot", "openbao-readback-pantheon", "openbao-readback-romulus"][index];
+    new k8s.batch.v1.CronJob(name, {
+      metadata: { name, namespace: namespace.metadata.name }, spec,
+    });
+  });
 }
 
 export const openbaoNamespace = namespace.metadata.name;
@@ -525,12 +584,12 @@ export const openbaoOperations = pulumi.all([
   resolvedReplicas,
   resolvedRouteEnabled,
 ]) => ({
-  runbookPath: "docs/operations/openbao.md",
+  runbookPath: peer || pulumi.getStack() === "romulus" ? "docs/operations/openbao-recovery.md" : "docs/operations/openbao.md",
   deploymentOrder: [
     oidcRegistrationEnabled
       ? "deploy OpenBao to register its Authentik OIDC application"
       : "deploy OpenBao without registering Authentik OIDC resources",
-    resolvedMode === "raft"
+    peer ? "verify the peer key and follow the recovery runbook; never reinitialize" : resolvedMode === "raft"
       ? "initialize one OpenBao voter, join both followers, and unseal all three voters manually"
       : "initialize and unseal OpenBao manually",
     oidcApiManagementEnabled
@@ -552,14 +611,15 @@ export const openbaoOperations = pulumi.all([
     uiServiceName: resolvedUiServiceName,
     localAddress: "http://127.0.0.1:8200",
     portForwardCommand: resolvedMode === "raft"
-      ? `kubectl -n ${resolvedNamespace} port-forward pod/${resolvedServiceName}-0 8200:8200`
-      : `kubectl -n ${resolvedNamespace} port-forward service/${resolvedUiServiceName} 8200:8200`,
+      ? `kubectl --context ${pulumi.getStack()} -n ${resolvedNamespace} port-forward pod/${resolvedServiceName}-0 8200:8200`
+      : `kubectl --context ${pulumi.getStack()} -n ${resolvedNamespace} port-forward service/${resolvedUiServiceName} 8200:8200`,
     statusCommand: "bao status",
-    initCommand: resolvedMode === "raft"
+    initCommand: peer ? "" : resolvedMode === "raft"
       ? "bao operator init -key-shares=5 -key-threshold=3"
       : "bao operator init",
-    unsealCommand: "bao operator unseal",
-    manualOnly: true,
+    unsealCommand: peer?.transitSeal ? "" : "bao operator unseal",
+    manualOnly: !peer?.transitSeal,
+    peerPhase,
   },
   topology: {
     mode: resolvedMode,
@@ -567,7 +627,8 @@ export const openbaoOperations = pulumi.all([
     routeEnabled: resolvedRouteEnabled,
   },
   approvedV1Paths: {
-    transitKey: `${resolvedTransitMountPath}/keys/${resolvedTransitKeyName}`,
+    ...(transitApiManagementEnabled && { transitKey: `${resolvedTransitMountPath}/keys/${resolvedTransitKeyName}` }),
+    ...(peer && { peerKey: `transit/keys/${peer.key}` }),
   },
   kv: {
     enabled: kvApiManagementEnabled,
@@ -597,10 +658,9 @@ export const openbaoOperations = pulumi.all([
     resolvedMode === "raft"
       ? "one retained persistent volume per Raft voter"
       : "persistent file storage on the configured Kubernetes storage class",
-    "manual operator init and manual unseal only",
-    "Transit key for Pulumi secrets-provider use",
+    peer?.transitSeal ? "peer Transit auto-unseal" : "manual operator init and manual unseal only",
+    transitApiManagementEnabled ? "Transit key for Pulumi secrets-provider use" : "no Pulumi key management",
     "no backup or disaster-recovery readiness claim",
-    "no auto-unseal",
     "no operator-managed end-to-end API TLS",
     "no public internet exposure",
   ],

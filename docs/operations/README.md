@@ -1,5 +1,8 @@
 # Operations
 
+See [OpenBao recovery](openbao-recovery.md) for snapshot, Transit migration and independent startup procedures.
+See [portable backups](portable-backups.md) for encrypted uploads, drive enrollment and Vaultwarden recovery.
+
 Runbooks describe guarded procedures and required authorization. They do not prove that a procedure has run or that a live system is healthy.
 
 | Document                                                                                                                           | Covers                                                                                                 |

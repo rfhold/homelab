@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This runbook covers the Pantheon OpenBao service. It does not define snapshot, backup, restoration, or disaster-recovery procedures. Tracked source and previews do not prove a live operation succeeded; inspect state before every mutation.
+This runbook covers Pantheon OpenBao. Use [OpenBao recovery](openbao-recovery.md) for snapshots, Romulus, seal migration and break-glass access. Inspect state before every mutation.
 
 ## Use When / Do Not Use When
 
@@ -44,8 +44,9 @@ This runbook covers the Pantheon OpenBao service. It does not define snapshot, b
 - Treat the cached `ssh` sign token as a credential valid for a fixed eight hours. Revoke it when the helper no longer needs it; each SSH certificate it signs remains limited to 15 minutes.
 - Never print or export the OIDC signing private key, Authentik key data, canary secret, or Pulumi secret configuration.
 - Stop if the selected Kubernetes context is not Pantheon, status is ambiguous, voters share a node, or an ordinary Pantheon command would target Romulus.
+- Apply manual unseal instructions only to Shamir voters before migration.
 - The Gateway backend and API listener use HTTP. OpenBao's separate Raft cluster channel uses built-in mutual TLS. Do not describe Gateway TLS termination as end-to-end API TLS.
-- Do not claim backup or DR readiness. No supported OpenBao snapshot or restore path exists.
+- Require successful isolated restores before any recovery readiness claim.
 
 ## Deployment Ordering
 

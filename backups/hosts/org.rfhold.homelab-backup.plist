@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>org.rfhold.homelab-backup</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/python3</string>
+        <string>-IB</string>
+        <string>/opt/homelab/backups/drive.py</string>
+        <string>sync</string>
+        <string>--endpoint</string>
+        <string>https://s3.pantheon.holdenitdown.net</string>
+        <string>--bucket</string>
+        <string>portable-backups</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>AWS_PROFILE</key>
+        <string>homelab-backup-read</string>
+        <key>AWS_EC2_METADATA_DISABLED</key>
+        <string>true</string>
+    </dict>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>StartInterval</key>
+    <integer>3600</integer>
+    <key>StandardOutPath</key>
+    <string>/Users/REPLACE/Library/Logs/homelab-backup.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/REPLACE/Library/Logs/homelab-backup.err</string>
+</dict>
+</plist>
