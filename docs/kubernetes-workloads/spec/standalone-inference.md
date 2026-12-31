@@ -131,33 +131,31 @@ When either component receives a model-cache volume, it MUST mount that volume f
 
 ### Requirement: Hugging Face Credential Boundary
 
-Standalone vLLM and Hugging Face-backed llama.cpp stacks MUST capture a supplied `HF_TOKEN` with Pulumi Stash, treat it as secret, and inject the Stash output through a Kubernetes Secret. The standalone vLLM program MUST use a supplied token to seed a newly created `hf-token` Stash. Once created, the Stash MUST retain its original output regardless of later input changes. When `HF_TOKEN` is absent, the program MUST fail before constructing the Stash unless the stack explicitly sets `reuseRetainedHfToken: true`. An operator MUST enable that opt-in only after verifying that the selected stack already has a seeded immutable `hf-token` Stash. With the opt-in enabled, the program MUST pass a secret empty-string input so the existing Stash retains its original output. A fresh vLLM stack MUST receive `HF_TOKEN` for initial token seeding. A token-dependent llama.cpp stack MUST fail before rendering its workload when the environment variable is absent.
+Standalone vLLM and llama.cpp stacks with Hugging Face repository or file sources MUST use the stack's immutable `hf-token` Pulumi Stash. Both programs MUST require a nonblank `HF_TOKEN` to create the Stash. They MUST reuse its original output automatically, even if the environment variable changes or disappears. They MUST treat both input and output as secrets. Only a nonblank string from the Stash output can populate the Kubernetes Secret. Validation errors MUST omit credential values.
 
-#### Scenario: A retained vLLM token is reused
+#### Scenario: A stack reuses its token
 
-- Given the vLLM stack has a previously seeded `hf-token` Stash
-- And the stack sets `reuseRetainedHfToken: true`
+- Given the stack has a nonblank `hf-token` Stash output
 - When the standalone program starts without `HF_TOKEN`
-- Then the Stash receives a secret empty-string input and retains its prior output
-- And the Kubernetes Secret receives the retained Stash output
+- Then the Kubernetes Secret receives the retained Stash output without any stack opt-in
 
-#### Scenario: A fresh vLLM token is seeded
+#### Scenario: A fresh stack captures a token
 
-- Given the vLLM stack does not have a previously seeded `hf-token` Stash
-- When the standalone program starts with `HF_TOKEN`
+- Given the stack lacks an `hf-token` Stash
+- When the standalone program starts with a nonblank `HF_TOKEN`
 - Then the Stash captures the supplied token as a secret for Kubernetes Secret delivery
 
-#### Scenario: Retained token reuse is not enabled
+#### Scenario: A fresh stack lacks a token
 
-- Given a vLLM stack does not set `reuseRetainedHfToken: true`
-- When the standalone program starts without `HF_TOKEN`
-- Then it stops before constructing the `hf-token` Stash
+- Given the stack lacks an `hf-token` Stash
+- When `HF_TOKEN` is absent or blank
+- Then Pulumi rejects the operation before it creates the Stash
 
-#### Scenario: A required llama.cpp token is absent
+#### Scenario: A retained token fails validation
 
-- Given a selected model requires Hugging Face repository access
-- When the standalone llama.cpp program starts without `HF_TOKEN`
-- Then it stops before constructing the token-dependent Kubernetes workload
+- Given the stack has an `hf-token` Stash
+- When its output is absent, blank, or a non-string value
+- Then the program rejects the value before it reaches the Kubernetes Secret
 
 ### Requirement: Internal Service Exposure
 

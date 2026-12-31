@@ -1,5 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as k8s from "@pulumi/kubernetes";
+import { stashHfToken } from "../../src/adapters/hf-token";
 import { Vllm, VllmKvCacheDtype, VllmSpeculativeConfig } from "../../src/components/vllm";
 import { DOCKER_IMAGES } from "../../src/docker-images";
 
@@ -7,7 +8,6 @@ interface VllmStackConfig {
   name?: string;
   namespace: string;
   createNamespace?: boolean;
-  reuseRetainedHfToken?: boolean;
   image?: string;
   imagePullPolicy?: "Always" | "IfNotPresent" | "Never";
   model: {
@@ -82,14 +82,7 @@ interface VllmStackConfig {
 const config = new pulumi.Config("vllm");
 const vllmConfig = config.requireObject<VllmStackConfig>("config");
 
-const huggingfaceTokenValue = process.env.HF_TOKEN;
-if (huggingfaceTokenValue === undefined && !vllmConfig.reuseRetainedHfToken) {
-  throw new Error("Environment variable HF_TOKEN is not set and retained token reuse is not enabled");
-}
-
-const huggingfaceTokenStash = new pulumi.Stash("hf-token", {
-  input: pulumi.secret(huggingfaceTokenValue ?? ""),
-});
+const huggingfaceToken = stashHfToken(process.env.HF_TOKEN);
 
 const namespace = vllmConfig.createNamespace ?? true
   ? new k8s.core.v1.Namespace(vllmConfig.namespace, {
@@ -107,7 +100,7 @@ const vllm = new Vllm(vllmConfig.name ?? "vllm", {
   dtype: vllmConfig.model.dtype,
   maxModelLen: vllmConfig.model.maxModelLen,
   quantization: vllmConfig.model.quantization,
-  huggingfaceToken: huggingfaceTokenStash.output.apply(v => String(v)),
+  huggingfaceToken,
   tensorParallelSize: vllmConfig.inference?.tensorParallelSize,
   gpuMemoryUtilization: vllmConfig.inference?.gpuMemoryUtilization,
   maxNumSeqs: vllmConfig.inference?.maxNumSeqs,

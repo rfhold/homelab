@@ -1,5 +1,6 @@
 import * as pulumi from "@pulumi/pulumi";
 import * as k8s from "@pulumi/kubernetes";
+import { stashHfToken } from "../../src/adapters/hf-token";
 import { LlamaCpp } from "../../src/components/llama-cpp";
 import { DOCKER_IMAGES } from "../../src/docker-images";
 
@@ -69,19 +70,7 @@ const config = new pulumi.Config("llama-cpp");
 const llamaCppConfig = config.requireObject<LlamaCppStackConfig>("config");
 
 const usesHuggingFace = llamaCppConfig.model.huggingFaceRepo !== undefined || llamaCppConfig.model.huggingFaceFile !== undefined;
-const huggingfaceTokenValue = process.env.HF_TOKEN;
-
-let huggingfaceToken: pulumi.Output<string> | undefined;
-if (usesHuggingFace) {
-  if (huggingfaceTokenValue === undefined) {
-    throw new Error("Environment variable HF_TOKEN is not set");
-  }
-
-  const huggingfaceTokenStash = new pulumi.Stash("hf-token", {
-    input: pulumi.secret(huggingfaceTokenValue),
-  });
-  huggingfaceToken = huggingfaceTokenStash.output.apply(v => String(v));
-}
+const huggingfaceToken = usesHuggingFace ? stashHfToken(process.env.HF_TOKEN) : undefined;
 
 const namespace = llamaCppConfig.createNamespace ?? true
   ? new k8s.core.v1.Namespace(llamaCppConfig.namespace, {
