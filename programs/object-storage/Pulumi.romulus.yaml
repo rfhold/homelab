@@ -1,4 +1,3 @@
-encryptionsalt: v1:LhdNhtdTdnI=:v1:Vo+smYCy0rL9Ma+X:bboXxupOvfxRsy3ECwW3tibEFfcF4g==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -53,3 +52,5 @@ config:
             - "sync"
           additionalConfig:
             maxSize: "200Gi"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6Q2NmQ2x2emZLZ0t0ODhlZGx6bVRTM0dNenZ0R29LMnVnWDF6MUpRU2g4NjJidVQ5ZEVKQ1AzOGxiRU9vUHYrU3YwRVIvY0ZEbnlBV1k4QkQ=
