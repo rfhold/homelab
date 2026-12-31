@@ -9,6 +9,13 @@ config:
       app.kubernetes.io/part-of: buildkit
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
+    buildkit-amd64-jupiter:
+      app.kubernetes.io/name: buildkit
+      app.kubernetes.io/instance: buildkit-amd64-jupiter
+      app.kubernetes.io/component: builder
+      app.kubernetes.io/part-of: buildkit
+      app.kubernetes.io/managed-by: pulumi
+      rholden.dev/workload-layer: platform
     buildkit-arm64:
       app.kubernetes.io/name: buildkit
       app.kubernetes.io/instance: buildkit-arm64
@@ -32,6 +39,17 @@ config:
       limits:
         memory: "16Gi"
         cpu: "12000m"
+  buildkit:amd64Jupiter:
+    nodeSelector:
+      kubernetes.io/hostname: jupiter
+    hostPath: "/var/lib/buildkit-cache/amd64-jupiter"
+    resources:
+      requests:
+        memory: "4Gi"
+        cpu: "1"
+      limits:
+        memory: "16Gi"
+        cpu: "8"
   buildkit:arm64:
     nodeSelector:
       kubernetes.io/hostname: mars
@@ -43,10 +61,10 @@ config:
     hostPath: "/var/lib/buildkit-cache/arm64"
     resources:
       requests:
-        memory: "4Gi"
-        cpu: "500m"
+        memory: "8Gi"
+        cpu: "8"
       limits:
         memory: "32Gi"
-        cpu: "32000m"
+        cpu: "64"
 secretsprovider: hashivault://pulumi
 encryptedkey: dmF1bHQ6djE6cWx2MGFkY3RkcXRZczNML3NhMXZPaGxqT0xXbld3TFRoekp6NnY5ZFd4clJ6SEJIeGluR3QzRmlReGNRU2pvZndUblZCVThnZHlLY1pwaFA=

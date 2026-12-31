@@ -47,6 +47,18 @@ const amd64Builder = new BuildKit("buildkit-amd64", {
   dependsOn: [namespace],
 });
 
+const jupiterConfig = config.requireObject<BuilderConfig>("amd64Jupiter");
+const jupiterBuilder = new BuildKit("buildkit-amd64-jupiter", {
+  namespace: namespace.metadata.name,
+  workloadLabels: workloadLabels["buildkit-amd64-jupiter"],
+  platform: "linux/amd64",
+  nodeSelector: jupiterConfig.nodeSelector,
+  hostPath: jupiterConfig.hostPath,
+  resources: jupiterConfig.resources,
+}, {
+  dependsOn: [namespace],
+});
+
 const arm64Builder = new BuildKit("buildkit-arm64", {
   namespace: namespace.metadata.name,
   workloadLabels: workloadLabels["buildkit-arm64"],
@@ -61,6 +73,7 @@ const arm64Builder = new BuildKit("buildkit-arm64", {
 
 export const namespaceName = namespace.metadata.name;
 export const amd64Host = amd64Builder.getHost();
+export const amd64JupiterHost = jupiterBuilder.getHost();
 export const arm64Host = arm64Builder.getHost();
 export const hosts = {
   amd64: amd64Host,

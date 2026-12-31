@@ -242,6 +242,18 @@ spec:
           await publish(repo, tag, image);
           return image.digest;
         }
+        function selectBuilder(address, arch, repo) {
+          if (arch !== 'amd64' || address !== 'tcp://buildkit-amd64.buildkit.svc.cluster.local:1234') return address;
+          const hash = new Bun.CryptoHasher('sha256').update(repo).digest('hex');
+          if (parseInt(hash.slice(0, 8), 16) % 3 !== 0) return address;
+          const secondary = 'tcp://buildkit-amd64-jupiter.buildkit.svc.cluster.local:1234';
+          const probe = Bun.spawnSync(['/tools/buildctl', '--addr', secondary, '--timeout', '4', 'debug', 'workers'], {
+            timeout: 6000, stdout: 'ignore', stderr: 'ignore',
+          });
+          if (probe.success) return secondary;
+          console.warn('Jupiter unavailable; using Artemis');
+          return address;
+        }
         repository(E.REPOSITORY); sha(E.REVISION); match(E.ARCH, /^(amd64|arm64)$/, 'architecture');
         match(E.BUILDER_ADDRESS, /^tcp:\/\/[a-zA-Z0-9.-]+:[0-9]{1,5}$/, 'builder address');
         const port = Number(E.BUILDER_ADDRESS.split(':').at(-1));
@@ -257,7 +269,9 @@ spec:
           result(E.PLATFORM_RESULT, `linux/${E.ARCH}`);
           process.exit(0);
         }
-        const args = ['/tools/buildctl', '--addr', E.BUILDER_ADDRESS, 'build', '--frontend', 'dockerfile.v0', '--local', `context=${context}`, '--local', `dockerfile=${context}`, '--opt', `filename=${relative(context, dockerfile)}`, '--opt', `target=${E.TARGET}`, '--opt', `platform=linux/${E.ARCH}`, '--opt', `build-arg:${E.REVISION_ARG}=${E.REVISION}`, '--output', `type=image,name=${E.REPOSITORY},push=true,push-by-digest=true,oci-mediatypes=true`, '--metadata-file', '/tools/metadata.json'];
+        const builder = selectBuilder(E.BUILDER_ADDRESS, E.ARCH, E.REPOSITORY);
+        console.log(`BuildKit endpoint: ${builder}`);
+        const args = ['/tools/buildctl', '--addr', builder, 'build', '--frontend', 'dockerfile.v0', '--local', `context=${context}`, '--local', `dockerfile=${context}`, '--opt', `filename=${relative(context, dockerfile)}`, '--opt', `target=${E.TARGET}`, '--opt', `platform=linux/${E.ARCH}`, '--opt', `build-arg:${E.REVISION_ARG}=${E.REVISION}`, '--output', `type=image,name=${E.REPOSITORY},push=true,push-by-digest=true,oci-mediatypes=true`, '--metadata-file', '/tools/metadata.json'];
         if (E.GIT_BOUND === 'true') {
           for (const [id, file] of [['gitconfig', '.gitconfig'], ['git-credentials', '.git-credentials'], ['GIT_AUTH_TOKEN', 'GIT_AUTH_TOKEN'], ['GIT_AUTH_HEADER', 'GIT_AUTH_HEADER']]) {
             const path = `${E.GIT_CREDENTIALS}/${file}`;

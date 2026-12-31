@@ -272,6 +272,6 @@ Local fixtures can verify protocol and command behavior without a registry or cl
 
 ## BuildKit
 
-[`programs/buildkit/Pulumi.pantheon.yaml`](../../programs/buildkit/Pulumi.pantheon.yaml) selects Artemis for the amd64 builder and Mars for the arm64 builder. Their node-local hostPath caches are `/var/lib/buildkit-cache/amd64` and `/var/lib/buildkit-cache/arm64`. [`programs/buildkit/index.ts`](../../programs/buildkit/index.ts) constructs and exports both architecture-specific service endpoints through the same component path.
+[`programs/buildkit/Pulumi.pantheon.yaml`](../../programs/buildkit/Pulumi.pantheon.yaml) selects Artemis and Jupiter for AMD64 and Mars for ARM64. [`programs/buildkit/index.ts`](../../programs/buildkit/index.ts) preserves the original endpoints and exports `amd64JupiterHost` separately. The shared `service-build-v1` Task on Homelab `main` uses [repository affinity](spec/buildkit.md) for the standard AMD64 address. Legacy `buildkit-build` clients keep their original endpoints.
 
 [`src/components/buildkit.ts`](../../src/components/buildkit.ts) creates one-replica StatefulSets backed by those hostPath caches. Each BuildKit daemon holds `buildkitd.lock` for its cache lifetime, so node maintenance must terminate the pinned builder cleanly before K3s restarts.

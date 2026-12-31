@@ -2,7 +2,9 @@
 
 ## Scope
 
-This procedure covers Pantheon's pinned amd64 builder on Artemis and arm64 builder on Mars. Both builders use node-local hostPath caches, so their pods cannot move to another node while retaining cache state. This procedure does not authorize a deployment, node restart, pipeline rerun, or cache deletion by itself.
+This procedure covers Pantheon's AMD64 builders on Artemis (`buildkit-amd64`) and Jupiter (`buildkit-amd64-jupiter`) and the ARM64 builder on Mars (`buildkit-arm64`). Each node owns a separate hostPath cache. This procedure does not authorize a deployment, node restart, pipeline rerun, or cache deletion by itself.
+
+Check the `BuildKit endpoint` line in the service Task log for the selected builder. To drain Jupiter, direct the shared Task back to Artemis before maintenance or wait for active builds to finish and stop the Jupiter pod. The preflight probe sends subsequent builds to Artemis while Jupiter is offline.
 
 ## Before K3s Maintenance
 

@@ -273,6 +273,34 @@ describe("service-build-v1 architecture alias", () => {
   const script = definition.spec.steps.find((step: any) => step.script?.includes("async function publishPlatform(")).script;
   const helpers = script.slice(script.indexOf("const E = process.env;"), script.indexOf("repository(E.REPOSITORY); sha("));
   const repo = "registry.example/rfhold/inbox";
+  it("keeps repository affinity, falls back before a build and respects explicit endpoints", () => {
+    const primary = "tcp://buildkit-amd64.buildkit.svc.cluster.local:1234";
+    const secondary = "tcp://buildkit-amd64-jupiter.buildkit.svc.cluster.local:1234";
+    const image = "cr.holdenitdown.net/rfhold/screenroom-catalog";
+    let probes = 0;
+    let success = true;
+    const { selectBuilder } = runInNewContext(`${helpers}\n({ selectBuilder })`, {
+      process: { env: {} },
+      readFileSync: () => { throw Object.assign(new Error("absent"), { code: "ENOENT" }); },
+      Bun: {
+        CryptoHasher: function (): ReturnType<typeof createHash> { return createHash("sha256"); },
+        spawnSync(args: string[], options: { timeout: number }): { success: boolean } {
+          probes++;
+          assert.equal(args.join(" "), `/tools/buildctl --addr ${secondary} --timeout 4 debug workers`);
+          assert.equal(options.timeout, 6000);
+          return { success };
+        },
+      },
+    });
+    assert.equal(selectBuilder(primary, "amd64", image), secondary);
+    assert.equal(selectBuilder(primary, "amd64", image), secondary);
+    assert.equal(selectBuilder(primary, "amd64", "cr.holdenitdown.net/rfhold/waltr"), primary);
+    assert.equal(selectBuilder(primary, "arm64", image), primary);
+    assert.equal(selectBuilder("tcp://custom:1234", "amd64", image), "tcp://custom:1234");
+    success = false;
+    assert.equal(selectBuilder(primary, "amd64", image), primary);
+    assert.equal(probes, 3);
+  });
   const revision = "a".repeat(40);
   const tag = `${revision}-arm64`;
   const hash = (text: string): string => `sha256:${createHash("sha256").update(text).digest("hex")}`;
