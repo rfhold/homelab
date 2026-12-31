@@ -28,4 +28,5 @@ config:
   waltr:mcpOAuthAllowCimd: true
   waltr:mcpOAuthWrappingKeyVersions: [v1]
   waltr:mcpOAuthActiveWrappingKeyVersion: v1
-encryptionsalt: v1:jYQOefibXuk=:v1:pSW+bq2XoZxSJjrd:gnAO24c4QQlosXllt4bRLMjUAysC0Q==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6VzRodEpISnB6VlNGK0wxSU1uaVVlc2RPRUZhQm9hNyt5ZDVyVzBnczdkRUFXUy9BekRISkhJQTVtaldyQWhBSjN3SHkrZTNQSWt5cDlQNTA=
