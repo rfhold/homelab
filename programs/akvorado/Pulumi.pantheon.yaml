@@ -14,13 +14,14 @@ config:
   akvorado:snmpEnabled: "true"
   akvorado:snmpExporters: [1, 3, 5, 7]
   akvorado:snmpAuthPassword:
-    secure: v1:pbV3jcEBt0hoiO8D:3zr0Xg8rSCkFLYsPO4SaNx+iy1s269mny2I5iriEnKGPrNcsOqb+EYHXIopKwCctzkTD+/9jr28eE365z5oQXQ==
+    secure: v1:huM437SDKNIR5Tlt:Jq1Zj9fcB8F4oGLa/I4ddo8qUTP+0ysSn4JxSUfkSLmYoZkKD4lkv7KkOpELc+yCLKTkB8TJN9dH2gDykXX59A==
   akvorado:snmpPrivacyPassword:
-    secure: v1:BZBeeY1JVLDHMVge:IYfCmvQDHTN0w6+QFJi4QvU2dy/ZoEmwTY/feoVXio0/3YlMaoovQQ/B9cIsFak33i7V060fQv7Fjmkl1JpWxg==
+    secure: v1:Ff8X+3Bef19hMZIt:lOhx4pQJXLu/vnH9seJCB2bghNLpDts8GG4WJ796n/p5pfW6TZF94s731jFo6x1v8KkSxU4CR6Fg/koQ5kSmTw==
   akvorado:ipinfoToken:
-    secure: v1:wBpIc6jq3tlUorNO:oq85ZYZWn8qRcAQ9POxZWXmhWDYsf4QF/ujIgRQB
+    secure: v1:JqBfsOUzC5RmO7pM:rPFu6QWN1ucs/FNdmqeCnj52dVD7e4N+8LVtrOnI
   akvorado:maxmindAccountId:
-    secure: v1:EhzcfqWaHTMPqlKa:us7Xo3DJ3VdOcrMDUpJF2IHs+2WQ9z4=
+    secure: v1:5ry5mUP6ou1hQjn0:0cg+TT1EDZsc5HdXXGFhqEpu8mS+7xE=
   akvorado:maxmindLicenseKey:
-    secure: v1:qi+EtoxL5Xh/FgDg:Qzzd/knX47gEcSUhE+GZfU3NyvRZvwe/QJrcz38je02m0U+0U9P+KMi7622kCCjd+8Tg0BJhNvo=
-encryptionsalt: v1:OYFSyQyW+mk=:v1:uQoyaq6zegRkJuGU:RZIMBgoC76bZf+a0S2L4eomuivm9yw==
+    secure: v1:8ZlpFclJUuY3PufZ:VoP7L/70OGZRhIIMultfbZ9KFmHslM6OZNkChX87bvnk2RFduOSTqCFyGI42K/MMOcuXqnYa14w=
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6ZXhZWDZicWlkdC95bm80MXJIYTM4UUV4ZGd6dG5DRklYVTA4dTRGczAwWHpONlBYcEhiR1hSbHJOd0N1TDI0V0dRUTRBbFd1Y2NObEs2dDI=
