@@ -12,4 +12,5 @@ config:
   nebula-peer:homeAddress: 172.16.5.51
   nebula-peer:publishPrivateDns: "false"
   nebula-peer:lighthouseStack: organization/nebula-lighthouse/hetzner
-encryptionsalt: v1:wil/seUS3y4=:v1:y+R0vDAa4pvH9oTB:T4zTAAOgU2HW6sRERe7nmCzWMDkB3Q==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6dXgvdkRvbUNoOHh2S3E1U3pNR3ZlUWpaVWwrS1lwWlRMa0NXTFg0NDZMTzR1V2wvTXRlRzJucS9kdmZ0UUhtZ3ZhTFJhRXBWMGtiODcxREg=

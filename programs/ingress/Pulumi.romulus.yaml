@@ -1,4 +1,3 @@
-encryptionsalt: v1:3s2w/4/P5UI=:v1:GV4lbXjGCDG32hRu:NstAl6yqUk6Jc9fyFM4UyifzNo0L2Q==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -113,16 +112,7 @@ config:
   ingress:defaultCertificate:
     name: "default-certificate"
     secretName: "default-tls-secret"
-    dnsNames:
-      [
-        "*.rholden.dev",
-        "rholden.dev",
-        "*.rholden.me",
-        "rholden.me",
-        "*.holdenitdown.net",
-        "holdenitdown.net",
-        "*.romulus.holdenitdown.net",
-      ]
+    dnsNames: ["*.rholden.dev", "rholden.dev", "*.rholden.me", "rholden.me", "*.holdenitdown.net", "holdenitdown.net", "*.romulus.holdenitdown.net"]
     issuerRef: "letsencrypt-prod"
   # Whoami Configuration
   ingress:whoami:
@@ -131,3 +121,5 @@ config:
     ingress:
       enabled: true
       hostname: "whoami.holdenitdown.net"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6Q2lYZlM2enMyVzFBc0Fyd3duS1J6WWU4MjEvOVd4MGlzMGFKQTBBTlpQRjdBd014eUZTV3FjeThCM2ZpWGhIYzZ5MEo3ejF0OUVncmZLTGg=
