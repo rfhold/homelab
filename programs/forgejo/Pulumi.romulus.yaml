@@ -180,4 +180,5 @@ config:
   forgejo:webhook-allowed-hosts: pac.holdenitdown.net
   forgejo:ssh-load-balancer-ip: 172.16.4.60
   forgejo:migrations-allowed-domains: github.com
-encryptionsalt: v1:ensVytUnMEc=:v1:KVA4EWqemccvXsjS:7pX03khvsX3I3OOm/wtW+4tDnn/NSw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6aXB6M09MUzFvZDdLZVF1TzhqaGdhcDJjcXJBVnBiK3ZhdUVodzM2Z2VhM1NUMGE3Z2xrVUN3TlU4TUJpQ2tEckdtN1VwbGMvalFJZ1ZBcHY=
