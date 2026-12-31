@@ -1,4 +1,3 @@
-encryptionsalt: v1:9nQ/oaxXk0w=:v1:P1ABzqnLLt9hkGdV:Z77YBW2+iNeO+SeI3nykojLlVIxHcQ==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -127,18 +126,18 @@ config:
         - svc.frigate.holdenitdown.net:8555
         - stun:8555
   nvr:secrets.cameras.living_room.streamUrl:
-    secure: v1:NqDD1wFKOkzse99v:0VX7O9EUSrWaBZU76NDc+4THcHWRw8Dex6oN854kin7viEHotG0Bci1PJuHpu4i+rs+IYOM8Jr3dR0hLdSId1tl83YqP8GyRQ+bZAmTN9PmTLUloMyvwiuafQZRF8n+iSQ==
+    secure: v1:vBYOYeu5FnymVltp:iriL1ehiCwaBWrxYUWsmXtEBytkMYn1DZG6ssGzx5xjGSxnPmdsSlswbXzb7UBAkYE54RdgkRL+9A5uXP1Lp8SrfhDy8rZwgbbbg7PZMz9HVynrGLLUjzemw5dY8G5Bp3w==
   nvr:secrets.rtspPassword:
-    secure: v1:NYADX2pHheFwv5H3:Xmtm9qB8NHzFiiNtfDCzHqBoo02CxrL+cqrViSuio32u+Jtb
+    secure: v1:2ZVrZPGQcMVxMYZy:XrT1yEj9gLLywGeYX3G6pwQv5tS5k2CiIVg6ICEZ1bSCgJ28
   nvr:secrets.mqttCredentials.username:
-    secure: v1:CseDlyNgbnCQelCX:JgZJRerWennUb5v9MawCfnvzEuW41EM=
+    secure: v1:lswPfIudqKrKfLfF:5p1a/529esGF06mFm/FnsY4tm7sZVko=
   nvr:secrets.mqttCredentials.password:
-    secure: v1:D7AXMaRcC3w/rSwF:/YSgSsQIIqq3eQqy0ZwmWf7/Vf6nb7lw22YLHYj8q+ol8d8u
+    secure: v1:iW/8VettfrScjrFr:InLuZebRV7oILAr/y28DRy44nOTOMky/BtPfF5F5TAOZrk7L
   nvr:mqtt:
     host: 172.16.1.10
     port: 1883
   nvr:secrets.cameras.bambu_x1.streamUrl:
-    secure: v1:krzPf5y2pBV9Pv7h:+vepomy2gzH3r259gXt8vkgffeEYVydKPVfjqCj/xQjfyhB+0gpCeSVcLEPFPQ1GhDzBlokLuJys+h3PkXDF8TznxVYGtA==
+    secure: v1:v5N0ghKNf9teVI/R:X6oUvX+mjgteXm9imwi5JCfei6OJhB69DgfpTiZcqtHSPTAi2E9s7IlM4zWFZxoaxQDOFYr6/OQMp/A3wFd0TfysPOlGHg==
   nvr:coturn:
     realm: frigate.holdenitdown.net
     hostname: turn.holdenitdown.net
@@ -153,10 +152,12 @@ config:
         metallb.universe.tf/loadBalancerIPs: "172.16.3.63"
         external-dns.alpha.kubernetes.io/hostname: turn.holdenitdown.net
   nvr:secrets.cameras.argus-1097c4.streamUrl:
-    secure: v1:HRJlsiMc8fAt3puC:IzTfIBNOFVYqrgJFNLiP5W/8GH9h6F+7FY4bll+C0ctkPGI9GZKFRqqV4gAbWEW0rgAqgjISXZ60lJKhhHc2Sg1V0FU=
+    secure: v1:UMbyc8vnKF8L2lPy:wK2UJNiaE5umZ8hZx8lOcDfyQuOM3I0bGg+C8A+O/e0QbF3l0444hKcfBAi+xa0zxeEVxDZ5yyO4+hes4cLo5EqKyfk=
   nvr:secrets.cameras.argus-c50658.streamUrl:
-    secure: v1:T3V+rArgE2F7wd0P:CqgUgJAG+ZOvAlzfBABRHJAOxnA5xXdIEc04TjS438k3fh5U/kSr7mNW3e95Wniu7DgUuG9cxyC0JA0F2XRpIZYn1M4=
+    secure: v1:kJfpyYmFVqMVZSvx:ulaZIVp/vi1NnfsITJfgNfjltZWS9k7ZgL/1LPFvVEQxK601rWk8lsh8Nq1t8uAqOi5PEOeMpKGuK3pqxA3WPKiPCrs=
   nvr:secrets.cameras.argus-c50554.streamUrl:
-    secure: v1:ooR2UDPeDxJy9wnR:zlCYTcoDDUQsiP2+wFp9JU+a933r1xloiIYPW+0c+uFScNJWkgd8gbWNAlFvcIOj2Rt3WHQ6ex1eWZlByEabZAl70H4=
+    secure: v1:bZuTboxMERk8psPd:f6uxfrHTjJwLjdbHvYlBV+jKlaiyn2/nNxZysTIn6nRVAN/haXtamDhrJzQwX2zRSB4wdpkU1Sp+tvcBo4eYDuAJk08=
   nvr:secrets.cameras.argus-c5066c.streamUrl:
-    secure: v1:LmnUOcdT/k8mQeQX:EoSBg8DuOmrIav5vsvEtjmJFGLq1MGsSjU2Mv268Tf4I+93w0CPGO5KgZ/CxsGof2n+YpVGDbAgRAe0WBBmdzKsczSc=
+    secure: v1:NKmax+RrlSW9uVBS:xwqA5i0N6pAfSEXTcsvbWaxTpX4A2mMYkpSbeYx8b1omrHmxHL7f11FKeeLCHIrr8uFSEC23to1g/rLzJCMPM2LD+fM=
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6b2xaY2NLaDJNYnJSNlMySUVPVXh2OXVtT0NaclBudG1jOXZ5VytUeFdqelR0UmdvTFBmWFRSQ3pMSmxoa2tMakU4MG9xUk9aZG0vQnJtb04=
