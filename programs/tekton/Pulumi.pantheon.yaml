@@ -11,6 +11,11 @@ config:
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
+    - target: silverfish/prod
+      shared: true
+      cluster: pantheon
+      image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
+      operations: [preview, up, release]
     - target: codex-proxy/prod
       shared: true
       cluster: pantheon
@@ -160,6 +165,7 @@ config:
       - rfhold/browser-use
       - rfhold/whisperx-server
       - rfhold/codex-proxy
+      - rfhold/silverfish
       - rfhold/claude-proxy
       - rfhold/ftp-to-immich
       - rfhold/esp-wifi-cam

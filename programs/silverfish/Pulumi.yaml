@@ -1,0 +1,6 @@
+name: silverfish
+runtime:
+  name: nodejs
+  options:
+    packagemanager: bun
+description: Silverfish deployment on Pantheon

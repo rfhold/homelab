@@ -53,8 +53,24 @@ function run(r: Route) {
     };
 }
 
+test('Silverfish main publishes one dual-platform image to the shared Pantheon prod profile', () => {
+    const producer = routeFor('silverfish', main)!;
+    expect(producer).toEqual({ repo: 'silverfish', event: 'main', target: 'silverfish/prod',
+        pipeline: 'silverfish', artifacts: { image: ['silverfish', 'dual'] } });
+    expect(routeFor('silverfish', tag)).toBeUndefined();
+    expect(() => resolveTarget('silverfish/preview')).toThrow();
+    const config = parse(readFileSync('programs/tekton/Pulumi.pantheon.yaml', 'utf8')).config;
+    expect(config['tekton:git'].repositories.filter((repo: string) => repo === 'rfhold/silverfish')).toHaveLength(1);
+    const profiles = config['tekton:deliveryProfiles'].filter((p: Profile) => p.target === producer.target);
+    expect(profiles).toHaveLength(1);
+    expect(profiles[0]).toMatchObject({ shared: true, cluster: 'pantheon', operations: ['preview', 'up', 'release'] });
+    const tasks = resources(profiles[0]).filter((o: any) => o.kind === 'Task');
+    expect(tasks.map((o: any) => [o.metadata.namespace, o.metadata.name])).toEqual(
+        ['preview', 'up', 'release'].map(op => ['pipelines-as-code', `delivery-silverfish-prod-${op}`]));
+});
+
 test('each producer and ref resolves to one program, complete artifact set and isolated stack', () => {
-    expect(new Set(routes.map(r => r.target)).size).toBe(17);
+    expect(new Set(routes.map(r => r.target)).size).toBe(18);
     for (const r of routes) {
         const { directory, project } = resolveTarget(r.target);
         expect(parse(readFileSync(`${directory}/Pulumi.yaml`, 'utf8')).name).toBe(project);

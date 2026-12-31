@@ -25,7 +25,7 @@ function pair(repo: string, artifacts: Record<string, Artifact>): Route[] {
 }
 
 export const routes: Route[] = [
-    ...['artifacts', 'claude-proxy', 'codex-proxy', 'ftp-to-immich'].map((repo): Route => ({
+    ...['artifacts', 'claude-proxy', 'codex-proxy', 'ftp-to-immich', 'silverfish'].map((repo): Route => ({
         repo, event: 'main', target: `${repo}/prod`, pipeline: repo === 'ftp-to-immich' ? `${repo}-prod` : repo,
         artifacts: repo === 'artifacts' ? single(repo, {
             workerImage: ['artifacts-worker', 'dual'], postgresImage: ['artifacts-postgres', 'dual'],

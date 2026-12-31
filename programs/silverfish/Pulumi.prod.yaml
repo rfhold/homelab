@@ -1,0 +1,13 @@
+encryptionsalt: v1:t9xksFDtNP0=:v1:hqTY669pkrEFydjD:MByL+0n4bw71LnOTxGQP+Q4LaNoNqw==
+config:
+  kubernetes:context: pantheon
+  silverfish:namespace: silverfish
+  silverfish:hostname: silverfish.holdenitdown.net
+  silverfish:protectData: true
+  silverfish:databaseImage: ghcr.io/cloudnative-pg/postgresql:18.0-system-trixie@sha256:8221c6455c5b90bcdc739ebf2bb977fcb9525db4f3ff2339dd88054f920b1413
+  silverfish:s3Endpoint: https://s3.pantheon.holdenitdown.net
+  silverfish:storageClass: database
+  silverfish:databaseStorageSize: 20Gi
+  silverfish:bucketStorageClass: default-bucket
+  silverfish:backupRetention: 30d
+  silverfish:backupSchedule: "0 45 2 * * *"
