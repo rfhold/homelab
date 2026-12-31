@@ -1,4 +1,3 @@
-encryptionsalt: v1:+fxa7wulK9k=:v1:MxMOimflfowPzIWz:oWsLHNIlFGXR3qwwZ6MULrOLAukLgg==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -36,7 +35,8 @@ config:
   bitwarden:database-cpu-request: "100m"
   bitwarden:database-memory-limit: "512Mi"
   bitwarden:database-cpu-limit: "500m"
-
   # Pod Annotations (optional)
   bitwarden:pod-annotations:
     backup.velero.io/backup-volumes: "vaultwarden-data"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6V1Z3SU9LR3ZkN1RmUWFDSjFNVEVNWW5FN2VGN3lZTlhNNm82Z2w1MkJtVGxWNDUyNFI0OXFZQS9XZHFqWkJCV0VHQm9JOC9IaGczaHBsc3g=
