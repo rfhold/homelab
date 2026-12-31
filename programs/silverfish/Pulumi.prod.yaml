@@ -11,3 +11,5 @@ config:
   silverfish:bucketStorageClass: default-bucket
   silverfish:backupRetention: 30d
   silverfish:backupSchedule: "0 45 2 * * *"
+  silverfish:hardcoverToken:
+    secure: v1:W5hiMRtbtA69prq4:7m5iu/Ur6vDTKwg3fNy5YUdFpJp0K5kH1O0vCiNwUUMTiXpUt6zAkBhULlP/hsFQ92aM43YAI4hk02b7cZ0/+D1mNg==

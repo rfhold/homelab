@@ -109,6 +109,11 @@ const inviteSecret = new k8s.core.v1.Secret("silverfish-invite", {
   stringData: { "invite-code": pulumi.secret(invite.result) },
 }, protection);
 
+const hardcover = new k8s.core.v1.Secret("silverfish-hardcover", {
+  metadata: metadata("silverfish-hardcover"),
+  stringData: { token: config.requireSecret("hardcoverToken") },
+}, protection);
+
 const gatewayNamespace = "ingress";
 const gatewayName = "default-gateway";
 const namespaceSelector = (name: string) => ({ matchLabels: { "kubernetes.io/metadata.name": name } });
@@ -171,6 +176,9 @@ new k8s.apps.v1.Deployment("silverfish", {
             } },
             { name: "INVITE_CODE", valueFrom: {
               secretKeyRef: { name: inviteSecret.metadata.name, key: "invite-code" },
+            } },
+            { name: "HARDCOVER_TOKEN", valueFrom: {
+              secretKeyRef: { name: hardcover.metadata.name, key: "token" },
             } },
           ],
           securityContext: {

@@ -9,6 +9,7 @@ const config = {
   "silverfish:hostname": "silverfish.example.test",
   "silverfish:image": `registry.example.test/silverfish@sha256:${"a".repeat(64)}`,
   "silverfish:protectData": "true",
+  "silverfish:hardcoverToken": "mock-provider-token",
   "silverfish:workloadLabels": JSON.stringify({
     "rholden.dev/workload-layer": "test", "app.kubernetes.io/component": "override",
   }),
@@ -78,6 +79,7 @@ test("protects the namespace, database, backups and invite", () => {
     "kubernetes:postgresql.cnpg.io/v1:ScheduledBackup:silverfish-postgres-backup",
     "random:index/randomPassword:RandomPassword:silverfish-invite",
     "kubernetes:core/v1:Secret:silverfish-invite",
+    "kubernetes:core/v1:Secret:silverfish-hardcover",
   ]) assert.ok(protectedResources.has(key), key);
   const bucket = resource("kubernetes:objectbucket.io/v1alpha1:ObjectBucketClaim:silverfish-backups");
   assert.equal(bucket.spec.storageClassName, "default-bucket");
@@ -131,6 +133,7 @@ test("runs the hardened server with database-aware readiness", () => {
     { name: "PUBLIC_ORIGIN", value: "https://silverfish.example.test" },
     { name: "DATABASE_URL", valueFrom: { secretKeyRef: { name: "silverfish-db", key: "database-url" } } },
     { name: "INVITE_CODE", valueFrom: { secretKeyRef: { name: "silverfish-invite", key: "invite-code" } } },
+    { name: "HARDCOVER_TOKEN", valueFrom: { secretKeyRef: { name: "silverfish-hardcover", key: "token" } } },
   ]);
   const invite = resource("kubernetes:core/v1:Secret:silverfish-invite");
   assert.equal(invite.stringData.value["invite-code"], "mock-invite");
