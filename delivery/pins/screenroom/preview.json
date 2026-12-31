@@ -1,12 +1,12 @@
 {
-  "revision": "f82706a5c96893a39ea70ebf15f9a06f30951193",
+  "revision": "466ff5c7c9f93ff875d18614e5bd01a56db41644",
   "ref": "refs/heads/main",
   "images": {
-    "catalogImage": "cr.holdenitdown.net/rfhold/screenroom-catalog@sha256:6b03a7ecb6b7880dd362ab20f09a5a544b529868b53c52f4cefcae8fada277d0",
-    "userImage": "cr.holdenitdown.net/rfhold/screenroom-user@sha256:98f81ab24d5ff032e234046f2d0ad3a8184202eb5cdfcdc0cc0351b8a2325321",
-    "workerImage": "cr.holdenitdown.net/rfhold/screenroom-worker@sha256:17ec0b8cf6c56243458515662ed8a9565215d1f3abad2a3e7f3bd75302742b71",
-    "playbackGatewayImage": "cr.holdenitdown.net/rfhold/screenroom-playback-gateway@sha256:8a318b37993e783d4bf8564b0597c86c678dae9a5413bbebe5ce81060ca52f48",
-    "indexOperatorImage": "cr.holdenitdown.net/rfhold/screenroom-index-operator@sha256:909e2de4556056656ce6a84b5838fd5105fb89fa96d6accbf5d2bc1f0daa8dac",
-    "webImage": "cr.holdenitdown.net/rfhold/screenroom-web@sha256:bd53e6e7d7697a1c4fdc497599c418bdf6aa12ce20acea007a7f3ed5c67d2f35"
+    "catalogImage": "cr.holdenitdown.net/rfhold/screenroom-catalog@sha256:a4b336b41542333220bee225f18418a334239edcc6dc81255985398c28626bad",
+    "userImage": "cr.holdenitdown.net/rfhold/screenroom-user@sha256:73d223f2fe06462f25119cd639cd5de33e9b2163e956cb8b33f9b372b9b4e073",
+    "workerImage": "cr.holdenitdown.net/rfhold/screenroom-worker@sha256:c308df22e9696b0ee1b1e6854ecf1af3d42c19bc06748e5a8b252a96963277fc",
+    "playbackGatewayImage": "cr.holdenitdown.net/rfhold/screenroom-playback-gateway@sha256:05f77154d1fef547becda337e4b9d1cb76721d7e3d3c6ce3556b0da442dc0604",
+    "indexOperatorImage": "cr.holdenitdown.net/rfhold/screenroom-index-operator@sha256:4107ae0482c2078529baae0db5779910cde5f960b076c59ddf2e5e560d6d23af",
+    "webImage": "cr.holdenitdown.net/rfhold/screenroom-web@sha256:6942ad570948a3dbc1ed713ca2a9cdfb9b88c6df4507e132eaae4f260fa0d5cd"
   }
 }
