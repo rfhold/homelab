@@ -5,4 +5,5 @@ config:
   claude-proxy:storageClass: shared-fs
   claude-proxy:dataStorageSize: 10Gi
   claude-proxy:protectData: "true"
-encryptionsalt: v1:uEU9cMWzZhU=:v1:Z68JN+G1Kfx6ERgH:0Z3X1P1AsthxP6Ve19eLGwLcuBvJpA==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6SjlxWnpOVFlNYTVlb2M5cmd4T1RKVDk0RndLVHkwdEkvQitqOVdWamlQd1A3LzMwMDZTM1F4VFZqYXdpcHIxL0doUWRtZ2lHdjZDMFRmcEk=

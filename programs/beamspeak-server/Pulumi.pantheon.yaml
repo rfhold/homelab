@@ -1,4 +1,3 @@
-encryptionsalt: v1:Xep/mus7/Ag=:v1:yrJcSSdQQD4Z09UK:GEGlUywVCeguy4eSUwLbxqFOi6eDdA==
 config:
   beamspeak-server:accountsListener: https-4
   beamspeak-server:accountsStorage: 2Gi
@@ -16,4 +15,6 @@ config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
   beamspeak-server:owner:
-    secure: v1:koGZH3kKUfe1gLcv:PI/Xs6nO/wlseYWeGbFdS9Be3IJ0TCA4qmdVAaE1CvASMLFuS4qgta25tTuuFZJTbcN2HBDxqa7jTbJmVsmwuSRyg21DoTrqBto8PqmOtyw=
+    secure: v1:Gf3UIn+MNLkOo7jd:uLA7YOW9yrPHW4NIukkQo+D4KroojbSOEuBndBK++zNWL6ush2C3uGMA+KPsI72Uu2wb1jj/hJ9q1fkfeLxdfc+JlVNKaPIS4KMJ/bDgHG8=
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6Zlp3TWJsNlZ1Y0xMWnNCY2x3VHZnU0w3T0MyL21wU2Y5TUxMWkhLdmNJTGhFY1BhbFl5YXRlOUd1NVFleXdvQTlkZnRsaVRKelo3eWhpMC8=

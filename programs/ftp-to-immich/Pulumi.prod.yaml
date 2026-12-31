@@ -8,4 +8,5 @@ config:
   ftp-to-immich:sourceRange: 172.16.0.0/16
   ftp-to-immich:maxUploadBytes: "134217728"
   ftp-to-immich:immichRequestTimeout: 10m
-encryptionsalt: v1:OTSz6f/ki9Q=:v1:dt4JaWreVuwJpY3+:D6COVqjNLrn8Nr5dHE//1RTc7mIVhw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6RGhkTDQ2Y0g4S3k2N2UwRzZ6SnhMdjhQb3BROWJXMEMrN0pBMUNCRXZnTHFNK0ppbEhDR1JSVFVLYlJHUVJMK043Z2plR0lrZGlpdTFFbUU=
