@@ -47,6 +47,36 @@ test('Transit requires the pinned profile, runner, key and session without a pas
     }
     for (const token of ['', 'a\nb', 'a'.repeat(4097)]) throws(() => environment(recall, config, '/home', env, () => token));
 });
+test('Transit reuses one administrator session only for MCP preview and omits NATS inputs', () => {
+    for (const name of ['artifacts/prod', 're-search/preview', 're-search/prod', 'homelab-mcp/preview', 'homelab-mcp/prod']) {
+        const [project, stack] = name.split('/');
+        const input = { ...target, project, stack };
+        const prefix = `delivery-${project}-${stack}-`;
+        const admin = name === 'homelab-mcp/preview';
+        const account = 'openbao-pulumi-admin-v1';
+        const config = { config: { 'kubernetes:context': 'pantheon' }, encryptedkey: 'wrapped', secretsprovider: 'hashivault://pulumi' };
+        const env = { DELIVERY_TARGET: name, DELIVERY_CLUSTER: 'pantheon', DELIVERY_PREFIX: prefix, PULUMI_BACKEND_URL: 's3://example',
+            SERVICE_ACCOUNT: admin ? account : `${prefix}runner`, DELIVERY_SECRETS_PROVIDER: config.secretsprovider,
+            PULUMI_NATS_CREDENTIALS: 'ambient', PULUMI_NATS_CREDENTIALS_FILE: 'ambient', BAO_TOKEN: 'ambient' };
+        const reads: string[] = [];
+        const result = environment(input, config, '/home', env, path => { reads.push(path); return 'synthetic\n'; });
+        deepEqual(reads, ['/var/run/secrets/openbao-ci/session/token']);
+        deepEqual([result.VAULT_ADDR, result.VAULT_TOKEN, result.BAO_TOKEN], ['https://openbao.holdenitdown.net', 'synthetic', admin ? 'synthetic' : undefined]);
+        deepEqual([result.PULUMI_NATS_CREDENTIALS, result.PULUMI_NATS_CREDENTIALS_FILE], [undefined, undefined]);
+        for (const wrong of ['default', admin ? `${prefix}runner` : account]) {
+            throws(() => environment(input, config, '/home', { ...env, SERVICE_ACCOUNT: wrong }, () => 'synthetic'));
+        }
+        if (project === 'homelab-mcp') continue;
+        const credentials = '-----BEGIN NATS USER JWT-----\n-----BEGIN USER NKEY SEED-----';
+        const legacy = environment(input, { config: config.config }, '/home',
+            { ...env, SERVICE_ACCOUNT: 'default', DELIVERY_SECRETS_PROVIDER: undefined }, path => {
+                deepEqual(path, `/session/${project}-${stack}.creds`);
+                return credentials;
+            });
+        deepEqual(legacy.PULUMI_NATS_CREDENTIALS, credentials);
+    }
+});
+
 const deployment = 'kubernetes:apps/v1:Deployment';
 const imagePath = 'spec.template.spec.containers[0].image';
 
@@ -77,6 +107,18 @@ function update(project = target.project, type = deployment, name = 'app', befor
 function preview(...steps: Array<ReturnType<typeof update>>) {
     return { steps, changeSummary: { update: steps.filter(step => step.op === 'update').length } };
 }
+
+test('Transit requires the exact retained NATS Stash even for manual operations', () => {
+    for (const project of ['artifacts', 're-search']) {
+        const input = { ...target, project, operation: 'up' as const };
+        const stash = { ...update(project, 'pulumi:index:Stash', 'nats-credentials'), op: 'same' };
+        deepEqual(checkPreview(input, preview(stash), true), { create: 0, update: 0 });
+        for (const plan of [preview(update(project)), preview(stash, stash), preview({ ...stash, op: 'create' }),
+            preview({ ...stash, op: 'update' }), preview({ ...stash, urn: stash.urn + '-other' })]) {
+            throws(() => checkPreview(input, plan, true), /unchanged NATS credential Stash/);
+        }
+    }
+});
 
 test('accepts only a pinned rollout or an idempotent replay and returns counts', () => {
     const value = { ...update(), detailedDiff: { [imagePath]: { kind: 'update' } } };

@@ -180,7 +180,7 @@ function checkCommand(step: Fields, install: boolean, image: string): string {
     return previous;
 }
 
-export function checkPreview(target: Target, value: unknown): { create: number; update: number; replace?: number } {
+export function checkPreview(target: Target, value: unknown, transit = false): { create: number; update: number; replace?: number } {
     validate(target);
     const preview = fields(value);
     const summary = fields(preview.changeSummary);
@@ -191,6 +191,10 @@ export function checkPreview(target: Target, value: unknown): { create: number; 
     const commands = new Map<string, string>();
     let replacements = 0;
     requireSafe(!preview.maybeCorrupt && Array.isArray(preview.steps) && preview.steps.length, 'Incomplete preview');
+    if (transit && ['artifacts', 're-search'].includes(target.project)) {
+        const stash = preview.steps.filter(step => fields(step).urn === `${prefix}pulumi:index:Stash::nats-credentials`);
+        requireSafe(stash.length === 1 && stash[0].op === 'same', 'Expected unchanged NATS credential Stash');
+    }
     for (const [op, count] of Object.entries(summary)) {
         requireSafe((['same', 'read', 'create', 'update'].includes(op) || (publicStack && op === 'replace'))
             && Number.isSafeInteger(count) && Number(count) >= 0,
@@ -290,12 +294,13 @@ export function environment(target: Target, config: Fields, home: string, e: Nod
     const env: NodeJS.ProcessEnv = { PATH: e.PATH, HOME: home, PULUMI_HOME: `${home}/.pulumi`,
         PULUMI_SKIP_UPDATE_CHECK: 'true', KUBECONFIG: '/dev/null' };
     const transit = e.DELIVERY_SECRETS_PROVIDER !== undefined;
+    const admin = target.project === 'homelab-mcp' && target.stack === 'preview';
     if (transit) {
         const prefix = `delivery-${target.project}-${target.stack}-`;
         requireSafe(e.DELIVERY_SECRETS_PROVIDER === 'hashivault://pulumi' &&
             config.secretsprovider === e.DELIVERY_SECRETS_PROVIDER && !('encryptionsalt' in config) &&
             typeof config.encryptedkey === 'string' && config.encryptedkey.trim() &&
-            e.DELIVERY_PREFIX === prefix && e.SERVICE_ACCOUNT === `${prefix}runner` &&
+            e.DELIVERY_PREFIX === prefix && e.SERVICE_ACCOUNT === (admin ? 'openbao-pulumi-admin-v1' : `${prefix}runner`) &&
             e.DELIVERY_CLUSTER === 'pantheon' && e.PULUMI_CONFIG_PASSPHRASE === undefined,
             'Mismatched Transit profile');
     } else {
@@ -323,21 +328,18 @@ export function environment(target: Target, config: Fields, home: string, e: Nod
         requireSafe(publicStack && e.DELIVERY_CLUSTER === 'none' && e.HCLOUD_TOKEN?.trim() && e.CLOUDFLARE_API_TOKEN?.trim(),
             'Missing public BeamSpeak profile');
     }
-    if (['artifacts', 're-search'].includes(target.project)) {
-        const credentials = readSessionFile(`/session/${target.project}-${target.stack}.creds`, 16384);
+    if (!transit && ['artifacts', 're-search'].includes(target.project)) {
+        const credentials = consume(`/session/${target.project}-${target.stack}.creds`, 16384);
         requireSafe(credentials.includes('-----BEGIN NATS USER JWT-----') && credentials.includes('-----BEGIN USER NKEY SEED-----'));
         env.PULUMI_NATS_CREDENTIALS = credentials;
     }
-    if (transit) {
+    if (admin) requireSafe(e.SERVICE_ACCOUNT === 'openbao-pulumi-admin-v1', 'OpenBao administrator identity required');
+    if (transit || admin) {
         const token = consume('/var/run/secrets/openbao-ci/session/token', 4097).replace(/\n$/, '');
-        requireSafe(/^[!-~]{1,4096}$/.test(token), 'Invalid Transit session');
-        env.VAULT_ADDR = 'https://openbao.holdenitdown.net';
+        requireSafe(/^[!-~]{1,4096}$/.test(token), 'Invalid OpenBao session');
+        if (transit) env.VAULT_ADDR = 'https://openbao.holdenitdown.net';
+        if (admin) env.BAO_TOKEN = token;
         env.VAULT_TOKEN = token;
-    } else if (target.project === 'homelab-mcp' && target.stack === 'preview') {
-        requireSafe(e.SERVICE_ACCOUNT === 'openbao-pulumi-admin-v1', 'OpenBao administrator identity required');
-        const token = readSessionFile('/var/run/secrets/openbao-ci/session/token', 4097).trim();
-        requireSafe(token.length <= 4096 && /^\S+$/.test(token));
-        env.BAO_TOKEN = env.VAULT_TOKEN = token;
     }
     return env;
 }
@@ -393,7 +395,7 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         for (const step of fields(result).steps as Fields[]) {
             if (step.op !== 'same' && step.op !== 'read') console.log(step.op, maskSession(String(step.urn), token));
         }
-        const counts = checkPreview(input, result);
+        const counts = checkPreview(input, result, process.env.DELIVERY_SECRETS_PROVIDER !== undefined);
         if (operation !== 'release') {
             const review = reviewPreview(result, [project, stack, input.commit, images, yaml(config),
                 env.PULUMI_BACKEND_URL, process.env.DELIVERY_CLUSTER, process.env.DELIVERY_CLUSTER_SERVER,

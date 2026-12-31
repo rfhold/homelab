@@ -232,6 +232,9 @@ const tekton = new Tekton("tekton", {
 });
 
 for (const profile of profiles) {
+  if (profile.secretsProvider && profile.target === 'homelab-mcp/preview' && !openbaoAdministrationAttachmentEnabled) {
+    throw Error('Missing Homelab MCP preview administrator attachment');
+  }
   const group = installDelivery(profile);
   const transit = transitRole(profile);
   if (transit) {

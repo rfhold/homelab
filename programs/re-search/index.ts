@@ -65,7 +65,7 @@ const natsCredentialsMountPath = "/var/run/secrets/re-search/nats";
 const natsCredentialsFile = `${natsCredentialsMountPath}/nats.creds`;
 const natsCredentials = new pulumi.Stash("nats-credentials", {
   input: pulumi.secret(process.env.PULUMI_NATS_CREDENTIALS ?? ""),
-}, { additionalSecretOutputs: ["output"] }).output.apply(validateNatsCredentials);
+}, { additionalSecretOutputs: ["output"], ignoreChanges: ["input"] }).output.apply(validateNatsCredentials);
 
 const namespace = new k8s.core.v1.Namespace("re-search-namespace", {
   metadata: { name: namespaceName, labels },

@@ -131,6 +131,7 @@ Do not substitute an uncommitted revision or branch URL.
 ## Rotation, revocation, and recovery
 
 For rotation, increase the environment's `credentialGeneration` through a reviewed platform change.
+For Artifacts and Re-search, suspend delivery before rotation. Their retained `nats-credentials` Stashes ignore subsequent inputs. Include an explicitly reviewed Stash replacement with the new seed and verify it against the deployed credential before resuming. Changing the platform generation alone leaves these workloads on their old credentials.
 Keep all prior generations and their protected resources.
 Apply NATS, verify admission and denial, apply Tekton, then deploy the application.
 For revocation, set `revoked: true` and apply both platform programs.

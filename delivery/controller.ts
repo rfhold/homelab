@@ -104,12 +104,25 @@ export async function locked(job: Job, action: () => Promise<void>, stage: 'sing
     }
 }
 
+export function runnerAccount(target: string, prefix: string, provider?: string): string {
+    const nats = /^(artifacts|re-search)\//.test(target);
+    if (provider !== undefined) {
+        if (!nats || provider !== 'hashivault://pulumi' || prefix !== `delivery-${target.replace('/', '-')}-`) {
+            throw Error('Invalid NATS dispatcher profile');
+        }
+        return `${prefix}runner`;
+    }
+    if (target === 'homelab-mcp/preview') return 'openbao-pulumi-admin-v1';
+    return prefix && nats ? 'default' : `${prefix}runner`;
+}
+
 async function submit(job: Job): Promise<void> {
     const namespace = read('namespace');
     await api(`/apis/tekton.dev/v1/namespaces/${namespace}/taskruns`, 'POST', {
         apiVersion: 'tekton.dev/v1', kind: 'TaskRun', metadata: { generateName: `${prefix}${job.operation}-`, namespace,
             labels: { 'delivery.holdenitdown.net/request': job.id.slice(0, 48) } },
-        spec: { serviceAccountName: job.target === 'homelab-mcp/preview' ? 'openbao-pulumi-admin-v1' : prefix && /^(artifacts|re-search)\//.test(job.target) ? 'default' : `${prefix}runner`, taskRef: { name: prefix + job.operation }, timeout: '45m',
+        spec: { serviceAccountName: runnerAccount(job.target, prefix, process.env.DELIVERY_SECRETS_PROVIDER),
+            taskRef: { name: prefix + job.operation }, timeout: '45m',
             params: [{ name: 'job', value: JSON.stringify(job) }] },
     });
 }

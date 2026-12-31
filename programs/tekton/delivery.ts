@@ -25,12 +25,12 @@ const jwt = (audience: string) => ({ projected: { sources: [{ serviceAccountToke
 
 export function transitRole(profile: Profile): { roleName: string; runner: string } | undefined {
     if (profile.secretsProvider === undefined) return;
-    const { project, route, held } = resolveTarget(profile.target);
+    const { route, held } = resolveTarget(profile.target);
     if (profile.secretsProvider !== 'hashivault://pulumi' || profile.shared !== true ||
-        profile.cluster !== 'pantheon' || held || !route || ['artifacts', 're-search'].includes(project) ||
-        profile.target === 'homelab-mcp/preview' || profile.target === 'beamspeak/prod') {
-        throw Error(`Transit requires a dedicated shared Pantheon application runner: ${profile.target}`);
+        profile.cluster !== 'pantheon' || held || !route || profile.target === 'beamspeak/prod') {
+        throw Error(`Transit requires a shared Pantheon application runner: ${profile.target}`);
     }
+    if (profile.target === 'homelab-mcp/preview') return;
     const id = `delivery-${profile.target.replace('/', '-')}`;
     return { roleName: `${id}-transit`, runner: `${id}-runner` };
 }
@@ -40,16 +40,20 @@ export function resources(profile: Profile): object[] {
     const { held, route, project, stack } = resolveTarget(target);
     const automatic = operations.includes('release');
     const admin = target === 'homelab-mcp/preview';
-    const nats = ['artifacts', 're-search'].includes(project);
+    const role = transitRole(profile);
+    const transit = profile.secretsProvider !== undefined;
+    const usesNats = ['artifacts', 're-search'].includes(project);
+    const retainedNats = transit && usesNats;
+    const nats = !transit && usesNats;
     const id = `delivery-${project}-${stack.replaceAll('.', '-')}`;
     const shared = profile.shared === true;
     const hetzner = target === 'beamspeak/prod';
     const namespace = shared ? 'pipelines-as-code' : id;
     const nameFor = (name: string) => shared ? `${id}-${name}` : name;
     const existing = shared && (admin || nats);
+    const projectApiToken = shared && (admin || usesNats);
     const runner = admin ? 'openbao-pulumi-admin-v1' : existing ? 'default' : nameFor('runner');
-    const transit = transitRole(profile);
-    const login = transit?.roleName ?? (shared ? 'openbao-pulumi-admin-v1' : namespace);
+    const login = role?.roleName ?? (shared ? 'openbao-pulumi-admin-v1' : namespace);
     if (held || !operations.includes('preview') || new Set(operations).size !== operations.length ||
         operations.some(o => !['preview', 'up', 'release'].includes(o)) || (automatic && (!route || !operations.includes('up'))) ||
         !/^cr\.holdenitdown\.net\/rfhold\/general-ci@sha256:[0-9a-f]{64}$/.test(image) ||
@@ -71,7 +75,8 @@ export function resources(profile: Profile): object[] {
     const data = Object.fromEntries(['catalog', 'git', 'events', 'controller', 'nats', 'prepare'].map(name => [`${name}.ts`, read(`delivery/${name}.ts`)]));
     const result: object[] = [
         ...shared ? [] : [{ apiVersion: 'v1', kind: 'Namespace', metadata: { name: namespace } }],
-        ...['dispatcher', ...existing ? [] : [runner]].map(name => ({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: { name: account(name).name, namespace } })),
+        ...['dispatcher', ...existing ? [] : [runner]].map(name => ({ apiVersion: 'v1', kind: 'ServiceAccount', metadata: { name: account(name).name, namespace },
+            ...(retainedNats && name === runner ? { automountServiceAccountToken: false } : {}) })),
         ...binding('dispatcher', [account('dispatcher')], [configRule(inputs, ['get']), { apiGroups: ['tekton.dev'], resources: ['taskruns'], verbs: ['create'] }]),
         ...binding('runner', [account(runner)], [configRule(inputs, ['get']), configRule(['delivery-state'], ['update'])]),
         ...(automatic ? binding(shared ? 'publications' : namespace, [account('dispatcher'), account(runner)], [
@@ -86,7 +91,8 @@ export function resources(profile: Profile): object[] {
                 serviceAccountName: nameFor('dispatcher'), restartPolicy: 'Never', volumes: [{ name: 'code', configMap: { name: nameFor('controller') } }],
                 containers: [{ name: 'dispatch', image, command: ['bun', '/code/controller.ts'],
                     volumeMounts: [{ name: 'code', mountPath: '/code', readOnly: true }],
-                    env: [...env, { name: 'AUTOMATIC', value: String(automatic) }, { name: 'ALLOW_UP', value: String(operations.includes('up')) }] }],
+                    env: [...env, { name: 'AUTOMATIC', value: String(automatic) }, { name: 'ALLOW_UP', value: String(operations.includes('up')) },
+                        ...(retainedNats ? [{ name: 'DELIVERY_SECRETS_PROVIDER', value: profile.secretsProvider }] : [])] }],
             } } } },
         } },
     ];
@@ -100,7 +106,7 @@ export function resources(profile: Profile): object[] {
         const release = operation === 'release';
         const session = { name: 'session', mountPath: '/session' };
         const volumes = [
-            ...(existing ? [{ name: 'api', projected: { sources: [
+            ...(projectApiToken ? [{ name: 'api', projected: { sources: [
                 { serviceAccountToken: { path: 'token', expirationSeconds: 3600 } },
                 { configMap: { name: 'kube-root-ca.crt', items: [{ key: 'ca.crt', path: 'ca.crt' }] } },
                 { downwardAPI: { items: [{ path: 'namespace', fieldRef: { fieldPath: 'metadata.namespace' } }] } },
@@ -126,8 +132,8 @@ cd /work/source
 exec bun /code/prepare.ts
 ` }];
         if (admin || transit) steps.push({ name: 'login', ref: { name: 'openbao-kubernetes-login' }, params: [
-            { name: 'role', value: login }, { name: 'expected-policy', value: transit ? 'pulumi-transit' : 'openbao-pulumi-admin' },
-            { name: 'max-lease-seconds', value: transit ? '2700' : '1800' },
+            { name: 'role', value: login }, { name: 'expected-policy', value: role ? 'pulumi-transit' : 'openbao-pulumi-admin' },
+            { name: 'max-lease-seconds', value: role ? '2700' : '1800' },
         ] });
         if (nats) steps.push({ name: 'nats', image, command: ['bun', '/code/nats.ts'], env, volumeMounts: [session,
             { name: 'identity', mountPath: '/identity', readOnly: true }, { name: 'code', mountPath: '/code', readOnly: true },
@@ -162,7 +168,7 @@ printf %s "$digest" >/work/promoted
 `,
         });
         const secrets = hetzner ? ['pulumi-credentials', 'delivery-beamspeak-prod-cloudflare', 'delivery-beamspeak-prod-hcloud']
-            : shared ? ['pulumi-credentials', 'authentik-credentials', ...project === 'homelab-mcp' ? ['grafana-credentials'] : []] : ['credentials'];
+            : shared ? ['pulumi-credentials', 'authentik-credentials', ...project === 'homelab-mcp' && !transit ? ['grafana-credentials'] : []] : ['credentials'];
         const sources = secrets.filter(name => !transit || name !== 'pulumi-credentials');
         steps.push({ name: 'execute', image, envFrom: sources.map(name => ({ secretRef: { name } })), env: [
             ...(transit ? [{ name: 'DELIVERY_SECRETS_PROVIDER', value: profile.secretsProvider },
@@ -176,7 +182,7 @@ printf %s "$digest" >/work/promoted
             { name: 'RUN_UID', valueFrom: { fieldRef: { fieldPath: 'metadata.uid' } } },
             { name: 'SERVICE_ACCOUNT', valueFrom: { fieldRef: { fieldPath: 'spec.serviceAccountName' } } },
         ], volumeMounts: [checkout, session, ...(hetzner ? [] : [{ name: 'profile', mountPath: '/profile', readOnly: true }]),
-            ...(existing ? [{ name: 'api', mountPath: '/var/run/secrets/delivery-api', readOnly: true }] : []),
+            ...(projectApiToken ? [{ name: 'api', mountPath: '/var/run/secrets/delivery-api', readOnly: true }] : []),
             ...(release ? [{ name: 'writer', mountPath: '/writer', readOnly: true }] : []),
             ...(admin || transit ? [{ name: 'openbao-ci-session', mountPath: '/var/run/secrets/openbao-ci/session' }] : [])],
         script: `#!/bin/sh

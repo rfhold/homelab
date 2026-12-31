@@ -4,7 +4,7 @@ import { parse } from 'yaml';
 import { changed, compareTags, registry, resolveTarget, routeFor, routes, validateImages, type Route } from './catalog';
 import { latest, manual, publication } from './events';
 import { requireIsolation, resources, transitRole, type Profile } from '../programs/tekton/delivery';
-import { eligible } from './controller';
+import { eligible, runnerAccount } from './controller';
 import { checkPush } from './pre-receive';
 import { checkPinsOnly, syncPinsOnly } from './git';
 import { previewResult } from './pulumi';
@@ -60,10 +60,63 @@ test('Recall Transit opt-in isolates the JWT and removes passphrase injection fo
         expect(execute.env.filter((v: any) => v.valueFrom?.secretKeyRef).map((v: any) => v.name))
             .toEqual(['PULUMI_BACKEND_URL', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']);
     }
-    for (const target of ['artifacts/prod', 're-search/preview', 'homelab-mcp/preview', 'openbao/pantheon', 'beamspeak/prod']) {
+    for (const target of ['openbao/pantheon', 'beamspeak/prod']) {
         expect(() => resources({ ...pilot, target })).toThrow();
     }
     expect(() => resources({ ...pilot, shared: false })).toThrow();
+});
+
+test('only a shared NATS dispatcher with the target prefix can opt into a dedicated account', () => {
+    const provider = 'hashivault://pulumi';
+    expect(runnerAccount('re-search/prod', '')).toBe('runner');
+    expect(runnerAccount('recall/prod', 'delivery-recall-prod-')).toBe('delivery-recall-prod-runner');
+    expect(() => runnerAccount('re-search/prod', '', provider)).toThrow();
+    expect(() => runnerAccount('re-search/prod', 'delivery-re-search-preview-', provider)).toThrow();
+    expect(() => runnerAccount('re-search/prod', 'delivery-re-search-prod-', 'invalid')).toThrow();
+    expect(() => runnerAccount('homelab-mcp/preview', 'delivery-homelab-mcp-preview-', provider)).toThrow();
+});
+
+test.each(['artifacts/prod', 're-search/preview', 're-search/prod', 'homelab-mcp/preview'])('%s opts into Transit without a new NATS or admin grant', target => {
+    const legacy = { ...profile, shared: true, target };
+    const pilot: Profile = { ...legacy, secretsProvider: 'hashivault://pulumi' };
+    const admin = target === 'homelab-mcp/preview';
+    const id = `delivery-${target.replace('/', '-')}`;
+    const runner = admin ? 'openbao-pulumi-admin-v1' : `${id}-runner`;
+    const login = admin ? runner : `${id}-transit`;
+    expect(transitRole(pilot)).toEqual(admin ? undefined : { runner, roleName: login });
+    const before: any[] = resources(legacy);
+    const after: any[] = resources(pilot);
+    const controller = (objects: any[]): string => objects.find(o => o.metadata.name === `${id}-controller`).data['controller.ts'];
+    expect(controller(before)).toBe(readFileSync('delivery/controller.ts', 'utf8'));
+    expect(controller(after)).toBe(controller(before));
+    const dispatch = (objects: any[]): string => {
+        const container = objects.find(o => o.kind === 'CronJob').spec.jobTemplate.spec.template.spec.containers[0];
+        const env = Object.fromEntries(container.env.map((v: any) => [v.name, v.value]));
+        return runnerAccount(env.TARGET, env.DELIVERY_PREFIX, env.DELIVERY_SECRETS_PROVIDER);
+    };
+    expect(dispatch(before)).toBe(admin ? runner : 'default');
+    expect(dispatch(after)).toBe(runner);
+    const changed = after.filter(item => !before.some(old => JSON.stringify(old) === JSON.stringify(item)));
+    expect(changed.map(item => `${item.kind}/${item.metadata.name}`)).toEqual([
+        ...admin ? [] : [`ServiceAccount/${runner}`, `RoleBinding/${runner}`, `RoleBinding/${id}-publications`, `CronJob/${id}-dispatcher`],
+        ...profile.operations.map(op => `Task/${id}-${op}`),
+    ]);
+    if (!admin) {
+        expect(changed[0].automountServiceAccountToken).toBeFalse();
+        expect(changed[1].subjects.map((s: any) => s.name)).toEqual([runner]);
+        expect(changed[2].subjects.map((s: any) => s.name)).toEqual([`${id}-dispatcher`, runner]);
+        expect(JSON.stringify(before.find(o => o.kind === 'Task'))).toContain('openbao-nats-v1');
+    }
+    for (const { spec } of after.filter(o => o.kind === 'Task')) {
+        expect(spec.steps.map((s: any) => s.name)).toEqual(['prepare', 'login', 'execute']);
+        expect(JSON.stringify(spec)).not.toMatch(/nats-pipeline|openbao-nats-v1|PASSPHRASE/);
+        expect(spec.volumes.find((v: any) => v.name === 'openbao-ci-jwt').projected.sources[0].serviceAccountToken.audience).toBe(login);
+        expect(spec.steps[1].params.map((p: any) => p.value)).toEqual([login, admin ? 'openbao-pulumi-admin' : 'pulumi-transit', admin ? '1800' : '2700']);
+        const execute = spec.steps[2];
+        expect(execute.envFrom.map((v: any) => v.secretRef.name)).toEqual(['authentik-credentials']);
+        expect(execute.env).toContainEqual({ name: 'DELIVERY_SECRETS_PROVIDER', value: 'hashivault://pulumi' });
+        expect(execute.volumeMounts.some((v: any) => v.name === 'api')).toBeTrue();
+    }
 });
 
 function run(r: Route) {

@@ -114,7 +114,7 @@ const keys = new k8s.core.v1.PersistentVolumeClaim("artifacts-keys", {
 const secret = (name: pulumi.Input<string>, key: string) => ({ secretKeyRef: { name, key } });
 const credentials = new pulumi.Stash("nats-credentials", {
   input: pulumi.secret(process.env.PULUMI_NATS_CREDENTIALS ?? ""),
-}, { additionalSecretOutputs: ["output"] }).output.apply(value => {
+}, { additionalSecretOutputs: ["output"], ignoreChanges: ["input"] }).output.apply(value => {
   if (typeof value !== "string" || Buffer.byteLength(value) > 16384 || value.includes("\0") ||
       !/-----BEGIN NATS USER JWT-----\s+[A-Za-z0-9_.-]+\s+------END NATS USER JWT------/.test(value) ||
       !/-----BEGIN USER NKEY SEED-----\s+SU[A-Z2-7]+\s+------END USER NKEY SEED------/.test(value)) {
