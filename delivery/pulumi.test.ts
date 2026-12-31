@@ -304,6 +304,15 @@ test('shared clusterless profile is exclusive to public BeamSpeak with both prov
     deepEqual(result.KUBECONFIG, '/dev/null');
     deepEqual(result.HCLOUD_TOKEN, env.HCLOUD_TOKEN);
     deepEqual(result.CLOUDFLARE_API_TOKEN, env.CLOUDFLARE_API_TOKEN);
+    const transit = { ...env, DELIVERY_PREFIX: 'delivery-beamspeak-prod-', SERVICE_ACCOUNT: 'delivery-beamspeak-prod-runner',
+        DELIVERY_SECRETS_PROVIDER: 'hashivault://pulumi' };
+    const config = { secretsprovider: transit.DELIVERY_SECRETS_PROVIDER, encryptedkey: 'wrapped' };
+    const session = environment(publicTarget, config, '/home', transit, () => 'test-token');
+    deepEqual(session.KUBECONFIG, '/dev/null');
+    deepEqual(session.VAULT_TOKEN, 'test-token');
+    for (const change of [{ SERVICE_ACCOUNT: 'default' }, { DELIVERY_CLUSTER: 'pantheon' }, { PULUMI_CONFIG_PASSPHRASE: 'mixed' }]) {
+        throws(() => environment(publicTarget, config, '/home', { ...transit, ...change }, () => 'test-token'));
+    }
     for (const change of [{ DELIVERY_CLUSTER: 'pantheon' }, { HCLOUD_TOKEN: '' }, { CLOUDFLARE_API_TOKEN: ' ' },
         { PULUMI_BACKEND_URL: 'file:///other' }]) {
         throws(() => environment(publicTarget, {}, '/home', { ...env, ...change }));

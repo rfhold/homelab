@@ -195,6 +195,17 @@ test('public BeamSpeak keeps GHCR credentials out of Pulumi and provider credent
         ]);
     }
     expect(() => resources({ ...publicProfile, cluster: 'pantheon' })).toThrow();
+    const transit = { ...publicProfile, secretsProvider: 'hashivault://pulumi' as const };
+    expect(transitRole(transit)?.runner).toBe('delivery-beamspeak-prod-runner');
+    for (const { spec } of resources(transit).filter((o: any) => o.kind === 'Task') as any[]) {
+        expect(spec.steps[1].params[0].value).toBe('delivery-beamspeak-prod-transit');
+        expect(JSON.stringify(spec)).not.toMatch(/tekton-cluster-kubeconfig|PASSPHRASE/);
+        expect(spec.steps.at(-1).envFrom.map((s: any) => s.secretRef.name)).toEqual([
+            'delivery-beamspeak-prod-cloudflare', 'delivery-beamspeak-prod-hcloud',
+        ]);
+        expect(JSON.stringify(spec.steps.slice(2, -1))).not.toMatch(/openbao-ci|pulumi-credentials/);
+    }
+    expect(resolveTarget('hetzner-server/vpn').held).toBeTrue();
 });
 
 test('only registered maintained stacks; preserve dotted names and deny held projects', () => {

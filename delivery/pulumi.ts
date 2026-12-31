@@ -301,7 +301,7 @@ export function environment(target: Target, config: Fields, home: string, e: Nod
             config.secretsprovider === e.DELIVERY_SECRETS_PROVIDER && !('encryptionsalt' in config) &&
             typeof config.encryptedkey === 'string' && config.encryptedkey.trim() &&
             e.DELIVERY_PREFIX === prefix && e.SERVICE_ACCOUNT === (admin ? 'openbao-pulumi-admin-v1' : `${prefix}runner`) &&
-            e.DELIVERY_CLUSTER === 'pantheon' && e.PULUMI_CONFIG_PASSPHRASE === undefined,
+            e.DELIVERY_CLUSTER === (publicStack ? 'none' : 'pantheon') && e.PULUMI_CONFIG_PASSPHRASE === undefined,
             'Mismatched Transit profile');
     } else {
         requireSafe(!('secretsprovider' in config) && !('encryptedkey' in config), 'Unexpected stack secrets provider');

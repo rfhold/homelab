@@ -27,8 +27,8 @@ export function transitRole(profile: Profile): { roleName: string; runner: strin
     if (profile.secretsProvider === undefined) return;
     const { route, held } = resolveTarget(profile.target);
     if (profile.secretsProvider !== 'hashivault://pulumi' || profile.shared !== true ||
-        profile.cluster !== 'pantheon' || held || !route || profile.target === 'beamspeak/prod') {
-        throw Error(`Transit requires a shared Pantheon application runner: ${profile.target}`);
+        profile.cluster !== (profile.target === 'beamspeak/prod' ? 'none' : 'pantheon') || held || !route) {
+        throw Error(`Transit requires a shared runner with the registered cluster: ${profile.target}`);
     }
     if (profile.target === 'homelab-mcp/preview') return;
     const id = `delivery-${profile.target.replace('/', '-')}`;

@@ -36,7 +36,7 @@ Keep deployment credentials outside app namespaces. Require a separate approval 
 
 ## Application secrets providers
 
-Profiles default to the current passphrase. Shared Pantheon application profiles with a registered image route can select `secretsProvider: hashivault://pulumi`. Reject a mismatched stack file, an unexpected runner, an absent wrapped key or mixed credentials. Exclude bootstrap stacks, shared default accounts and external deployments. For opted-in releases, publish pins only after a successful full preview. Verify freshness again before the update.
+Profiles default to the current passphrase. Shared Pantheon application profiles with a registered image route can select `secretsProvider: hashivault://pulumi`. Public `beamspeak/prod` uses a dedicated Pantheon runner with `cluster: none`, no kubeconfig and separate GHCR promotion and Hetzner deployment credentials. Reject a mismatched stack file, an unexpected runner, an absent wrapped key or mixed credentials. Exclude bootstrap stacks and shared default accounts. For opted-in releases, publish pins only after a successful full preview. Verify freshness again before the update.
 
 Bind each dedicated runner to its own Kubernetes authentication role and audience. Request only `pulumi-transit` with a nonrenewable batch token for at most 45 minutes. Expose the projected JWT only to the login step. Consume the token once from memory. Use the canonical Pantheon HTTPS address. Select individual backend fields from `pulumi-credentials`. Omit the passphrase. Mask literal session tokens and their standard Base64 encodings in Pulumi diagnostics and update logs.
 
