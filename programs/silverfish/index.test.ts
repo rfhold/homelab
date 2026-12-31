@@ -131,6 +131,7 @@ test("runs the hardened server with database-aware readiness", () => {
   assert.deepEqual(server.env, [
     { name: "LISTEN_ADDR", value: "0.0.0.0:8080" },
     { name: "PUBLIC_ORIGIN", value: "https://silverfish.example.test" },
+    { name: "RECALL_SUBMIT_SECRET", valueFrom: { secretKeyRef: { name: "recall-submit", key: "clientSecret" } } },
     { name: "DATABASE_URL", valueFrom: { secretKeyRef: { name: "silverfish-db", key: "database-url" } } },
     { name: "INVITE_CODE", valueFrom: { secretKeyRef: { name: "silverfish-invite", key: "invite-code" } } },
     { name: "HARDCOVER_TOKEN", valueFrom: { secretKeyRef: { name: "silverfish-hardcover", key: "token" } } },
@@ -183,5 +184,6 @@ test("limits traffic to gateway ingress, DNS, PostgreSQL and public HTTPS for Op
   assert.deepEqual(postgres.ports, [{ port: 5432, protocol: "TCP" }]);
   assert.deepEqual(https.ports, [{ port: 443, protocol: "TCP" }]);
   assert.equal(https.to[0].ipBlock.cidr, "0.0.0.0/0");
+  assert.deepEqual(https.to.slice(1, 3).map((peer: any) => peer.ipBlock.cidr), ["172.16.4.60/32", "172.16.3.53/32"]);
   assert.ok(https.to[0].ipBlock.except.includes("172.16.0.0/12"));
 });

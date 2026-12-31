@@ -142,7 +142,10 @@ const policy = new k8s.networking.v1.NetworkPolicy("silverfish-server", {
         to: [{ ipBlock: {
           cidr: "0.0.0.0/0",
           except: ["10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16"],
-        } }],
+        } }, { ipBlock: { cidr: "172.16.4.60/32" } }, { ipBlock: { cidr: "172.16.3.53/32" } }, {
+          namespaceSelector: namespaceSelector(gatewayNamespace),
+          podSelector: { matchLabels: { "gateway.networking.k8s.io/gateway-name": gatewayName } },
+        }],
         ports: [{ port: 443, protocol: "TCP" }],
       },
     ],
@@ -171,6 +174,9 @@ new k8s.apps.v1.Deployment("silverfish", {
           env: [
             { name: "LISTEN_ADDR", value: "0.0.0.0:8080" },
             { name: "PUBLIC_ORIGIN", value: `https://${hostname}` },
+            { name: "RECALL_SUBMIT_SECRET", valueFrom: {
+              secretKeyRef: { name: "recall-submit", key: "clientSecret" },
+            } },
             { name: "DATABASE_URL", valueFrom: {
               secretKeyRef: { name: database.metadata.name, key: "database-url" },
             } },

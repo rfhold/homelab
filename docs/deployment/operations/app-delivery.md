@@ -10,6 +10,8 @@ Check the SPA and `/.well-known/oauth-protected-resource/mcp` on `https://recall
 
 The three [Authentik providers](../../../programs/recall/authentik.ts) use distinct audiences. The browser and MCP client use public authorization flows. The server holds per-provider introspection credentials for Authentik 2025.10.2. Revalidate public-provider introspection before Authentik upgrades. Restart the deployment after rotating credentials. Never include tokens or report contents in diagnostics.
 
+Silverfish is the first submitter. Its authenticated server exchanges the submit-only client credential for a scoped token. Never expose that credential to browser or native clients. Use a synthetic library to check the explicit capture, review and submission flow. Match the returned report ID to the Recall inbox. The SPA and MCP client remain read-only.
+
 For recovery, suspend the Recall dispatcher with authorization, verify migration compatibility, and restore known-good code through a reviewed main commit. Preserve the protected namespace, database and backup claim. Validate restores separately before switching databases.
 
 ## Shared and isolated delivery

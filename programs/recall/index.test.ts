@@ -85,6 +85,9 @@ test("restricts browser and MCP to operators and submit to its service account",
   assert.equal(get("recall-submit-application").metaLaunchUrl, "blank://blank");
   assert.equal(get("recall-submit-binding").policy, "recall-submit-access-id");
   assert.match(get("recall-submit-access").expression, /ak-recall-submit-client_credentials/);
+  const secret = get("silverfish-recall-submit", ":Secret");
+  assert.equal(secret.metadata.namespace, "silverfish");
+  assert.deepEqual(secret.stringData.value ?? secret.stringData, { clientSecret: "recall-submit-secret-fixture" });
 });
 
 test("provisions CNPG, backups and secret references", () => {

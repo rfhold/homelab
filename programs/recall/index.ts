@@ -15,6 +15,10 @@ const databaseImage = config.require("databaseImage");
 if (!/@sha256:[a-f0-9]{64}$/.test(databaseImage)) throw new Error("Expected a digest-pinned PostgreSQL image");
 const auth = identity(origin, httpsOrigin(config.require("authentikBaseUrl")), config.require("operatorGroup"),
   callback(config.require("mcpCallback")));
+new k8s.core.v1.Secret("silverfish-recall-submit", {
+  metadata: { name: "recall-submit", namespace: "silverfish" },
+  stringData: pulumi.secret({ clientSecret: auth.secrets.AUTHENTIK_SUBMIT_SECRET }),
+}, { additionalSecretOutputs: ["stringData", "data"], dependsOn: auth.bindings });
 const protection = { protect: true };
 const labels = {
   "app.kubernetes.io/name": "recall",
