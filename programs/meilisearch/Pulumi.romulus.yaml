@@ -33,4 +33,5 @@ config:
       tls:
         enabled: true
         secretName: "meilisearch-tls"
-encryptionsalt: v1:qy5IXLLbnjw=:v1:vurDivKiud3/fObm:m7cGHxSVmE9aFe9wev+2UqOnLkm0Cg==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6MXpZVXB4S2p4WmV1bk02ekJxWC9EMkxFOE5FTnlURWg5MW90WU1iSFdjUVRWUWxrZmdETzF0TG0wNG55SEJ0Y0JaU0llcDhwbFh4dStHOXA=

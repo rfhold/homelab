@@ -17,4 +17,5 @@ config:
   kyutai-stt:prepareMemoryRequest: 1Gi
   kyutai-stt:prepareMemoryLimit: 4Gi
   kyutai-stt:artifactsVerified: "true"
-encryptionsalt: v1:lZpfNeSQ5/o=:v1:oa3cEuaYBx2Lq6M4:rzTS4NrqQdQpj6iIgKxbqTlueimhjg==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6V2VBTnNiRG55WSsyUmxrM21hZVh0dlZiWnd5b3BlTTNnRWFwUE80OHcxSWtmVnNTTkxVUHVDSGJveTFzYlBxaE1rbGJINWhYOVE1UjhFcFY=

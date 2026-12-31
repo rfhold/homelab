@@ -56,5 +56,6 @@ config:
     apiUrl: "https://qwen3-coder.holdenitdown.net/v1"
     model: "Qwen/Qwen3-Coder-30B-A3B-Instruct-FP8"
   firecrawl:aiApiKey:
-    secure: v1:Y55t2B2HvW/mjXh9:fowEVSbTsC+hbeDbPbu5NErOVBD8
-encryptionsalt: v1:buBid0bp84Y=:v1:c5DtVtOIyljOzErf:ydsVPDbpr6KE66q8H/5gvCilaYW3lw==
+    secure: v1:FhL33zqoPwbLZOAU:bkMm+e7gdRhorF29TBpG8/sbt01j
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6djlqaXBLSGVsWlYzRFVoSHhhMmFqTllnbzZidSttcmtxYTk2Qm12TlNpa3RjUGpWT2x2ZXJiL0xzSWsrTzRGem9aa3hlM2JGVDMzak5XNkU=

@@ -87,4 +87,5 @@ config:
       tls:
         enabled: true
         secretName: "kiwix-tls"
-encryptionsalt: v1:mbfTxwZ+fUg=:v1:RAkaUnsJTUFJ4vEm:SM2BK8mSaNf867yai2yLpkHPT2GZvw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6c0l0OWk4UFpIay9memdWWTlTaktWNHUyRlNDYXV3ZU45RlZCaFZKVGlpWXpxbVJldWxPLy91b0craVpQMFZaK0x3RGIrY3MzR3o5Tmg1ajc=

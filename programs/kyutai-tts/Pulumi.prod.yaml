@@ -14,4 +14,5 @@ config:
   kyutai-tts:prepareMemoryRequest: 1Gi
   kyutai-tts:prepareMemoryLimit: 4Gi
   kyutai-tts:artifactsVerified: "true"
-encryptionsalt: v1:2wpqA3vuLpo=:v1:mmlE8ivZq82csFqD:NRrwHBBx4F0zE73u4bQscDIMjUeVkA==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6UGFGVVl4bGtON2llR0tDK1N3WC9ERGFWVXBqNzdGTjB3cUN0c05MakFlZ1hCOVRyVVFuSlpxS1plRFBqcXQ1czBibFo2QVZXOG5ackk3UnM=

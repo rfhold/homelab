@@ -6,4 +6,5 @@ config:
   whispers:cpuLimit: "1"
   whispers:memoryRequest: 256Mi
   whispers:memoryLimit: 512Mi
-encryptionsalt: v1:gpaGTvR1CUE=:v1:5L+qDUZJ1aOc5QZk:n0A7WTy/LxjHdUAaxGoiHklGL48TrQ==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6L1FnTlA0UXUvZ01QaGZmaGVEYmhLZEpaa21mU1RJdlMzTU55VG9OZXVDNy9Fcm8xcloxNEVwZFJrZEQydDBaYm5DMGtXZVU0SjByb2k0TUU=

@@ -1,4 +1,3 @@
-encryptionsalt: v1:ifY5GQzp4ZE=:v1:N8m0015O/EVI5do0:eqoDejEQeAiIRlVpFcyjEQc8QSy0kg==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -17,3 +16,5 @@ config:
         effect: "NoSchedule"
     nodeSelector:
       rholden.dev/gpu: "cuda"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6THpHaW00S2Y0ZGNJWEpyaWxzUWZ5YXNFVVlxQ2wzZHB6WEhYdzR0K2dyL0RTSytneFBYT2h6dllkM3h1VUZ2L2txV212S2x6Sk0xbmEzQ0g=

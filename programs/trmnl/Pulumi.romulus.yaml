@@ -34,4 +34,5 @@ config:
       cpu: "500m"
   trmnl:timezone: "America/New_York"
   trmnl:registrationEnabled: "true"
-encryptionsalt: v1:3SUIVH40nrI=:v1:BOj/9P5yStJ+slO9:WxZxfUkb8TOky+Jp1P3onAJIx9gKGw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6QU5tQkxRYmZFQXE3SXpDRjB0WWFlS0gvSnZaYkJCVjlDM1NHL2dTblJWTG9JTDlsaGtkYy9aakdJa1dBS29EMjhSM0dkSkV0UVVtMFdQei8=

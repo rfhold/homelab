@@ -91,4 +91,5 @@ config:
       tls:
         enabled: true
         secretName: "immich-tls"
-encryptionsalt: v1:Z09+ZUZMV2k=:v1:p8kGDa5udxGv0Z/g:vAk2kUMiUS143xj72eE7WL7L8MsVjA==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6UDhFOWloTzhZclV0Q1lCbW1ZRnNsMUJ1WGc0K2R1cmZiZnBVdzZBM3RLQ2dWemd3VzcwRmVGQS9yMmFYNjh1OExCekNwdGZRc1E3TVEwc3Q=

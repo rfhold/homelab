@@ -24,4 +24,5 @@ config:
   dav:gatewayRef:
     name: "default-gateway"
     namespace: "ingress"
-encryptionsalt: v1:iOGwTTwuaD0=:v1:s2KdnnPTbdYM2qza:4I8MEtV+gust5/FGE2PrOQ+Ir14ivA==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6Z0g2aVl0bnllQlN3ZVZ4K0pVeWQzUUoyci9KV0krd3d3eTc1RnFQRUR4KzBhM2g2V2F4V2F4cjMxQmRoT2hxUVBybENtUXZTNEJGU2dkVU0=

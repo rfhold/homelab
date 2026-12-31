@@ -5,11 +5,26 @@ config:
       app.kubernetes.io/part-of: package-mirrors
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: application
-    verdaccio: *packageMirrorLabels
-    kellnr: *packageMirrorLabels
-    apt-proxy: *packageMirrorLabels
-    pacoloco: *packageMirrorLabels
-    apk-proxy: *packageMirrorLabels
+    verdaccio:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: package-mirrors
+      rholden.dev/workload-layer: application
+    kellnr:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: package-mirrors
+      rholden.dev/workload-layer: application
+    apt-proxy:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: package-mirrors
+      rholden.dev/workload-layer: application
+    pacoloco:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: package-mirrors
+      rholden.dev/workload-layer: application
+    apk-proxy:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: package-mirrors
+      rholden.dev/workload-layer: application
   package-mirrors:gatewayRef:
     name: default-gateway
     namespace: ingress
@@ -37,4 +52,5 @@ config:
     storage:
       size: 50Gi
       storageClass: shared-fs
-encryptionsalt: v1:Cq1T115R47M=:v1:uWlmAOZ2IEijFvC7:7C4QkdyMh5juJrPa8nAdtkps2tM6ug==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6ckcwRTV6TWh0S2NtaUR4eFlPWnpPaHBhNjJVNGZINDB4RHlsVjZuVGpFWk1QWU15Nm1aSXBxb1JoRXdxV3YwQURncDJUYUtMa0JmTFVwRlI=

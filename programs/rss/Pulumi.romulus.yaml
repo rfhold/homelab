@@ -1,4 +1,3 @@
-encryptionsalt: v1:9nQ/oaxXk0w=:v1:P1ABzqnLLt9hkGdV:Z77YBW2+iNeO+SeI3nykojLlVIxHcQ==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -38,3 +37,5 @@ config:
     cronMin: "1,31"
     environment: "production"
   rss:replicas: "1"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6Z21ZZE50eWV3QlUrVFIwZXlWZE5HL2N3aHI2UFFVM2k4WUhzUmc1WkZQUXkwR2FLc21uSDhENm15WmJXa3pQd3MrMExST0pjUXFWaHZWWEQ=

@@ -1,4 +1,3 @@
-encryptionsalt: v1:6xi7iyPzEK4=:v1:aml7Y5sKxeBAuBqF:J1KtGSAlwr/BBedT9Yj61rzEw/Be9g==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -49,3 +48,5 @@ config:
       limits:
         memory: "32Gi"
         cpu: "32000m"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6cWx2MGFkY3RkcXRZczNML3NhMXZPaGxqT0xXbld3TFRoekp6NnY5ZFd4clJ6SEJIeGluR3QzRmlReGNRU2pvZndUblZCVThnZHlLY1pwaFA=
