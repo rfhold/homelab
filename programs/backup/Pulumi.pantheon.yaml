@@ -1,4 +1,3 @@
-encryptionsalt: v1:8gQIQ3zSY5Q=:v1:1iLYMwboXRhGRQSJ:j/MMa3G8zQG9H451Eiv3jDcEXBYpyQ==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -7,7 +6,10 @@ config:
       app.kubernetes.io/part-of: backup
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
-    kopia-nfs-backup: *backupLabels
+    kopia-nfs-backup:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: backup
+      rholden.dev/workload-layer: platform
   backup:object-store-stack: romulus
   backup:object-store-name: default
   backup:bucket-name: etcd-snapshots
@@ -18,7 +20,7 @@ config:
   backup:velero-cluster-backup-bucket: cluster-backup
   backup:velero-cluster-backup-user: backup
   backup:velero-repository-password:
-    secure: v1:UioOOXJTcH+Rxh+S:AKaNWBdmTi0Ay4G+zwUiCJIKJu1QWC2BU+a3qNOsKRjqPGJMjVpNie5a+7xWXkMQ
+    secure: v1:MM0dAW1iOoDDrV2b:MJZ+jRhKK0aysTeLwCmwJkvhODELj/Bt5qlFwsFxx/OldjOIBAMhGhq82tcJJL8T
   backup:velero-default-backup-ttl: 720h
   backup:velero-backup-schedule: "0 2 * * *"
   backup:velero-server-deployment-name: velero
@@ -29,3 +31,5 @@ config:
   backup:nfs-backup-schedule: "0 3 * * *"
   backup:nfs-backup-size: 500Gi
   backup:nfs-backup-prefix: kopia
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6Q3JESjQ2aHRMMWI5UHcvcm9Nb2tNYTJCdEFtRE5CZVBLSzlqK2p0eXlXaWh2ZUoyM1E4Z3FMcCtydUJRTlk5Qm9rTXQ3emdvS1JEUXh1b2w=

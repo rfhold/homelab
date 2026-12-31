@@ -1,4 +1,3 @@
-encryptionsalt: v1:3s2w/4/P5UI=:v1:GV4lbXjGCDG32hRu:NstAl6yqUk6Jc9fyFM4UyifzNo0L2Q==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -103,16 +102,7 @@ config:
   ingress:defaultCertificate:
     name: "default-certificate"
     secretName: "default-tls-secret"
-    dnsNames:
-      [
-        "*.rholden.dev",
-        "rholden.dev",
-        "*.rholden.me",
-        "rholden.me",
-        "*.holdenitdown.net",
-        "holdenitdown.net",
-        "*.pantheon.holdenitdown.net",
-      ]
+    dnsNames: ["*.rholden.dev", "rholden.dev", "*.rholden.me", "rholden.me", "*.holdenitdown.net", "holdenitdown.net", "*.pantheon.holdenitdown.net"]
     issuerRef: "letsencrypt-prod"
   ingress:certificates:
     beamspeak-wildcard:
@@ -130,3 +120,5 @@ config:
     ingress:
       enabled: true
       hostname: "whoami.holdenitdown.net"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6YUFTSVRyYWw2SStFV1FvTDNGMktLRXpORERZa0orSUNISkc4TU5xVzVoNDBPSGZpTW9QdzJDbWpyRVhPdUdjLzdZYlpnQ1pRcXpCa1pmTnU=
