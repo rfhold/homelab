@@ -10,7 +10,6 @@ config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
   container-registry:namespace: container-registry
-
   container-registry:private-registry:
     enabled: false
     objectStoreStack: organization/object-storage/pantheon
@@ -19,7 +18,6 @@ config:
     user: registry
     region: us-east-1
     rootDirectory: /registry
-
   container-registry:zot-registry:
     enabled: true
     objectStoreStack: organization/object-storage/pantheon
@@ -44,7 +42,6 @@ config:
       limits:
         memory: 1Gi
         cpu: 1000m
-
   container-registry:proxy-registries: []
-
-encryptionsalt: v1:YdwKFgF4158=:v1:x6gCdteN/thX7BE+:ohZ+5RKg6YKz0mzlqk+c/AE5Py9cvA==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6QzJIT1Nzc3pPSWFIMzh2WUFwakNzY2wwb3FPUlRiSEdLYU1XeTB6R0trWW15YXFCMG0vaDFNd0I4c2lxd2JGM1ZVM1FqUHNFZ0tic3dNK2I=
