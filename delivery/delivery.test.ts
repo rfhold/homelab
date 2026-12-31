@@ -60,9 +60,8 @@ test.each(['silverfish', 'recall'])('%s main publishes one dual-platform image t
     expect(routeFor(repo, tag)).toBeUndefined();
     expect(() => resolveTarget(`${repo}/preview`)).toThrow();
     const config = parse(readFileSync('programs/tekton/Pulumi.pantheon.yaml', 'utf8')).config;
-    const recall = parse(readFileSync('programs/recall-ci/Pulumi.pantheon.yaml', 'utf8')).config;
-    expect([...config['tekton:git'].repositories, recall['recall-ci:repository']].filter(name => name === `rfhold/${repo}`)).toHaveLength(1);
-    const profiles = [...config['tekton:deliveryProfiles'], recall['recall-ci:profile']].filter((p: Profile) => p.target === producer.target);
+    expect(config['tekton:git'].repositories.filter((name: string) => name === `rfhold/${repo}`)).toHaveLength(1);
+    const profiles = config['tekton:deliveryProfiles'].filter((p: Profile) => p.target === producer.target);
     expect(profiles).toHaveLength(1);
     const operations = ['preview', 'up', 'release'];
     expect(profiles[0]).toMatchObject({ shared: true, cluster: 'pantheon', operations });
@@ -130,6 +129,7 @@ test('only registered maintained stacks; preserve dotted names and deny held pro
         expect(() => resources({ ...profile, target })).toThrow();
     }
     expect(resolveTarget('openbao-secrets-canary/canary').project).toBe('openbao-secrets-canary');
+    expect(() => resolveTarget('recall-ci/pantheon')).toThrow();
     expect(() => resolveTarget('codex-proxy/pantheon')).toThrow();
     expect(resolveTarget('codex-proxy/prod').directory).toBe('programs/codex-proxy');
     expect(resources({ ...profile, target: 'codex-proxy/prod' }).length).toBeGreaterThan(0);

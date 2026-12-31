@@ -2,7 +2,7 @@
 
 ## Recall on Pantheon
 
-The [Recall CI project](../../../programs/recall-ci/index.ts) owns only `pac-rfhold-recall` and the shared `delivery-recall-prod-*` resources. It uses the [existing delivery generator](../../../programs/tekton/delivery.ts). Keep this enrollment out of `tekton/pantheon` to avoid duplicate ownership. Review the full `recall-ci/pantheon` diff separately when changing the profile or embedded delivery code.
+Manage `pac-rfhold-recall` and the shared `delivery-recall-prod-*` resources through the [Pantheon Tekton stack](../../../programs/tekton/Pulumi.pantheon.yaml). Keep the retired `recall-ci/pantheon` stack out of automation. Confirm sole ownership before applying any changes to the profile.
 
 The [application project](../../../programs/recall/index.ts) has one stack, `recall/prod`. Its first pin must match a successful main publication and pass registry verification for both architectures. Bootstrap with manual preview and approved up before enabling release. Subsequent main pushes may change only the application image. The single replica uses `Recreate`; consumers should reconnect and read `recall://events?after={id}` with the last processed report ID.
 
