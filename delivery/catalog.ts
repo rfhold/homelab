@@ -61,7 +61,7 @@ export function resolveTarget(target: string) {
     const [project, stack] = target.split('/');
     const directory = `programs/${project}`;
     const route = routes.find(r => r.target === target);
-    const held = stack === 'jupiter' || ['tekton/pantheon', 'native-ci/pantheon', 'openbao/romulus'].includes(target);
+    const held = stack === 'jupiter' || ['tekton/pantheon', 'native-ci/pantheon', 'openbao/romulus', 'sourcebot/romulus'].includes(target);
     return { project, stack, directory, route, held };
 }
 
