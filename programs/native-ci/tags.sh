@@ -25,7 +25,7 @@ cd "/tmp/checkout-$app"
 git fetch -q --no-tags "$repo" refs/heads/main:refs/remotes/origin/main
 while read -r object ref; do
   tag=${ref#refs/tags/}
-  printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-rc\.[1-9][0-9]{0,3}-(android|android-tv|tvos|ios|macos|arch|debian|windows)$' || continue
+  printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-rc\.[1-9][0-9]{0,3}-(android|android-tv|tvos|ios|macos|arch|debian|windows|appimage)$' || continue
   platform=${tag#*-rc.*-}
   case " $2 " in *" $platform "*) ;; *) continue ;; esac
   git fetch -q --no-tags "$repo" "$ref:$ref"

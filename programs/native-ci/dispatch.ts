@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { applications, registered } from "./registry";
 
 export function releaseRun(line: string, apps = applications): { metadata: { name: string; annotations: Record<string,string> }; spec: object; apiVersion: string; kind: string } {
-  const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|android-tv|ios|tvos|macos|arch|debian|windows) ([a-z0-9-]+)$/.exec(line);
+  const match = /^([a-f0-9]{40}) v((?:0|[1-9]\d{0,4})\.(?:0|[1-9]\d?)\.(?:0|[1-9]\d?)-rc\.([1-9]\d{0,3}))-(android|android-tv|ios|tvos|macos|arch|debian|windows|appimage) ([a-z0-9-]+)$/.exec(line);
   if (!match) throw Error("Invalid verified tag");
   const [, revision, version, number, platform, application] = match;
   const { distribution } = registered(application, platform, apps);

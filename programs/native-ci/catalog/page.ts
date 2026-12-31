@@ -105,6 +105,7 @@ export function page(apps: App[]): string {
   ${apps.map(({ name, icon, apple, android }) => {
     return `<article>
       <header>${icon ? `<img src="${escape(icon)}" alt="" width="64" height="64">` : ""}<h2>${escape(name)}</h2></header>
+      ${apple.length || android.length ? "" : "<p>No builds available yet.</p>"}
       ${apple.map(({ label, builds: [latest, ...previous] }) => `<section>
         ${release(latest, true, label)}
         ${previous.length ? `<details><summary>Previous builds (${previous.length})</summary>

@@ -43,7 +43,7 @@ test("Screenroom keeps both Apple targets private and signs Android with its own
       expect(task.params.find(p => p.name === "application")?.value).toBe("screenroom");
     }
   }
-  for (const suffix of ["macos screenroom", "tvos beamspeak", "android-tv beamspeak", "android other"]) {
+  for (const suffix of ["windows screenroom", "tvos beamspeak", "android-tv beamspeak", "android other"]) {
     expect(() => releaseRun(`${revision} v0.1.0-rc.20-${suffix}`)).toThrow();
   }
 });

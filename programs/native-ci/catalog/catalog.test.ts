@@ -1,5 +1,5 @@
 import { test, expect, afterEach } from "bun:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { commit, expiration } from "./ingest";
@@ -43,6 +43,48 @@ test("serve only listed files and link the signed package", async () => {
   commit(`${root}/beamspeak/android`, entry);
   expect(await get("/").text()).toContain("obtainium://app/");
   expect((await get("/beamspeak/obtainium.json").json()).apps[0].id).toBe("io.beamspeak");
+});
+test("Nebula Edge and Waltr use their own icons and Forgejo imports, with private iOS for Nebula Edge", async () => {
+  const root = stage();
+  writeFileSync(`${root}/input`, "ipa");
+  for (const [id, name, pkg, bundleId] of [
+    ["nebula-edge", "NebulaEdge", "net.holdenitdown.nebulaedge", "net.holdenitdown.nebula-edge"],
+    ["waltr", "Waltr", "dev.waltr.app", ""],
+  ]) {
+    const entries = catalog({
+      [id]: {
+        name, repository: `rfhold/${id}`,
+        platforms: { android: { package: pkg }, ...(bundleId && { ios: { bundleId, keyOwner: id }, arch: {}, debian: {} }) },
+        distribution: { catalog: true, forgejo: true, obtainium: true },
+      },
+    });
+    const get = (path: string) => respond(new Request(`https://install.holdenitdown.net${path}`), root, entries);
+    const repo = `https://git.holdenitdown.net/rfhold/${id}`;
+    const file = `${id}-android-${entry.version}-8.apk`;
+    const apk = `${repo}/releases/download/release%2Fv${entry.version}/${file}`;
+    commit(`${root}/${id}/android`, { ...entry, apk });
+    commit(`${root}/${id}/ios`, entry, `${root}/input`);
+    const html = await get("/").text();
+    expect(html).toContain(apk);
+    expect(html.includes("itms-services://")).toBe(Boolean(bundleId));
+    expect(html).not.toContain("github.com");
+    const [config] = (await get(`/${id}/obtainium.json`).json()).apps;
+    expect(config.id).toBe(pkg);
+    expect(config.url).toBe(repo);
+    expect(new RegExp(JSON.parse(config.additionalSettings).apkFilterRegEx).test(file)).toBe(true);
+    const base = `/${id}/${entry.version}`;
+    if (bundleId) {
+      const plist = await get(`${base}/manifest.plist`).text();
+      expect(plist).toContain(`<string>${bundleId}</string>`);
+      expect(plist).toContain(`https://install.holdenitdown.net${base}/app.ipa`);
+      expect(await get(`${base}/app.ipa`).text()).toBe("ipa");
+    } else {
+      expect(get(`${base}/manifest.plist`).status).toBe(404);
+      expect(get(`${base}/app.ipa`).status).toBe(404);
+    }
+    expect(Buffer.from(await get(`/${id}/icon.png`).arrayBuffer())).toEqual(readFileSync(`${__dirname}/${id}.png`));
+    expect(get(`/${id}/android/${entry.version}/${file}`).status).toBe(404);
+  }
 });
 test("Screenroom separates Android and Android TV prerelease imports", async () => {
   const root = stage();

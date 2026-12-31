@@ -57,7 +57,7 @@ export function respond(req: Request, root = "/catalog", entries = registry): Re
       }
       if (builds.length) apple.push({ label: tv ? "tvOS" : "iOS", builds });
     }
-    if (apple.length || android.length) apps.push({ id: app.id, name: app.name, icon: `${base}/icon.png`, apple, android });
+    apps.push({ id: app.id, name: app.name, icon: `${base}/icon.png`, apple, android });
   }
   if (path !== "/") return new Response(null, { status: 404 });
   return new Response(page(apps), { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });

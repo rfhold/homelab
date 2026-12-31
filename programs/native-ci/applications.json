@@ -16,6 +16,84 @@
     },
     "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
   },
+  "browser-use": {
+    "name": "Browser Use",
+    "repository": "rfhold/browser-use",
+    "platforms": {
+      "arch": {}, "debian": {},
+      "macos": {
+        "bundleId": "net.holdenitdown.browser-use", "keyOwner": "beamspeak",
+        "architectures": ["arm64"], "executable": "BrowserUseMacOS",
+        "helpers": ["browser-use-firefox-host", "Helpers/browser-use-mcp"],
+        "helperIdentifiers": {
+          "browser-use-firefox-host": "net.holdenitdown.browser-use.firefox-host",
+          "Helpers/browser-use-mcp": "net.holdenitdown.browser-use.mcp"
+        }
+      }
+    },
+    "distribution": { "forgejo": true, "obtainium": false, "catalog": false }
+  },
+  "computer-use": {
+    "name": "Computer Use",
+    "repository": "rfhold/computer-use",
+    "platforms": {
+      "arch": {}, "debian": {},
+      "macos": {
+        "bundleId": "dev.rholden.computer-use", "keyOwner": "beamspeak",
+        "architectures": ["arm64"], "executable": "ComputerUseMacOS",
+        "helpers": ["Helpers/computer-use-mcp"],
+        "helperIdentifiers": { "Helpers/computer-use-mcp": "dev.rholden.computer-use.mcp" }
+      }
+    },
+    "distribution": { "forgejo": true, "obtainium": false, "catalog": false }
+  },
+  "n1-deck-mcp": {
+    "name": "N1 Deck",
+    "repository": "rfhold/n1-deck-mcp",
+    "packageName": "n1-deck",
+    "platforms": {
+      "arch": {}, "debian": {},
+      "macos": {
+        "bundleId": "dev.rholden.n1-deck-mcp", "keyOwner": "beamspeak",
+        "architectures": ["arm64"], "executable": "N1DeckMacOS",
+        "helpers": ["Helpers/n1-deck-mcp"],
+        "helperIdentifiers": { "Helpers/n1-deck-mcp": "dev.rholden.n1-deck-mcp.mcp" }
+      }
+    },
+    "distribution": { "forgejo": true, "obtainium": false, "catalog": false }
+  },
+  "nebula-edge": {
+    "name": "Nebula Edge",
+    "repository": "rfhold/nebula-edge",
+    "androidVersionCode": "semver",
+    "androidCertificate": "2bb31b4862335669484aac7bce2580501f23d7bd36f6d907db6a1190d674dfb1",
+    "platforms": {
+      "arch": {}, "debian": { "architectures": ["amd64"] },
+      "android": { "package": "net.holdenitdown.nebulaedge" },
+      "ios": {
+        "bundleId": "net.holdenitdown.nebula-edge", "keyOwner": "beamspeak",
+        "extension": { "bundleId": "net.holdenitdown.nebula-edge.tunnel", "name": "NebulaEdge-Tunnel", "executable": "NebulaEdge-Tunnel" }
+      },
+      "macos": {
+        "bundleId": "net.holdenitdown.nebula-edge", "keyOwner": "beamspeak",
+        "executable": "Nebula Edge", "helpers": ["nebula-edged"], "icon": "AppIcon.icns",
+        "helperIdentifiers": { "nebula-edged": "net.holdenitdown.nebula-edge.helper" }
+      }
+    },
+    "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
+  },
+  "tivi": {
+    "name": "Tivi", "repository": "rfhold/tivi",
+    "platforms": { "arch": {} },
+    "distribution": { "forgejo": true, "obtainium": false, "catalog": false }
+  },
+  "waltr": {
+    "name": "Waltr", "repository": "rfhold/waltr",
+    "androidCertificate": "5cd85658214eb91e3da92654c1bf22918b7d88d0a73658cf1fefa760b60499b1",
+    "androidVersionCode": "semver",
+    "platforms": { "android": { "package": "dev.waltr.app" }, "appimage": {} },
+    "distribution": { "forgejo": true, "obtainium": true, "catalog": true }
+  },
   "silverfish": {
     "name": "Silverfish",
     "repository": "rfhold/silverfish",
@@ -31,6 +109,11 @@
     "repository": "rfhold/screenroom",
     "androidCertificate": "cf250f087721d4093431d464a3735b11d76ce111c73d962f64afb32881c684a2",
     "platforms": {
+      "arch": {}, "debian": {},
+      "macos": {
+        "bundleId": "tv.screenroom", "keyOwner": "beamspeak", "executable": "Screenroom",
+        "helpers": [], "icon": "AppIcon.icns", "sandboxClient": true
+      },
       "android": { "package": "tv.screenroom" },
       "android-tv": { "package": "tv.screenroom.tv" },
       "ios": { "bundleId": "tv.screenroom", "keyOwner": "beamspeak" },

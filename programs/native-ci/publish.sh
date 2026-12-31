@@ -25,11 +25,16 @@ case "$PLATFORM" in
     cp "signed/$file" "$dir/$file"
     jq -cn --arg file "$file" --arg sum "$SIGNED" '{($file):$sum}' > "$dir/sha256.json"
     ;;
-  arch|debian|windows)
+  arch|debian|windows|appimage)
+    prefix=$APPLICATION
+    if [[ $PLATFORM == arch || $PLATFORM == debian ]]; then
+      prefix=$(jq -er --arg app "$APPLICATION" '.[$app].packageName // $app' <<<"$NATIVE_CI_APPS")
+      [[ $prefix =~ ^[a-z][a-z0-9-]{0,22}[a-z0-9]$ ]]
+    fi
     jq -e '.files|type=="object" and length>0 and length<=2' manifest.json >/dev/null
     jq -c '.files' manifest.json > "$dir/sha256.json"
     while IFS= read -r file; do
-      [[ $file =~ ^$APPLICATION[_.A-Za-z0-9~-]+$ && -f $file && ! -L $file ]]
+      [[ $file =~ ^$prefix[_.A-Za-z0-9~-]+$ && -f $file && ! -L $file ]]
       cp "$file" "$dir/$file"
     done < <(jq -r '.files|keys[]' manifest.json)
     ;;
