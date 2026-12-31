@@ -64,7 +64,7 @@ test.each(['silverfish', 'recall'])('%s main publishes one dual-platform image t
     expect([...config['tekton:git'].repositories, recall['recall-ci:repository']].filter(name => name === `rfhold/${repo}`)).toHaveLength(1);
     const profiles = [...config['tekton:deliveryProfiles'], recall['recall-ci:profile']].filter((p: Profile) => p.target === producer.target);
     expect(profiles).toHaveLength(1);
-    const operations = repo === 'recall' ? ['preview', 'up'] : ['preview', 'up', 'release'];
+    const operations = ['preview', 'up', 'release'];
     expect(profiles[0]).toMatchObject({ shared: true, cluster: 'pantheon', operations });
     const tasks = resources(profiles[0]).filter((o: any) => o.kind === 'Task');
     expect(tasks.map((o: any) => [o.metadata.namespace, o.metadata.name])).toEqual(

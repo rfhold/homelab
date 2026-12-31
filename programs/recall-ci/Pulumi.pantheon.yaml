@@ -11,5 +11,5 @@ config:
     shared: true
     cluster: pantheon
     image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
-    operations: [preview, up]
+    operations: [preview, up, release]
 encryptionsalt: v1:1H6yc+KCEu0=:v1:wBJrCTnD+NCSa03c:pZFHEnij3kKqgXMWKlNqVts89Y4uug==
