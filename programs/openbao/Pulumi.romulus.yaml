@@ -27,4 +27,5 @@ config:
     limits:
       memory: 1Gi
       cpu: "1"
-encryptionsalt: v1:JUqYsGFA+hk=:v1:7Fv/Ssa29c/+01Gf:+H/m4eM4Ba6v3x0LJc9VKTLDthkYRQ==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6dXJrbTVrZmUrL3VjSy9sTnk2bWYxRUFCNDI5dlQ1YnFqY2lyV2xaN2hzMGlZRHk3TGJ4SElYSVFkYmVNSjY0RjBtcW85dk95dnQ0YnNySFY=
