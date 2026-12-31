@@ -69,4 +69,5 @@ config:
         server: mars.holdenitdown.net
         path: /export/models
         readOnly: false
-encryptionsalt: v1:0IybJMiHq8s=:v1:V2z8iq6IH5/iq1kP:wsKQUVyHiY8rHoZ8RHkWTZ4fjFWwIg==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6enJQMmZlUFM3cnV1Y0pUQVJMRE1UdHlha0NXTWJsbGEyL1IranlTbERwbFZQUThWb2t2d3FDdk4xMHhsNmdvZ0piT011YU1qMlZhdjFpSlg=
