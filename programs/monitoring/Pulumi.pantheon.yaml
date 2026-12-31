@@ -1,4 +1,3 @@
-encryptionsalt: v1:JrBt35EMr48=:v1:EA0iqciLGv9Rv3hJ:bfiL5DCntqBj85NjO74wDy3jv3KxNg==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -7,8 +6,14 @@ config:
       app.kubernetes.io/part-of: observability
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: observability
-    mktxp: *monitoringLabels
-    dcgm-exporter: *monitoringLabels
+    mktxp:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: observability
+      rholden.dev/workload-layer: observability
+    dcgm-exporter:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: observability
+      rholden.dev/workload-layer: observability
   monitoring:telemetryEndpoint: telemetry.holdenitdown.net
   monitoring:clusterName: pantheon
   monitoring:tlsIngressProbes:
@@ -67,3 +72,5 @@ config:
       limits:
         memory: 1Gi
         cpu: 500m
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6aCtjTWV2b0xRK2ZvRm1EMjdNU0VaVC9GQ3hPa0ROUEJ5TkNmSmRhcUZ6eGg4NENsRmRFOFRWZnRHRjZ1QllCa1QxVmhYR2s5LzJSYjJabHM=

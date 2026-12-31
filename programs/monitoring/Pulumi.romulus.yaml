@@ -1,4 +1,3 @@
-encryptionsalt: v1:qBALqpQDY/8=:v1:cTZKGSytESn0S9XV:iKeXA+I6XuPZsC/MeZ+CPBhb87O1Ig==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -7,8 +6,14 @@ config:
       app.kubernetes.io/part-of: observability
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: observability
-    mktxp: *monitoringLabels
-    dcgm-exporter: *monitoringLabels
+    mktxp:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: observability
+      rholden.dev/workload-layer: observability
+    dcgm-exporter:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: observability
+      rholden.dev/workload-layer: observability
   monitoring:telemetryEndpoint: telemetry.holdenitdown.net
   monitoring:clusterName: romulus
   monitoring:tlsIngressProbes:
@@ -88,12 +93,14 @@ config:
       mountPath: /var/log.hdd
       readOnly: true
   monitoring:mktxp.router.ccr-2004.password:
-    secure: v1:rmJsH2zR7yPAiGp6:HGWTSieBCQvRUeL362as4TT/onqG17UOIxh4eETg5Zomdtm6gWR9EQME8YfdnK+Oouic/VN7vv2Z
+    secure: v1:KUZhnkI8+6CqYc/T:/ui6n0vO13YzCdkBKS7JUJIH9lkGGcYKiN/CaWrCvWTdxu3NXENXfundhQOiFNeJxY3jmc/lshFi
   monitoring:mktxp.router.crs-320.password:
-    secure: v1:vEZEzsX+RwXVP6vy:ox/ILH7bZm9lC39sKnI5yEIC2R0pnbJxEHzXmr4rZUZxNrCLS+Pz75JbX1YTwmSJ
+    secure: v1:ZhG7haQKaj2Xk6pU:i0UuWDuysyhQR/apCBrjlPPBTybGAOuM1b5cAfnECcldO17feO2Pwm42Eg+gbNaf
   monitoring:mktxp.router.crs-312.password:
-    secure: v1:NhanMmHfG32RrNu4:4+TPr93Xrt2KgsoHukZ8SIOQUjsMIGnK7fw80Xgcda9juZBepWJ8nlOQFZ2Nolpt
+    secure: v1:nrS+CvmJyTGWpfe6:S01TZSjT9eitKHnSvU1eLeOXo+hKinnzUee6tWh36//9ZzhXEtJwCiQu3XnTi3O+
   monitoring:mktxp.router.crs-310.password:
-    secure: v1:+Y3eAekgtPc/T3/P:yJXK5az/2mcgvS2QPO44hssKDizp+C4JS4nnUu9my8Ihg3k/ANNbWNsotvgjKlM9
+    secure: v1:LttaRYcET9Rrzj3P:ebL9EvkIhoXmoVmWPvHT0fG2hhtwrI3UY81TV7yqSXsO5d+9KTJHtvlr7OZjt5BD
   monitoring:mktxp.router.crs-309.password:
-    secure: v1:+MRIMCch5txJfPA0:swQwvd5F5xPJYnuMOBRU+NByZntL67gpyqRh7FF4jOzaVM3Xh8sYbyl/dVUdJwBr
+    secure: v1:AAwikhlGVJEQ8FFi:3SIoHqWK8YRvYeUX5XPRycpuFT26XYPIYBqO0uTiogEOIm5J8KDl13ASrVigGMdB
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6RUFiN3R5Q1AzQ0hmQnJkSS8yQjVrT1Ric1N4dWhEQ3ArMzBUeXlJK0xtTGxPMUxrR2VOdWpZelVxQUV5amhZaTNybVIyK2R2QlBVOG9TQ0o=
