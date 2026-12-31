@@ -1,4 +1,3 @@
-encryptionsalt: v1:GInS4qeknPA=:v1:M7MLOWQOB2Knl1YC:0swk/4djXDQwHIVTQz6XUPQFKNs4wg==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -9,7 +8,10 @@ config:
       app.kubernetes.io/part-of: object-storage
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: storage
-    etcd-snapshots-merge: *objectStorageSyncLabels
+    etcd-snapshots-merge:
+      app.kubernetes.io/managed-by: pulumi
+      app.kubernetes.io/part-of: object-storage
+      rholden.dev/workload-layer: storage
   object-storage:object-stores:
     - name: "default"
       hostname: "s3.pantheon.holdenitdown.net"
@@ -145,3 +147,5 @@ config:
         objectStore: "default"
         bucket: "etcd-snapshots"
         user: "sync"
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6VEt2WmNSaDdTQWIrZy9CSXpDS0JucWkyT1hFak9CU0x0SEVYWjRIR05saWxNM2J1RWtCM2NHd1NOODVNdGRLTHVFaXBEV0QxZmxETmtzbFg=

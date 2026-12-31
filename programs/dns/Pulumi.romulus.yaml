@@ -1,4 +1,3 @@
-encryptionsalt: v1:YWvYCTfBcHI=:v1:RT86dLglW07sGb1W:aWZZnQH8Oqp/k0veCf4goDEPOf/tAA==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -61,4 +60,6 @@ config:
     - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/tif.txt
     - https://raw.githubusercontent.com/hagezi/dns-blocklists/main/adblock/pro.txt
   dns:adminPassword:
-    secure: v1:GzqNFIZpphr0M29L:J3Kkplp2YVOVnqb1H57Cx1SIcNXxKfUEadB6VMFmWdn+Qlz/dyBoEdUzlZ8coPT8
+    secure: v1:t0a6718Pl6yVTUzF:KIHJ273NKZoZBWDkMG1VdnTNqwMHXLkGhHK5dqp73C2elzStQInvR4bdTnTCjuS1
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6bkgxaXdKV1Y3ZFFDSnRFYkJLZzRWOS9IRmVpdnhWWitaTTAwOERMaWNnK0psSHBiRDIyNDA5ckwxTHExVEVPUlVtWnQvNUdwUUhKUm1VazA=

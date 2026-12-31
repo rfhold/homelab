@@ -4,9 +4,9 @@ config:
   nebula-lighthouse:serverType: cpx11
   nebula-lighthouse:image: debian-13
   nebula-lighthouse:adminSshPublicKey:
-    secure: v1:9to0RrVtMlSEOl33:3GVS3ZoAZDNhaR6VonCf8+k2nxQM7j0Gw4LsGKxvdTo/36rgps+0CSIgr8EKPOi9Zmp4DTPrZoLj3XJfu775bRcVL7CETFJ9LgaOLr2T07IZ+Yte/Hcuy6p8+P7eblFn
+    secure: v1:Gm4y0S45BX7Gdi99:SzbMmoQJgKYayTdy9zYFBtN1TXqzHRuSOuusvrzfo0K8bcExwDV6XCj9w6/UFsVHR/6ntiMyfDMtlBGYgMNePY6g2KRvkVuTgBb/wZ5JLFj0LI4y3GRg0dXTg33rCzsd
   nebula-lighthouse:adminCidrs:
-    secure: v1:VPlpzjajrLiAg8Xp:mqnygtC34/qNVHs5laKT8l4Uq+Y8MavnCSQv0z5f7mNQfb0dnQ==
+    secure: v1:1LjtX7zqOW9ejqPm:thSmQ5XmDm4Mgr7uf9xdom2GAPcqdyGu7B53SvYQE5AF4AhrZw==
   nebula-lighthouse:addresses: '{"cidr":"10.77.77.0/24","lighthouse":"10.77.77.1","pantheon":"10.77.77.2","romulus":"10.77.77.3"}'
   nebula-lighthouse:devices:
     - name: robert-macbook
@@ -54,4 +54,5 @@ config:
   nebula-lighthouse:nebulaCertPath: /Users/rfhold/.local/share/nebula/1.12.0/nebula-cert
   nebula-lighthouse:sshHostKey: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEALNlA6lAyYgbqKQ3c0V+7nZ5FUfhMMYol5WrNvOjX0
   nebula-lighthouse:publicZoneId: b7038794a700a8e4d03a9660fbcfab64
-encryptionsalt: v1:fC+N2XNdJko=:v1:dIIqH3GbIKLiEAvk:u/nWEBS9IWYGhhEfBSKujtzF0qTGOw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6OUxJYnArV1lMcjFMN3hqUmUwLzI3RnVSdG4reVMvb0ZhbitlNTkzYklZeDU5RlRBY0h3SXpjUkY0dDdmSUE4bE1yRUFtRURDUlM5YU5QUU0=
