@@ -1,4 +1,3 @@
-encryptionsalt: v1:lVndIp08u24=:v1:cdvFK5sJYsDhZUXr:Gvw5W9teFwXJfNMsn4Cgw60XozM4XQ==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -10,3 +9,5 @@ config:
       app.kubernetes.io/part-of: messaging
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6RlZwL1ZvVmFyU3Z2cGg2NEkzaEhLNlVZY1oxVStaNkhYUVNrQXdNMVdBU0xpakgvNlZSbHJWMExab3RWN21wYUxOSmtNUzc2K0NGdy9KSG8=

@@ -1,4 +1,3 @@
-encryptionsalt: v1:OzUrnNIoLxM=:v1:hzp4pZp9jjz7X0Xa:mqVIah7ztunCba8BGEI65DBV65EQVw==
 config:
   kubernetes:context: pantheon
   reloader:workloadLabels:
@@ -10,3 +9,5 @@ config:
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
   kubernetes:clusterIdentifier: pantheon
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6SGYrK0t1ai80ME5uc2lZTHJNRXZxdk91aytDVURmc0toQkFmU2lFZ1JRbGxsQkFXS2ZkZlFVaGJ2ODJ1MnVUZ2hmSXhTS1o1ckN3R1BWZ0U=

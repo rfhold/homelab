@@ -1,4 +1,3 @@
-encryptionsalt: v1:1J9PBsVS2RY=:v1:O78e7pX6tG+6K6Ev:XXpWcdDGlnt4tiTIB+VshyVexthfRg==
 config:
   kubernetes:context: romulus
   reloader:workloadLabels:
@@ -10,3 +9,5 @@ config:
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
   kubernetes:clusterIdentifier: romulus
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6ekRWNEdWQ3RadkJ1Z2RFbTRoY1lUU3hpaS94L096MXN6Q1NpN3NoQW10QStVTVNLdkc1M04zaXFMd3dWcUpwZEt3R2x3L04vMGVtUTRqclc=

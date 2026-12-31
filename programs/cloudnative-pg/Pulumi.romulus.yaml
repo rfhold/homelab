@@ -1,4 +1,3 @@
-encryptionsalt: v1:aziE4vrPpak=:v1:LcRR65b1skDL0OCw:bmk7wLsiYsUkxVYjdiqqjaAdCgOy3w==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -10,3 +9,5 @@ config:
       app.kubernetes.io/part-of: database
       app.kubernetes.io/managed-by: pulumi
       rholden.dev/workload-layer: platform
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6b0tSeWo4UTkrWXlueEJNajc5U2RxOCtxVWo2aWFhV0ZxOHhIOFNaalFUNHcrb0ZTSGlET2ZzRkNSamJxQ3BNV2grbkVMWUFMczNvcXN0bUU=

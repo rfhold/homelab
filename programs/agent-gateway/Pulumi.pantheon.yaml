@@ -255,4 +255,5 @@ config:
             "*": Passthrough
           modelAliases:
             local-medium: qwen4-35b-a3b
-encryptionsalt: v1:Nid64yGzj+c=:v1:ZFfW2xM41kYSLRAo:WjyfOhNkusrHEP3FCN/bQmjoeXvdEA==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6N0ViUWVWaUZ2S3JVazBhMzY3UjcvSlFRMThSbnUxUWdqY1R0M3hEV1pUK2FXdlFoUkdiWCtLcU41QmU1Q2QrdnQvOTJ5cHc5STVvc2Z4T08=

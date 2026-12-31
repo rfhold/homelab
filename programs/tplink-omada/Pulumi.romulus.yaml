@@ -1,4 +1,3 @@
-encryptionsalt: v1:Vu3cgF5Fii8=:v1:Bc+Fnhfu8e/TELj3:HfZP2TTFVpqQOP9EAWETP4v3g5PYNQ==
 config:
   kubernetes:clusterIdentifier: romulus
   kubernetes:context: romulus
@@ -38,3 +37,5 @@ config:
     issuerRef: letsencrypt-prod
     dnsNames:
       - omada.holdenitdown.net
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6UVptdGtCY1M4L1ZhUUtsVlRLYU1qaC9keEdKbmcvVDdUeURQMWVDTElyOVhuWHR3V3E3b1dpOVdBWExWZU1UYWk2cStlNHdyMkhtN3ZKZUI=
