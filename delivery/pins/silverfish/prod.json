@@ -1,7 +1,7 @@
 {
-  "revision": "576a577035a0488d5318b76de97571a03707b377",
+  "revision": "5e11f5579931a59dbe2138e7ac993b1721b14fae",
   "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/silverfish@sha256:0e2a0478b0b7dabcc850cca64e5ecd086de2439b242cbc47a3cda23c9a0fc307"
+    "image": "cr.holdenitdown.net/rfhold/silverfish@sha256:ce2bc94c105b8a0dbf5f32448efbc312ca8155ae2aba6063e7f98f811bb13026"
   }
 }
