@@ -11,4 +11,5 @@ config:
   recall:backupEndpoint: https://s3.pantheon.holdenitdown.net
   recall:backupRetention: 30d
   recall:backupSchedule: "0 15 3 * * *"
-encryptionsalt: v1:5JggZPIHYVA=:v1:zd3Ad/EoJPslUJAf:XkhndAchWHWCj8MDhzmPgpypPTdbTg==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6R2RDdUFJOG13VUtkUXJ1OWFCUXZjTE9WbTNkZGtMaTRZSU8yU0lqNG5KQVJlQmhuVzdrNDIwYXZuM0Jla0JNWnRZQ2o5NldBelBvVWJTaE4=
