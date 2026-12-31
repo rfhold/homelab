@@ -23,7 +23,7 @@ Only the current main commit or highest stable tag qualifies. Skip unsupported e
 
 Private BeamSpeak uses the same verified image for the accounts and server Deployments and their `backup-accounts` and `backup-server` CronJobs. Automatic releases may change only those image references. A backup job alone cannot satisfy the required workload image check.
 
-Public BeamSpeak requires a signed, annotated stable tag on main history. Verify both the tag and commit aliases against the same dual-platform index. Copy that index to GHCR under the commit SHA only, preserve the digest and verify anonymous pulls. The full-stack preview may update `container-preflight` and replace the `install` command only for the same image digest change. Reject changes to the host, DNS, firewall, credentials or command scripts. The preflight must verify backup restore before installation.
+Public BeamSpeak requires a trusted signature on the current main commit and a healthy private rollout of that revision and digest. Copy the verified dual-platform index to GHCR under the commit SHA only, preserve the digest and verify anonymous pulls. The full-stack preview may update `container-preflight` and replace the `install` command only for the same image digest change. Reject changes to the host, DNS, firewall, credentials or command scripts. The preflight must verify backup restore before installation.
 Keep public Hetzner state, DNS and data independent from the private LAN and Nebula server.
 
 Each release can change one pin file and deploy one stack. Check the staged path and validate the pin before pushing. Shared profiles use the existing PaC writer. Isolated profiles require a server-side path and content check.

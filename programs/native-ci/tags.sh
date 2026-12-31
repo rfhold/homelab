@@ -18,16 +18,22 @@ if [ $# = 0 ]; then
 fi
 app=$1
 repo=https://git.holdenitdown.net/rfhold/$app.git
-git ls-remote --refs --tags "$repo" 'refs/tags/v*-rc.*-*' > /tmp/refs
+pattern='refs/tags/v*-rc.*-*'
+if [ "$app" = beamspeak ]; then pattern='refs/tags/v*-rc.*'; fi
+git ls-remote --refs --tags "$repo" "$pattern" > /tmp/refs
 test -s /tmp/refs || exit 0
 git init -q "/tmp/checkout-$app"
 cd "/tmp/checkout-$app"
 git fetch -q --no-tags "$repo" refs/heads/main:refs/remotes/origin/main
 while read -r object ref; do
   tag=${ref#refs/tags/}
-  printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-rc\.[1-9][0-9]{0,3}-(android|android-tv|tvos|ios|macos|arch|debian|windows|appimage)$' || continue
+  printf '%s\n' "$tag" | grep -Eq '^v(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)-rc\.[1-9][0-9]{0,3}(-(android|android-tv|tvos|ios|macos|arch|debian|windows|appimage))?$' || continue
   platform=${tag#*-rc.*-}
-  case " $2 " in *" $platform "*) ;; *) continue ;; esac
+  if [ "$platform" = "$tag" ]; then
+    test "$app" = beamspeak || continue
+  else
+    case " $2 " in *" $platform "*) ;; *) continue ;; esac
+  fi
   git fetch -q --no-tags "$repo" "$ref:$ref"
   test "$(git show-ref --verify --hash "$ref")" = "$object" || continue
   test "$(git cat-file -t "$object")" = tag || continue
@@ -35,5 +41,9 @@ while read -r object ref; do
   git verify-tag "$object" || continue
   revision=$(git rev-parse --verify "$object^{commit}")
   git merge-base --is-ancestor "$revision" refs/remotes/origin/main || continue
-  printf '%s %s %s\n' "$revision" "$tag" "$app" >> /work/verified
+  if [ "$platform" = "$tag" ]; then
+    printf '%s %s %s %s\n' "$revision" "$tag" "$app" "$object" >> /work/aggregates
+  else
+    printf '%s %s %s\n' "$revision" "$tag" "$app" >> /work/verified
+  fi
 done < /tmp/refs

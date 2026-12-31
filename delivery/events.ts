@@ -15,7 +15,7 @@ export function publication(route: Route, run: Publication): Pins | undefined {
         labels['app.kubernetes.io/managed-by'] !== 'pipelinesascode.tekton.dev' ||
         !run.status?.conditions?.some(c => c.type === 'Succeeded' && c.status === 'True')) return;
     const ref = annotations?.[`${prefix}source-branch`];
-    if (routeFor(route.repo, ref)?.target !== route.target) return;
+    if (routeFor(route.repo, ref)?.target !== (route.upstream ?? route.target)) return;
     const url = `https://git.holdenitdown.net/rfhold/${route.repo}`;
     const revision = labels[`${prefix}sha`];
     if (annotations[`${prefix}repo-url`] !== url || annotations[`${prefix}source-repo-url`] !== url ||

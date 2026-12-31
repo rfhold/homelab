@@ -2,11 +2,11 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { changed, compareTags, registry, resolveTarget, routeFor, routes, validateImages, type Route } from './catalog';
-import { latest, manual, publication } from './events';
+import { fingerprint, latest, manual, publication } from './events';
 import { requireIsolation, resources, transitRole, type Profile } from '../programs/tekton/delivery';
-import { eligible, runnerAccount } from './controller';
+import { eligible, promotionReady, runnerAccount } from './controller';
 import { checkPush } from './pre-receive';
-import { checkPinsOnly, syncPinsOnly } from './git';
+import { checkBeamSpeakMain, checkPinsOnly, syncPinsOnly } from './git';
 import { previewResult } from './pulumi';
 
 test('failed preview preserves diagnostics without exposing plan data', () => {
@@ -155,14 +155,14 @@ test('each producer and ref resolves to one program, complete artifact set and i
         const { directory, project } = resolveTarget(r.target);
         expect(parse(readFileSync(`${directory}/Pulumi.yaml`, 'utf8')).name).toBe(project);
         const pins = publication(r, run(r))!;
-        expect(routeFor(r.repo, pins.ref)).toEqual(r);
+        expect(routeFor(r.repo, pins.ref)?.target).toBe(r.upstream ?? r.target);
         expect(changed(r, pins, pins)).toBeFalse();
         expect(() => validateImages(r, {})).toThrow();
         expect(() => validateImages(r, { ...pins.images, extra: 'x' })).toThrow();
         expect(() => validateImages(r, { ...pins.images, [Object.keys(pins.images)[0]]: 'other:latest' })).toThrow();
         const observed = JSON.parse(readFileSync(`delivery/pins/${r.target}.json`, 'utf8'));
         validateImages(r, observed.images);
-        if (r.target === 'beamspeak/prod' && observed.ref === main) {
+        if (r.target === 'beamspeak/prod' && observed.ref !== main) {
             expect(changed(r, observed, pins)).toBeTrue();
             expect(() => changed(r, observed, observed)).toThrow();
             expect(() => changed(r, { ...observed, revision }, pins)).toThrow();
@@ -174,11 +174,57 @@ test('each producer and ref resolves to one program, complete artifact set and i
     expect(routeFor('artifacts', tag)).toBeUndefined();
     expect(routeFor('waltr', `${tag}-rc1`)).toBeUndefined();
     expect(routeFor('beamspeak', main)?.target).toBe('beamspeak-server/pantheon');
-    expect(routeFor('beamspeak', tag)?.target).toBe('beamspeak/prod');
+    expect(routeFor('beamspeak', tag)).toBeUndefined();
     expect(routeFor('beamspeak', 'refs/tags/v0.1.0-7')).toBeUndefined();
     expect(resolveTarget('beamspeak/prod').held).toBeFalse();
     expect(routeFor('faktory', tag)?.artifacts.visualRendererImage[1]).toBe('amd64');
     expect(() => routeFor('inbox', main)).toThrow();
+});
+
+test('BeamSpeak promotion requires current main and healthy private delivery of identical pins', async () => {
+    const producer = routeFor('beamspeak', main)!;
+    const prod = resolveTarget('beamspeak/prod').route!;
+    const build = run(producer);
+    const pins = publication(producer, build)!;
+    const legacy = { ref: 'refs/tags/v0.1.0', revision: '2eb164202c015ac6603e2a19f3ab36f6bcdcf469',
+        images: { image: `${registry}beamspeak-server@sha256:2e3cf48663c0549b65514c513f1db66f2d0610f92710bd8fa600d53f7fbbb428` } };
+    expect(changed(prod, legacy, pins)).toBeTrue();
+    expect(changed(prod, legacy, { ...legacy, ref: main })).toBeFalse();
+    expect(() => changed(prod, legacy, { ...legacy, ref: main, images: pins.images })).toThrow('Conflicting digests');
+    expect(() => changed(prod, pins, legacy)).toThrow();
+    expect(() => changed(prod, { ...legacy, revision }, pins)).toThrow();
+    expect(latest(prod, [build], new Map([[main, revision]]))).toEqual(pins);
+    const stale = 'b'.repeat(40);
+    expect(latest(prod, [build], new Map([[main, stale]]))).toBeUndefined();
+    expect(() => checkBeamSpeakMain(revision, () => `${stale}\t${main}`)).toThrow();
+    checkBeamSpeakMain(revision, () => `${revision}\t${main}`);
+    const data = { owner: '', release: fingerprint(pins), 'release-attempt': '' };
+    const status = { observedGeneration: 2, replicas: 1, updatedReplicas: 1, readyReplicas: 1, availableReplicas: 1 };
+    const get = async (path: string) => {
+        if (path === '/api/v1/namespaces/pipelines-as-code/configmaps/delivery-beamspeak-server-pantheon-delivery-state') return { data };
+        const name = path.split('/').pop();
+        expect(path).toMatch(/^\/apis\/apps\/v1\/namespaces\/beamspeak-server\/deployments\/(accounts|server)$/);
+        const container = { name, image: pins.images.image, readinessProbe: { httpGet: { path: '/' } } };
+        return { metadata: { generation: 2 }, spec: { replicas: 1, template: { spec: { containers: [container] } } }, status };
+    };
+    expect(await promotionReady(pins, get)).toBeTrue();
+    expect(await promotionReady({ ...pins, revision: stale }, get)).toBeFalse();
+    const other = { ...pins, images: { image: pins.images.image.replace('1'.repeat(64), '2'.repeat(64)) } };
+    expect(await promotionReady(other, get)).toBeFalse();
+    data.owner = 'busy';
+    expect(await promotionReady(pins, get)).toBeFalse();
+    data.owner = '';
+    data['release-attempt'] = fingerprint(pins);
+    expect(await promotionReady(pins, get)).toBeFalse();
+    data['release-attempt'] = '';
+    status.readyReplicas = 0;
+    expect(await promotionReady(pins, get)).toBeFalse();
+    status.readyReplicas = 1;
+    status.observedGeneration = 1;
+    expect(await promotionReady(pins, get)).toBeFalse();
+    status.observedGeneration = 2;
+    data.release = fingerprint(other);
+    expect(await promotionReady(other, get)).toBeFalse();
 });
 
 test('public BeamSpeak keeps GHCR credentials out of Pulumi and provider credentials out of promotion', () => {

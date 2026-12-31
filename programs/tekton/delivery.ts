@@ -79,6 +79,14 @@ export function resources(profile: Profile): object[] {
             ...(retainedNats && name === runner ? { automountServiceAccountToken: false } : {}) })),
         ...binding('dispatcher', [account('dispatcher')], [configRule(inputs, ['get']), { apiGroups: ['tekton.dev'], resources: ['taskruns'], verbs: ['create'] }]),
         ...binding('runner', [account(runner)], [configRule(inputs, ['get']), configRule(['delivery-state'], ['update'])]),
+        ...(automatic && hetzner ? [
+            ...binding('private-state', [account('dispatcher'), account(runner)], [
+                { apiGroups: [''], resources: ['configmaps'], resourceNames: ['delivery-beamspeak-server-pantheon-delivery-state'], verbs: ['get'] },
+            ]),
+            ...binding('private-health', [account('dispatcher'), account(runner)], [
+                { apiGroups: ['apps'], resources: ['deployments'], resourceNames: ['accounts', 'server'], verbs: ['get'] },
+            ], 'beamspeak-server'),
+        ] : []),
         ...(automatic ? binding(shared ? 'publications' : namespace, [account('dispatcher'), account(runner)], [
             { apiGroups: ['tekton.dev'], resources: ['pipelineruns'], verbs: ['list'] },
         ], 'pipelines-as-code') : []),

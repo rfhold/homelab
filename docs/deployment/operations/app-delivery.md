@@ -93,7 +93,7 @@ Leave retired resources, data and credentials intact until separate retention an
 ## BeamSpeak gates
 
 Keep deployment credentials out of the BeamSpeak build. On `main`, publish the `beamspeak-server` index for Linux amd64 and arm64. Verify both platforms against the source revision before deployment.
-For [public BeamSpeak](../../../programs/beamspeak/index.ts), wait for the `main` build and validate the private server. Push a signed, annotated `vX.Y.Z` tag at that commit. Prereleases do not qualify. The producer promotes the internal image. Homelab verifies the signature and ancestry again, copies both platforms to `ghcr.io/rfhold/beamspeak-server` under the source SHA and checks anonymous pulls. The public pin records the internal digest. Pulumi uses the same digest at GHCR.
+For [public BeamSpeak](../../../programs/beamspeak/index.ts), push a trusted signed commit to `main`. Check the private deployment first if promotion stalls. Verify that its revision still matches `main`, both workloads are healthy and the image matches the private pin. Homelab copies both platforms to `ghcr.io/rfhold/beamspeak-server` under the source SHA and checks anonymous pulls. The public pin records the internal digest. Pulumi uses the same digest at GHCR.
 
 In `pipelines-as-code`, mount `delivery-beamspeak-prod-ghcr` (`GHCR_TOKEN`) only for the copy step. The Pulumi step needs `delivery-beamspeak-prod-hcloud` (`HCLOUD_TOKEN`) and `delivery-beamspeak-prod-cloudflare` (`CLOUDFLARE_API_TOKEN`, zone and DNS read access only). Keep token administration credentials out of Tekton. The preflight tests backup restore before the installer stops the five services. Stop on cloud infrastructure changes, unexpected script changes or missing host state.
 

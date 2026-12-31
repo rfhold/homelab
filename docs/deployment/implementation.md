@@ -26,6 +26,12 @@ This document summarizes repository source. It is not evidence that a build ran,
 
 The [native CI stack](../../programs/native-ci/index.ts) runs in `native-ci` on Pantheon. Every two minutes the [tag verifier](../../programs/native-ci/tags.sh) checks signed annotated tags against the Tekton release keys and each repository's main history. The [dispatcher](../../programs/native-ci/dispatch.ts) creates a PipelineRun for each `vX.Y.Z-rc.N-PLATFORM` tag. The RC number is the build number. Keep the PipelineRun while its tag exists: removal permits redispatch.
 
+For BeamSpeak, `just native-rc X.Y.Z-rc.N` signs all six platform tags and `vX.Y.Z-rc.N` at one revision. The version tag requests a GitHub prerelease. The public set contains Android, macOS, Arch, both Windows architectures and both Debian architectures. The iOS package stays in the private catalog. Existing platform-only releases stay on Forgejo.
+
+The `beamspeak-github-v1` Task needs the `token` field at `ci/beamspeak/github-release` in the configured OpenBao KV mount. Restrict the GitHub token to Contents read/write on `rfhold/beamspeak`. The signed version tag must reach GitHub unchanged. The Task reads public Forgejo downloads and checks each digest against the five public build results. On GitHub, Debian filenames use `.` in place of `~`. Private iOS build status does not delay public packages.
+
+Inspect a failed mirror and its draft before authorizing a retry. After reconciliation, removing only the `beamspeak-X-Y-Z-rc-N-github` PipelineRun allows the next scan to resume a matching draft. Never remove the platform runs to retry a mirror.
+
 ### Register an app
 
 1. In `rfhold/<slug>`, add a JSON `.build.yaml` with `version: 1`, `application: <slug>` and a `platforms` map. Follow the Screenroom mobile recipes or BeamSpeak desktop recipes. Each `just ci PLATFORM` recipe writes unsigned files to `BUILD_OUTPUT_DIR`. Use the same platform names and artifact conventions as the worker. The relay requires anonymous HTTPS checkout of the repository.

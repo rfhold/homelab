@@ -5,6 +5,7 @@ export interface Route {
     event: 'main' | 'tag';
     target: string;
     pipeline: string;
+    upstream?: string;
     artifacts: Record<string, Artifact>;
 }
 
@@ -42,7 +43,7 @@ export const routes: Route[] = [
         indexOperatorImage: ['screenroom-index-operator', 'dual'], webImage: ['screenroom-web', 'dual'],
     } },
     { repo: 'beamspeak', event: 'main', target: 'beamspeak-server/pantheon', pipeline: 'beamspeak-server', artifacts: single('beamspeak-server') },
-    { repo: 'beamspeak', event: 'tag', target: 'beamspeak/prod', pipeline: 'beamspeak-release', artifacts: single('beamspeak-server') },
+    { repo: 'beamspeak', event: 'main', target: 'beamspeak/prod', upstream: 'beamspeak-server/pantheon', pipeline: 'beamspeak-server', artifacts: single('beamspeak-server') },
 ];
 
 const targets = new Set([
@@ -68,7 +69,7 @@ export function resolveTarget(target: string) {
 export function routeFor(repo: string, ref: string): Route | undefined {
     const event = ref === main ? 'main' : version.test(ref) ? 'tag' : undefined;
     if (!routes.some(r => r.repo === repo)) throw Error('Unknown repository');
-    return routes.find(r => r.repo === repo && r.event === event);
+    return routes.find(r => !r.upstream && r.repo === repo && r.event === event);
 }
 
 export interface Pins { revision: string; ref: string; images: Record<string, string> }
@@ -83,7 +84,8 @@ export function validateImages(route: Route, images: Pins['images']): void {
 }
 
 export function validatePins(route: Route, pins: Pins): void {
-    if (typeof pins.revision !== 'string' || !sha.test(pins.revision) || typeof pins.ref !== 'string' || routeFor(route.repo, pins.ref)?.target !== route.target) throw Error('Wrong source');
+    if (typeof pins.revision !== 'string' || !sha.test(pins.revision) || typeof pins.ref !== 'string' ||
+        routeFor(route.repo, pins.ref)?.target !== (route.upstream ?? route.target)) throw Error('Wrong source');
     validateImages(route, pins.images);
 }
 
@@ -97,16 +99,18 @@ export function compareTags(left: string, right: string): number {
 }
 
 export function publicBaseline(route: Route, pins: Pins): boolean {
-    return route.target === 'beamspeak/prod' && pins.ref === main &&
-        pins.revision === '8010b7fa56a78dfa0e8ed89966254470dd0a7b54' &&
-        pins.images?.image === `${registry}beamspeak-server@sha256:2e4fe7f4d754a613ec9b518792eb564ae0dc4a8ba2341164bfa62b7fa7bb208d`;
+    return route.target === 'beamspeak/prod' && pins.ref === 'refs/tags/v0.1.0' &&
+        pins.revision === '2eb164202c015ac6603e2a19f3ab36f6bcdcf469' &&
+        pins.images?.image === `${registry}beamspeak-server@sha256:2e3cf48663c0549b65514c513f1db66f2d0610f92710bd8fa600d53f7fbbb428`;
 }
 
 export function changed(route: Route, current: Pins, next: Pins): boolean {
     validatePins(route, next);
     if (publicBaseline(route, current)) {
-        validatePins(resolveTarget('beamspeak-server/pantheon').route!, current);
-        return true;
+        validateImages(route, current.images);
+        if (current.revision !== next.revision) return true;
+        if (current.images.image !== next.images.image) throw Error('Conflicting digests');
+        return false;
     }
     validatePins(route, current);
     if (route.event === 'tag' && compareTags(next.ref, current.ref) < 0) throw Error('Stale version');

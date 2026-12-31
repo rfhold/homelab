@@ -49,3 +49,6 @@ jq -cn --rawfile jwt /jwt/token --arg role "$ROLE" '{$jwt,$role}' |
   curl -fsS --max-time 20 -H @- "$BAO/v1/$KEY_PATH" |
   jq -erj '.data.data.token | select(type=="string" and length>0)' > /private/token
 publish-rc "${args[@]}" --token-file /private/token
+if [[ $APPLICATION == beamspeak ]]; then
+  jq -cj . "$dir/sha256.json" > "$(results.digests.path)"
+fi

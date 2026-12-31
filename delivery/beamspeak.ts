@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { changed, resolveTarget, type Pins } from './catalog';
 import { candidate, locked, type Job } from './controller';
 import { fingerprint } from './events';
-import { checkBeamSpeakTag, git, head, origin } from './git';
+import { checkBeamSpeakMain, git, head, origin } from './git';
 import { verifyArtifact } from './registry';
 
 async function preparePromotion(job: Job): Promise<void> {
@@ -20,16 +20,12 @@ async function preparePromotion(job: Job): Promise<void> {
         execFileSync('gpg', ['--batch', '--no-autostart', '--import', '/signers/signing-key.asc'], { stdio: 'inherit' });
         git('init', '--bare', `${dir}/repo`);
         const repo = (...args: string[]): string => git('-C', `${dir}/repo`, ...args);
-        repo('fetch', '--no-tags', `${origin}beamspeak.git`, `${ref}:${ref}`, 'refs/heads/main:refs/heads/main');
-        if (repo('rev-parse', `${ref}^{commit}`) !== revision ||
-            repo('for-each-ref', '--format=%(tag)', ref) !== ref.slice(10)) throw Error('Tag mismatch');
-        repo('verify-tag', ref);
-        repo('merge-base', '--is-ancestor', revision, 'refs/heads/main');
+        repo('fetch', '--no-tags', `${origin}beamspeak.git`, 'refs/heads/main:refs/heads/main');
+        if (repo('rev-parse', 'refs/heads/main') !== revision) throw Error('Main mismatch');
+        repo('verify-commit', revision);
         await verifyArtifact(image, revision, ref, 'dual');
-        await verifyArtifact(image, revision, 'refs/heads/main', 'dual');
-        const object = repo('rev-parse', ref);
-        checkBeamSpeakTag(ref, object);
-        writeFileSync('/work/tag-object', object, { flag: 'wx' });
+        if (fingerprint(await candidate(route) ?? null) !== job.id) throw Error('Private delivery changed');
+        checkBeamSpeakMain(revision);
         writeFileSync('/work/revision', revision, { flag: 'wx' });
         writeFileSync('/work/digest', image.split('@')[1], { flag: 'wx' });
     } finally {

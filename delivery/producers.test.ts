@@ -17,6 +17,17 @@ for (const route of routes) {
         const text = readFileSync(join(root!, route.repo, '.tekton', `${route.pipeline}.yaml`), 'utf8');
         const { spec, metadata } = parse(text);
         expect(metadata.name).toBe(route.pipeline);
+        if (route.repo === 'beamspeak') {
+            expect(metadata.annotations[`${prefix}on-event`]).toBe('[push]');
+            expect(metadata.annotations[`${prefix}on-target-branch`]).toBe('[main]');
+            const checkout = spec.pipelineSpec.tasks.find((t: Task) => t.name === 'checkout').taskSpec;
+            expect(checkout.volumes.map((v: any) => v.secret.secretName)).toContain('release-trusted-signers');
+            expect(checkout.steps.at(-1).script).toContain('git verify-commit HEAD');
+            expect(checkout.steps.at(-1).script).toContain('git rev-parse refs/remotes/origin/main');
+            for (const arch of ['amd64', 'arm64']) {
+                expect(spec.pipelineSpec.tasks.find((t: Task) => t.name === `build-${arch}`).runAfter).toEqual(['checkout']);
+            }
+        }
         const imports = metadata.annotations[`${prefix}task`] ?? '';
         expect(imports).not.toContain('/raw/commit/');
         for (const name of new Set<string>(spec.pipelineSpec.tasks.map((t: Task) => t.taskRef?.name))) {

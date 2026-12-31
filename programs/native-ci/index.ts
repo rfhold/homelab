@@ -245,6 +245,7 @@ new k8s.apiextensions.CustomResource("native-publish", {
   apiVersion: "tekton.dev/v1", kind: "Task", metadata: publisherMeta,
   spec: {
     params: [...signingParams, { name: "signed", type: "string" }, { name: "mode", type: "string", default: "dry-run" }],
+    results: [{ name: "digests", type: "string" }],
     volumes: [artifacts, jwtVolume(publisher), { name: "private", emptyDir: { medium: "Memory", sizeLimit: "1Mi" } }],
     steps: [{ name: "publish", image: publisherImage,
       env: [...signingEnv, ...Object.entries({
@@ -257,6 +258,32 @@ new k8s.apiextensions.CustomResource("native-publish", {
     }],
   },
 }, { dependsOn: publishRole });
+
+const github = "beamspeak-github-v1";
+const githubMeta = { namespace, name: github };
+const githubAccount = new k8s.core.v1.ServiceAccount(github, {
+  metadata: githubMeta, automountServiceAccountToken: false,
+});
+const githubPath = "beamspeak/github-release";
+const githubRole = access(github, githubAccount.metadata.name, github, [githubPath]);
+const githubCode = new k8s.core.v1.ConfigMap(github, {
+  metadata: { namespace }, data: { "mirror.ts": readFileSync(`${__dirname}/mirror.ts`, "utf8") },
+});
+const githubParams = ["revision", "tag", "object", "sums"];
+new k8s.apiextensions.CustomResource(github, {
+  apiVersion: "tekton.dev/v1", kind: "Task", metadata: githubMeta,
+  spec: {
+    params: githubParams.map(name => ({ name, type: "string" })),
+    volumes: [jwtVolume(github), { name: "code", configMap: { name: githubCode.metadata.name } }],
+    steps: [{ name: "mirror", image: ciImage, command: ["bun", "/code/mirror.ts"],
+      env: [...githubParams.map(name => ({ name: name.toUpperCase(), value: `$(params.${name})` })),
+        ...Object.entries({ ROLE: github, BAO: address, AUTH: backend, KEY_PATH: pulumi.interpolate`${kv}/data/ci/${githubPath}` })
+          .map(([name, value]) => ({ name, value }))],
+      securityContext: { ...secure, runAsUser: 10001, runAsGroup: 10001, runAsNonRoot: true },
+      volumeMounts: [jwtMount, codeMount],
+    }],
+  },
+}, { dependsOn: githubRole });
 
 const catalog = "app-catalog";
 const catalogMeta = { name: catalog, namespace };

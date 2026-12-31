@@ -20,8 +20,8 @@ export function remote(repo: string): Map<string, string> {
     return refs;
 }
 
-export function checkBeamSpeakTag(ref: string, object: string): void {
-    if (!sha.test(object) || git('ls-remote', '--refs', `${origin}beamspeak.git`, ref) !== `${object}\t${ref}`) throw Error('BeamSpeak tag changed');
+export function checkBeamSpeakMain(revision: string, execute = git): void {
+    if (!sha.test(revision) || execute('ls-remote', '--refs', `${origin}beamspeak.git`, 'refs/heads/main') !== `${revision}\trefs/heads/main`) throw Error('BeamSpeak main changed');
 }
 
 export function head(): string {

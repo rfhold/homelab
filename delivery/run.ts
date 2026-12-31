@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { publicBaseline, resolveTarget, sha, validateImages, validatePins, type Pins } from './catalog';
 import { candidate, locked, type Job } from './controller';
 import { fingerprint } from './events';
-import { checkBeamSpeakTag, checkPinsOnly, git, head, publishPins, remote } from './git';
+import { checkBeamSpeakMain, checkPinsOnly, git, head, publishPins, remote } from './git';
 import { verifyArtifact } from './registry';
 import { runPulumi } from './pulumi';
 
@@ -23,7 +23,8 @@ async function execute(job: Job): Promise<void> {
             validateImages(route, pins.images);
         } else {
             const baseline = !automatic && publicBaseline(route, pins);
-            validatePins(baseline ? resolveTarget('beamspeak-server/pantheon').route! : route, pins);
+            if (baseline) validateImages(route, pins.images);
+            else validatePins(route, pins);
             if (automatic && (fingerprint(pins) !== job.id || fingerprint(await candidate(route) ?? null) !== job.id)) throw Error('Superseded release');
             for (const [key, [, policy]] of Object.entries(route.artifacts)) {
                 await verifyArtifact(pins.images[key], pins.revision, pins.ref, policy);
@@ -32,7 +33,6 @@ async function execute(job: Job): Promise<void> {
         if (automatic) {
             if (hetzner && readFileSync('/work/promoted', 'utf8') !== pins.images.image.split('@')[1]) throw Error('Missing GHCR promotion');
             const publish = () => publishPins(route, pins, () => {
-                if (hetzner) checkBeamSpeakTag(pins.ref, readFileSync('/work/tag-object', 'utf8'));
                 if (remote(route.repo).get(pins.ref) !== pins.revision) throw Error('Stale release');
             });
             if (process.env.DELIVERY_SECRETS_PROVIDER !== undefined) publishAfterPreview = publish;
@@ -42,9 +42,9 @@ async function execute(job: Job): Promise<void> {
         console.log(JSON.stringify({ target: job.target, commit, images: pins.images, revision: pins.revision, ref: pins.ref }));
     } else if (automatic) throw Error('Manual only');
     const recheck = async (): Promise<void> => {
-        if (automatic && hetzner) checkBeamSpeakTag(job.pins!.ref, readFileSync('/work/tag-object', 'utf8'));
         if (automatic && route && fingerprint(await candidate(route) ?? null) !== job.id) throw Error('Source changed');
         if (automatic) checkPinsOnly(commit, file);
+        if (automatic && hetzner) checkBeamSpeakMain(job.pins!.revision);
         if (git('rev-parse', 'HEAD') !== commit || (!automatic && head() !== commit) || git('status', '--porcelain', '--untracked-files=no')) throw Error('Checkout changed');
     };
     await recheck();

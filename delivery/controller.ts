@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { request } from 'node:https';
-import { resolveTarget, type Pins, type Route } from './catalog';
+import { publicBaseline, resolveTarget, type Pins, type Route } from './catalog';
 import { fingerprint, latest, manual, type Publication } from './events';
 import { head, remote } from './git';
 
@@ -38,6 +38,21 @@ export interface Job {
     approval?: string;
 }
 
+export async function promotionReady(pins: Pins, get = api): Promise<boolean> {
+    const { data } = await get('/api/v1/namespaces/pipelines-as-code/configmaps/delivery-beamspeak-server-pantheon-delivery-state');
+    if (data?.owner !== '' || data.release !== fingerprint(pins) || data['release-attempt']) return false;
+    for (const role of ['accounts', 'server']) {
+        const { metadata, spec, status } = await get(`/apis/apps/v1/namespaces/beamspeak-server/deployments/${role}`);
+        const containers = spec?.template?.spec?.containers;
+        if (metadata.deletionTimestamp || !metadata.generation || status?.observedGeneration !== metadata.generation ||
+            spec.replicas !== 1 || status.replicas !== 1 || status.updatedReplicas !== 1 ||
+            status.readyReplicas !== 1 || status.availableReplicas !== 1 ||
+            containers?.length !== 1 || containers[0].name !== role || containers[0].image !== pins.images.image ||
+            containers[0].readinessProbe?.httpGet?.path !== '/') return false;
+    }
+    return true;
+}
+
 export async function candidate(route: Route): Promise<Pins | undefined> {
     const label = [`repository=pac-rfhold-${route.repo}`, `original-prname=${route.pipeline}`, 'event-type=push']
         .map(item => `pipelinesascode.tekton.dev/${item}`).join(',');
@@ -53,7 +68,11 @@ export async function candidate(route: Route): Promise<Pins | undefined> {
             }
         }
         cursor = result.metadata.continue;
-        if (!cursor) return latest(route, runs, refs);
+        if (!cursor) {
+            const pins = latest(route, runs, refs);
+            if (pins && route.upstream && !await promotionReady(pins)) return;
+            return pins;
+        }
     }
     throw Error('Publication history exceeded 500 runs');
 }
@@ -148,6 +167,8 @@ async function dispatch(): Promise<void> {
     if (route && process.env.AUTOMATIC === 'true') {
         const pins = await candidate(route);
         if (!pins || !eligible(state, { operation: 'release', id: fingerprint(pins) })) return;
+        const prior = { ...pins, ref: 'refs/tags/v0.1.0' };
+        if (publicBaseline(route, prior) && state.release === fingerprint(prior)) return;
         return submit({ target, operation: 'release', revision, id: fingerprint(pins), pins });
     }
 }
