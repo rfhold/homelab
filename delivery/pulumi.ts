@@ -1,4 +1,5 @@
-import { execFile, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
+import { createInterface } from 'node:readline';
 import { createHash } from 'node:crypto';
 import { closeSync, constants, copyFileSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -279,7 +280,8 @@ export function checkCluster(kube: Fields, primary: string, server: string, addi
     }
 }
 
-export function environment(target: Target, config: Fields, home: string, e: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+export function environment(target: Target, config: Fields, home: string, e: NodeJS.ProcessEnv = process.env,
+    consume = readSessionFile): NodeJS.ProcessEnv {
     const shared = Boolean(e.DELIVERY_PREFIX);
     const publicStack = target.project === 'beamspeak' && target.stack === 'prod';
     requireSafe(e.DELIVERY_TARGET === `${target.project}/${target.stack}` && e.PULUMI_BACKEND_URL && e.DELIVERY_CLUSTER &&
@@ -287,6 +289,18 @@ export function environment(target: Target, config: Fields, home: string, e: Nod
             : e.PULUMI_BACKEND_URL === e.DELIVERY_BACKEND_URL), 'Missing or mismatched Pulumi profile');
     const env: NodeJS.ProcessEnv = { PATH: e.PATH, HOME: home, PULUMI_HOME: `${home}/.pulumi`,
         PULUMI_SKIP_UPDATE_CHECK: 'true', KUBECONFIG: '/dev/null' };
+    const transit = e.DELIVERY_SECRETS_PROVIDER !== undefined;
+    if (transit) {
+        const prefix = `delivery-${target.project}-${target.stack}-`;
+        requireSafe(e.DELIVERY_SECRETS_PROVIDER === 'hashivault://pulumi' &&
+            config.secretsprovider === e.DELIVERY_SECRETS_PROVIDER && !('encryptionsalt' in config) &&
+            typeof config.encryptedkey === 'string' && config.encryptedkey.trim() &&
+            e.DELIVERY_PREFIX === prefix && e.SERVICE_ACCOUNT === `${prefix}runner` &&
+            e.DELIVERY_CLUSTER === 'pantheon' && e.PULUMI_CONFIG_PASSPHRASE === undefined,
+            'Mismatched Transit profile');
+    } else {
+        requireSafe(!('secretsprovider' in config) && !('encryptedkey' in config), 'Unexpected stack secrets provider');
+    }
     for (const name of ['PULUMI_BACKEND_URL', 'PULUMI_CONFIG_PASSPHRASE', 'PULUMI_ACCESS_TOKEN', 'AWS_ACCESS_KEY_ID',
         'AWS_SECRET_ACCESS_KEY', 'AWS_SESSION_TOKEN', 'AWS_REGION', 'AWS_DEFAULT_REGION', 'AWS_ENDPOINT_URL',
         'AWS_ENDPOINT_URL_S3', 'AUTHENTIK_URL', 'AUTHENTIK_TOKEN', 'GRAFANA_URL', 'GRAFANA_AUTH', 'CLOUDFLARE_API_TOKEN',
@@ -314,7 +328,12 @@ export function environment(target: Target, config: Fields, home: string, e: Nod
         requireSafe(credentials.includes('-----BEGIN NATS USER JWT-----') && credentials.includes('-----BEGIN USER NKEY SEED-----'));
         env.PULUMI_NATS_CREDENTIALS = credentials;
     }
-    if (target.project === 'homelab-mcp' && target.stack === 'preview') {
+    if (transit) {
+        const token = consume('/var/run/secrets/openbao-ci/session/token', 4097).replace(/\n$/, '');
+        requireSafe(/^[!-~]{1,4096}$/.test(token), 'Invalid Transit session');
+        env.VAULT_ADDR = 'https://openbao.holdenitdown.net';
+        env.VAULT_TOKEN = token;
+    } else if (target.project === 'homelab-mcp' && target.stack === 'preview') {
         requireSafe(e.SERVICE_ACCOUNT === 'openbao-pulumi-admin-v1', 'OpenBao administrator identity required');
         const token = readSessionFile('/var/run/secrets/openbao-ci/session/token', 4097).trim();
         requireSafe(token.length <= 4096 && /^\S+$/.test(token));
@@ -323,9 +342,20 @@ export function environment(target: Target, config: Fields, home: string, e: Nod
     return env;
 }
 
-export function previewResult(stdout: string, failed: boolean): unknown {
+export function maskSession(message: string, token?: string): string {
+    if (!token) return message;
+    return message.replaceAll(Buffer.from(token).toString('base64'), '[redacted]').replaceAll(token, '[redacted]');
+}
+
+async function forward(stream: NodeJS.ReadableStream, output: NodeJS.WritableStream, token: string): Promise<void> {
+    for await (const line of createInterface({ input: stream, crlfDelay: Infinity })) {
+        output.write(maskSession(line, token) + '\n');
+    }
+}
+
+export function previewResult(stdout: string, failed: boolean, token?: string): unknown {
     const result = JSON.parse(stdout);
-    for (const diagnostic of result.diagnostics ?? []) console.error(diagnostic.message);
+    for (const diagnostic of result.diagnostics ?? []) console.error(maskSession(diagnostic.message, token));
     requireSafe(!failed, 'Pulumi preview failed');
     return result;
 }
@@ -353,25 +383,40 @@ export async function runPulumi(input: Target, beforeApply?: () => Promise<void>
         const pins = Object.entries(images).flatMap(([key, image]) => ['--config', `${key}=${image}`]);
         stage = 'preview';
         const preview = exec('pulumi', ['preview', ...args, ...pins, '--json', '--show-sames', '--show-reads'], options);
-        preview.child.stderr?.pipe(process.stderr, { end: false });
-        const result = await preview.then(({ stdout }) => previewResult(stdout, false), error => previewResult(error.stdout, true));
+        const token = env.VAULT_TOKEN;
+        const stderr = preview.child.stderr;
+        if (!token) stderr?.pipe(process.stderr, { end: false });
+        const [result] = await Promise.all([
+            preview.then(({ stdout }) => previewResult(stdout, false, token), error => previewResult(error.stdout, true, token)),
+            token && stderr ? forward(stderr, process.stderr, token) : undefined,
+        ]);
         for (const step of fields(result).steps as Fields[]) {
-            if (step.op !== 'same' && step.op !== 'read') console.log(step.op, step.urn);
+            if (step.op !== 'same' && step.op !== 'read') console.log(step.op, maskSession(String(step.urn), token));
         }
         const counts = checkPreview(input, result);
         if (operation !== 'release') {
             const review = reviewPreview(result, [project, stack, input.commit, images, yaml(config),
                 env.PULUMI_BACKEND_URL, process.env.DELIVERY_CLUSTER, process.env.DELIVERY_CLUSTER_SERVER,
                 process.env.DELIVERY_ADDITIONAL_CONTEXTS, process.env.SERVICE_ACCOUNT, process.env.DELIVERY_PROFILE_ID]);
-            console.log(JSON.stringify(review));
+            console.log(maskSession(JSON.stringify(review), token));
             requireSafe(operation === 'preview' || input.approval === review.approval, 'Preview approval mismatch');
         }
         console.log(JSON.stringify({ project, stack, operation, ...counts }));
         if (operation !== 'preview') {
             stage = 'apply';
             await beforeApply?.();
-            const apply = spawnSync('pulumi', ['up', ...args, ...pins, '--yes', '--skip-preview', '--suppress-outputs'], { cwd, env, stdio: 'inherit' });
-            requireSafe(apply.status === 0, apply.error?.message ?? `Pulumi exited with ${apply.signal ?? apply.status}`);
+            const up = ['up', ...args, ...pins, '--yes', '--skip-preview', '--suppress-outputs'];
+            if (token) {
+                const child = spawn('pulumi', up, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+                const [code] = await Promise.all([
+                    new Promise<number | null>((done, fail) => child.once('error', fail).once('close', done)),
+                    forward(child.stdout, process.stdout, token), forward(child.stderr, process.stderr, token),
+                ]);
+                requireSafe(code === 0, 'Pulumi update failed');
+            } else {
+                const apply = spawnSync('pulumi', up, { cwd, env, stdio: 'inherit' });
+                requireSafe(apply.status === 0, apply.error?.message ?? `Pulumi exited with ${apply.signal ?? apply.status}`);
+            }
         }
     } catch (error) {
         console.error(`${project}/${stack}: ${stage}`);

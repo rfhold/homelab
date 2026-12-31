@@ -10,6 +10,7 @@ export interface Profile {
     image: string;
     backend?: string;
     shared?: boolean;
+    secretsProvider?: 'hashivault://pulumi';
     cluster: string;
     server?: string;
     operations: ('preview' | 'up' | 'release')[];
@@ -21,6 +22,18 @@ export function requireIsolation(profiles: Profile[], disabled: boolean): void {
     if (profiles.some(p => p.shared ? disabled : !disabled)) throw Error('Delivery profile does not match deployer access');
 }
 const jwt = (audience: string) => ({ projected: { sources: [{ serviceAccountToken: { audience, expirationSeconds: 600, path: 'token' } }] } });
+
+export function transitRole(profile: Profile): { roleName: string; runner: string } | undefined {
+    if (profile.secretsProvider === undefined) return;
+    const { project, route, held } = resolveTarget(profile.target);
+    if (profile.secretsProvider !== 'hashivault://pulumi' || profile.shared !== true ||
+        profile.cluster !== 'pantheon' || held || !route || ['artifacts', 're-search'].includes(project) ||
+        profile.target === 'homelab-mcp/preview' || profile.target === 'beamspeak/prod') {
+        throw Error(`Transit requires a dedicated shared Pantheon application runner: ${profile.target}`);
+    }
+    const id = `delivery-${profile.target.replace('/', '-')}`;
+    return { roleName: `${id}-transit`, runner: `${id}-runner` };
+}
 
 export function resources(profile: Profile): object[] {
     const { target, operations, image, cluster, server, backend } = profile;
@@ -35,7 +48,8 @@ export function resources(profile: Profile): object[] {
     const nameFor = (name: string) => shared ? `${id}-${name}` : name;
     const existing = shared && (admin || nats);
     const runner = admin ? 'openbao-pulumi-admin-v1' : existing ? 'default' : nameFor('runner');
-    const login = shared ? 'openbao-pulumi-admin-v1' : namespace;
+    const transit = transitRole(profile);
+    const login = transit?.roleName ?? (shared ? 'openbao-pulumi-admin-v1' : namespace);
     if (held || !operations.includes('preview') || new Set(operations).size !== operations.length ||
         operations.some(o => !['preview', 'up', 'release'].includes(o)) || (automatic && (!route || !operations.includes('up'))) ||
         !/^cr\.holdenitdown\.net\/rfhold\/general-ci@sha256:[0-9a-f]{64}$/.test(image) ||
@@ -97,7 +111,7 @@ export function resources(profile: Profile): object[] {
             ...(hetzner && release ? [{ name: 'signers', secret: { secretName: 'release-trusted-signers' } },
                 { name: 'ghcr', secret: { secretName: 'delivery-beamspeak-prod-ghcr', defaultMode: 0o400 } }] : []),
             ...(release ? [{ name: 'writer', secret: { secretName: shared ? 'git-pac-token' : 'pin-writer', defaultMode: 0o400 } }] : []),
-            ...(admin ? [{ name: 'openbao-ci-jwt', ...jwt(login) }, { name: 'openbao-ci-session', emptyDir: { medium: 'Memory' } }] : []),
+            ...(admin || transit ? [{ name: 'openbao-ci-jwt', ...jwt(login) }, { name: 'openbao-ci-session', emptyDir: { medium: 'Memory' } }] : []),
             ...(nats ? [{ name: 'identity', ...jwt(shared ? 'openbao-nats-v1' : namespace) },
                 { name: 'nats', configMap: { name: 'nats-pipeline' } }] : []),
         ];
@@ -111,8 +125,9 @@ git clone --single-branch --branch main https://git.holdenitdown.net/rfhold/home
 cd /work/source
 exec bun /code/prepare.ts
 ` }];
-        if (admin) steps.push({ name: 'login', ref: { name: 'openbao-kubernetes-login' }, params: [
-            { name: 'role', value: login }, { name: 'expected-policy', value: 'openbao-pulumi-admin' }, { name: 'max-lease-seconds', value: '1800' },
+        if (admin || transit) steps.push({ name: 'login', ref: { name: 'openbao-kubernetes-login' }, params: [
+            { name: 'role', value: login }, { name: 'expected-policy', value: transit ? 'pulumi-transit' : 'openbao-pulumi-admin' },
+            { name: 'max-lease-seconds', value: transit ? '2700' : '1800' },
         ] });
         if (nats) steps.push({ name: 'nats', image, command: ['bun', '/code/nats.ts'], env, volumeMounts: [session,
             { name: 'identity', mountPath: '/identity', readOnly: true }, { name: 'code', mountPath: '/code', readOnly: true },
@@ -148,7 +163,12 @@ printf %s "$digest" >/work/promoted
         });
         const secrets = hetzner ? ['pulumi-credentials', 'delivery-beamspeak-prod-cloudflare', 'delivery-beamspeak-prod-hcloud']
             : shared ? ['pulumi-credentials', 'authentik-credentials', ...project === 'homelab-mcp' ? ['grafana-credentials'] : []] : ['credentials'];
-        steps.push({ name: 'execute', image, envFrom: secrets.map(name => ({ secretRef: { name } })), env: [
+        const sources = secrets.filter(name => !transit || name !== 'pulumi-credentials');
+        steps.push({ name: 'execute', image, envFrom: sources.map(name => ({ secretRef: { name } })), env: [
+            ...(transit ? [{ name: 'DELIVERY_SECRETS_PROVIDER', value: profile.secretsProvider },
+                ...['PULUMI_BACKEND_URL', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'].map(name => ({
+                    name, valueFrom: { secretKeyRef: { name: 'pulumi-credentials', key: name } },
+                }))] : []),
             ...env, { name: 'OPERATION', value: operation }, { name: 'JOB', value: '$(params.job)' },
             { name: 'DELIVERY_TARGET', value: target }, { name: 'DELIVERY_CLUSTER', value: cluster },
             { name: 'DELIVERY_PROFILE_ID', value: fingerprint(profile) },
@@ -158,7 +178,7 @@ printf %s "$digest" >/work/promoted
         ], volumeMounts: [checkout, session, ...(hetzner ? [] : [{ name: 'profile', mountPath: '/profile', readOnly: true }]),
             ...(existing ? [{ name: 'api', mountPath: '/var/run/secrets/delivery-api', readOnly: true }] : []),
             ...(release ? [{ name: 'writer', mountPath: '/writer', readOnly: true }] : []),
-            ...(admin ? [{ name: 'openbao-ci-session', mountPath: '/var/run/secrets/openbao-ci/session' }] : [])],
+            ...(admin || transit ? [{ name: 'openbao-ci-session', mountPath: '/var/run/secrets/openbao-ci/session' }] : [])],
         script: `#!/bin/sh
 set -eu
 umask 077

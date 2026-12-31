@@ -34,6 +34,14 @@ Manual `preview` and `up` require separate authorization for the exact stack and
 Neither operation can change pins. Deny arbitrary arguments, replacements, deletes, refresh, import and state edits.
 Keep deployment credentials outside app namespaces. Require a separate approval before profile activation or first deployment.
 
+## Application secrets providers
+
+Profiles default to the existing passphrase. A shared Pantheon application profile with a registered image route and dedicated runner may explicitly select `secretsProvider: hashivault://pulumi`. Reject a mismatched stack file, an unexpected runner, missing wrapped key or mixed credentials. Keep bootstrap stacks, shared default accounts, administrator sessions and external deployments outside this opt-in. For opted-in releases, publish pins only after a successful full preview. Verify freshness again before applying.
+
+Bind each eligible runner to its own Kubernetes authentication role and audience. Request only `pulumi-transit` with a nonrenewable batch token lasting at most 45 minutes. Expose the projected JWT only to the login step. Consume the token once from memory and use the canonical Pantheon HTTPS address. Select individual backend fields from `pulumi-credentials` and omit the passphrase. Mask literal session tokens and their standard Base64 encodings in Pulumi diagnostics and update logs.
+
+All opted-in runners share the same Transit key. A runner with another stack's ciphertext can request decryption. Protect backend access and treat executable repository code as trusted. Separate roles allow independent revocation of future logins. Existing batch tokens can remain valid until expiry.
+
 ## Deployer RBAC
 
 Shared profiles use the existing Tekton grants in `pipelines-as-code`. Isolated profiles require removal of the shared binding subjects first.

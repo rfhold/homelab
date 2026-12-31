@@ -21,6 +21,32 @@ test('session files preserve NATS line endings and are consumed once', () => {
 const old = `registry.example/app@sha256:${'1'.repeat(64)}`;
 const image = `registry.example/app@sha256:${'2'.repeat(64)}`;
 const target = { directory: 'programs/example', stack: 'prod', project: 'example', operation: 'release' as const, images: { image } };
+
+test('Transit requires the pinned profile, runner, key and session without a passphrase fallback', () => {
+    const recall = { ...target, project: 'recall', directory: 'programs/recall' };
+    const base = { DELIVERY_TARGET: 'recall/prod', DELIVERY_CLUSTER: 'pantheon', DELIVERY_PREFIX: 'delivery-recall-prod-',
+        SERVICE_ACCOUNT: 'delivery-recall-prod-runner', PULUMI_BACKEND_URL: 's3://example' };
+    const legacy = { config: { 'kubernetes:context': 'pantheon' }, encryptionsalt: 'synthetic' };
+    const config = { config: legacy.config, secretsprovider: 'hashivault://pulumi', encryptedkey: 'wrapped' };
+    const env = { ...base, DELIVERY_SECRETS_PROVIDER: config.secretsprovider, VAULT_TOKEN: 'ambient', VAULT_ADDR: 'https://other' };
+    const result = environment(recall, config, '/home', env, (path, size) => {
+        deepEqual([path, size], ['/var/run/secrets/openbao-ci/session/token', 4097]);
+        return 'synthetic\n';
+    });
+    deepEqual([result.VAULT_TOKEN, result.VAULT_ADDR], ['synthetic', 'https://openbao.holdenitdown.net']);
+    deepEqual(result.PULUMI_CONFIG_PASSPHRASE, undefined);
+    deepEqual(environment(recall, legacy, '/home', { ...base, PULUMI_CONFIG_PASSPHRASE: 'old' }).PULUMI_CONFIG_PASSPHRASE, 'old');
+    throws(() => environment(recall, config, '/home', base));
+    for (const change of [{ SERVICE_ACCOUNT: 'default' }, { PULUMI_CONFIG_PASSPHRASE: 'old' },
+        { DELIVERY_SECRETS_PROVIDER: 'hashivault://other' }, { DELIVERY_PREFIX: 'other' }]) {
+        throws(() => environment(recall, config, '/home', { ...env, ...change }, () => 'synthetic'));
+    }
+    for (const wrong of [legacy, { ...config, encryptedkey: '' }, { ...config, encryptionsalt: 'mixed' },
+        { ...config, secretsprovider: 'hashivault://other' }]) {
+        throws(() => environment(recall, wrong, '/home', env, () => 'synthetic'));
+    }
+    for (const token of ['', 'a\nb', 'a'.repeat(4097)]) throws(() => environment(recall, config, '/home', env, () => token));
+});
 const deployment = 'kubernetes:apps/v1:Deployment';
 const imagePath = 'spec.template.spec.containers[0].image';
 

@@ -14,6 +14,7 @@ async function execute(job: Job): Promise<void> {
     const file = `delivery/pins/${job.target}.json`;
     if (!automatic && head() !== job.revision) throw Error('Target mismatch');
     let commit = job.revision;
+    let publishAfterPreview: (() => string) | undefined;
     let images: Pins['images'] = {};
     const hetzner = job.target === 'beamspeak/prod';
     if (route) {
@@ -30,10 +31,12 @@ async function execute(job: Job): Promise<void> {
         }
         if (automatic) {
             if (hetzner && readFileSync('/work/promoted', 'utf8') !== pins.images.image.split('@')[1]) throw Error('Missing GHCR promotion');
-            commit = publishPins(route, pins, () => {
+            const publish = () => publishPins(route, pins, () => {
                 if (hetzner) checkBeamSpeakTag(pins.ref, readFileSync('/work/tag-object', 'utf8'));
                 if (remote(route.repo).get(pins.ref) !== pins.revision) throw Error('Stale release');
             });
+            if (process.env.DELIVERY_SECRETS_PROVIDER !== undefined) publishAfterPreview = publish;
+            else commit = publish();
         }
         images = hetzner ? { image: pins.images.image.replace('cr.holdenitdown.net/', 'ghcr.io/') } : pins.images;
         console.log(JSON.stringify({ target: job.target, commit, images: pins.images, revision: pins.revision, ref: pins.ref }));
@@ -45,7 +48,14 @@ async function execute(job: Job): Promise<void> {
         if (git('rev-parse', 'HEAD') !== commit || (!automatic && head() !== commit) || git('status', '--porcelain', '--untracked-files=no')) throw Error('Checkout changed');
     };
     await recheck();
-    await runPulumi({ directory, project, stack, operation: job.operation, images, approval: job.approval, commit }, recheck);
+    await runPulumi({ directory, project, stack, operation: job.operation, images, approval: job.approval, commit }, async () => {
+        if (publishAfterPreview) {
+            await recheck();
+            commit = publishAfterPreview();
+            console.log(JSON.stringify({ target: job.target, commit }));
+        }
+        await recheck();
+    });
 }
 
 async function main(): Promise<void> {

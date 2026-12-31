@@ -9,7 +9,7 @@ import { Tekton, ClusterProviderConfig } from "../../src/components/tekton";
 import { KvmDevicePlugin } from "../../src/components/kvm-device-plugin";
 import { getStackOutput } from "../../src/adapters/stack-reference";
 import { TektonNatsCredentials } from "../../src/components/tekton-nats-credentials";
-import { installDelivery, requireIsolation, type Profile } from './delivery';
+import { installDelivery, requireIsolation, transitRole, type Profile } from './delivery';
 import { natsAccountId } from '../../src/nats-accounts';
 import type { NatsPipelineBinding, NatsPipelineCredential } from "../../src/nats-accounts";
 
@@ -233,6 +233,17 @@ const tekton = new Tekton("tekton", {
 
 for (const profile of profiles) {
   const group = installDelivery(profile);
+  const transit = transitRole(profile);
+  if (transit) {
+    if (!openbaoAdministration || !openbaoProvider) throw Error('Missing delivery OpenBao attachment');
+    new vault.kubernetes.AuthBackendRole(transit.roleName, {
+      backend: openbaoAdministration.authMountPath, roleName: transit.roleName,
+      audience: transit.roleName, boundServiceAccountNames: [transit.runner],
+      boundServiceAccountNamespaces: ['pipelines-as-code'],
+      tokenPolicies: ['pulumi-transit'], tokenNoDefaultPolicy: true,
+      tokenTtl: 2700, tokenMaxTtl: 2700, tokenType: 'batch',
+    }, { provider: openbaoProvider, dependsOn: [group] });
+  }
   if (profile.shared) continue;
   const { target } = profile;
   const [project, stack] = target.split('/');

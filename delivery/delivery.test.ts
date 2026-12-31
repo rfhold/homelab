@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import { changed, compareTags, registry, resolveTarget, routeFor, routes, validateImages, type Route } from './catalog';
 import { latest, manual, publication } from './events';
-import { requireIsolation, resources, type Profile } from '../programs/tekton/delivery';
+import { requireIsolation, resources, transitRole, type Profile } from '../programs/tekton/delivery';
 import { eligible } from './controller';
 import { checkPush } from './pre-receive';
 import { checkPinsOnly, syncPinsOnly } from './git';
@@ -15,7 +15,9 @@ test('failed preview preserves diagnostics without exposing plan data', () => {
     try {
         console.error = message => output.push(message);
         expect(() => previewResult(JSON.stringify({ diagnostics: [{ message: 'provider failed\n  reason' }], steps: ['private'] }), true)).toThrow('Pulumi preview failed');
-        expect(output).toEqual(['provider failed\n  reason']);
+        const token = 'synthetic-session';
+        previewResult(JSON.stringify({ diagnostics: [{ message: `${token} ${Buffer.from(token).toString('base64')}` }] }), false, token);
+        expect(output).toEqual(['provider failed\n  reason', '[redacted] [redacted]']);
     } finally { console.error = original; }
 });
 
@@ -39,6 +41,29 @@ const tag = 'refs/tags/v1.2.3';
 const route = routeFor('smarthome-mcp', main)!;
 const profile: Profile = { target: route.target, operations: ['preview', 'up', 'release'],
     image: `${registry}general-ci@sha256:${'a'.repeat(64)}`, backend: 's3://example', cluster: 'pantheon', server: 'https://example' };
+
+test('Recall Transit opt-in isolates the JWT and removes passphrase injection for every operation', () => {
+    const pilot: Profile = { ...profile, target: 'recall/prod', shared: true, secretsProvider: 'hashivault://pulumi' };
+    const role = 'delivery-recall-prod-transit';
+    expect(transitRole(pilot)).toEqual({ roleName: role, runner: 'delivery-recall-prod-runner' });
+    const tasks = (resources(pilot) as any[]).filter(object => object.kind === 'Task');
+    expect(tasks).toHaveLength(3);
+    for (const { spec } of tasks) {
+        const [prepare, login, execute] = spec.steps;
+        expect(login.ref.name).toBe('openbao-kubernetes-login');
+        expect(login.params.map((p: any) => p.value)).toEqual([role, 'pulumi-transit', '2700']);
+        expect(spec.volumes.find((v: any) => v.name === 'openbao-ci-jwt').projected.sources[0].serviceAccountToken.audience).toBe(role);
+        expect(JSON.stringify(prepare)).not.toContain('openbao-ci');
+        expect(JSON.stringify(execute)).not.toMatch(/PASSPHRASE|openbao-ci-jwt/);
+        expect(execute.envFrom.map((v: any) => v.secretRef.name)).toEqual(['authentik-credentials']);
+        expect(execute.env.filter((v: any) => v.valueFrom?.secretKeyRef).map((v: any) => v.name))
+            .toEqual(['PULUMI_BACKEND_URL', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY']);
+    }
+    for (const target of ['artifacts/prod', 're-search/preview', 'homelab-mcp/preview', 'openbao/pantheon', 'beamspeak/prod']) {
+        expect(() => resources({ ...pilot, target })).toThrow();
+    }
+    expect(() => resources({ ...pilot, shared: false })).toThrow();
+});
 
 function run(r: Route) {
     const prefix = 'pipelinesascode.tekton.dev/';

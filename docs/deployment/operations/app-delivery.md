@@ -17,6 +17,8 @@ For recovery, suspend the Recall dispatcher with authorization, verify migration
 ## Shared and isolated delivery
 
 Each step that changes infrastructure, credentials or a repository requires separate approval.
+
+For [Transit enrollment](../spec/tekton.md#application-secrets-providers), first verify both sites' restore evidence and independent operator access. Freeze automatic releases and manual writers. Save the encrypted checkpoint, matching stack file and baseline preview. Reconcile unrelated Tekton changes before updating the delivery profile. Verify the target runner, projected audience and policy with a disposable canary. Change the provider and land the matching configuration while writers remain paused. Compare resource identities and full previews without the passphrase before resuming. Stop on drift or partial migration. Never restore a checkpoint over concurrent writes.
 Pantheon app profiles use `shared: true` and the existing `pipelines-as-code` credentials. Keep the deployer bindings active. The Git token has broader access than the single pin path checked by the runner. Treat every workflow with access to those credentials as trusted.
 
 Artifacts and Re-search use the existing `default` service account for NATS login. Homelab MCP preview uses `openbao-pulumi-admin-v1`. Their execute steps mount a separate Kubernetes API token to read publications and update their own delivery state. Homelab MCP uses the tracked encrypted stack files and Grafana credentials. Inspect `prepare` for dependency output and `execute` for Git errors, Pulumi diagnostics and native update logs.
