@@ -26,4 +26,5 @@ config:
     - https://waltr.holdenitdown.net
   re-search:mcpOAuthWrappingKeyVersions: [v1]
   re-search:mcpOAuthActiveWrappingKeyVersion: v1
-encryptionsalt: v1:MzhixEIv/o4=:v1:AL3/0BCKPzW2L3J0:utSGSJeTDXhL2QezM00JyWNazgakFQ==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6cktWSiszQlNxMzV0TXlBNlFCeVAvMFlFOUZIZkhsdkVudDVSRWZkMlVjcjZFWEk0cENkbVFyaWxEcldOMmtHVXRxcWd4TU84VG9mUldRSlE=

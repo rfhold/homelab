@@ -84,16 +84,19 @@ config:
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
     - target: re-search/preview
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
     - target: re-search/prod
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
       operations: [preview, up, release]
     - target: artifacts/prod
+      secretsProvider: hashivault://pulumi
       shared: true
       cluster: pantheon
       image: cr.holdenitdown.net/rfhold/general-ci@sha256:ab33257d94ddec998ad139ab6b926ee62023d6b3db0a04776018b38390acbc2a
