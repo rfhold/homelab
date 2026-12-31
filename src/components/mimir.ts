@@ -246,7 +246,7 @@ export class Mimir extends pulumi.ComponentResource {
             replicas: args.replicas?.ingester ?? 3,
             podAnnotations: mimirScrapeAnnotations("ingester"),
             persistentVolume: {
-              size: "50Gi",
+              size: "100Gi",
             },
             extraEnvFrom: [
               {
