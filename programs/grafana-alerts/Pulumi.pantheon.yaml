@@ -1,3 +1,4 @@
 config:
   grafana-alerts:grafanaStack: pantheon
-encryptionsalt: v1:mcRr8v8fhZ0=:v1:6PntdJBqw/ydEV+h:bpg41nxp83ep46fIF2AA/4ADwxrTAQ==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6akNjR2NLQ1U3dVYrcEF5bmk3bkdPOFpyd3Z1MW9JeHJUcmFLM242QnZkTTQ0UmFLck9RUFdaTGxvU3VwNlVPZG56QXhiMXZiK3JxbXFsMDY=

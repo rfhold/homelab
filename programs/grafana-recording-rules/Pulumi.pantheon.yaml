@@ -1,3 +1,4 @@
 config:
   grafana-recording-rules:grafanaStack: pantheon
-encryptionsalt: v1:6nG34OSQTq0=:v1:K8KRyiWXF7yPXQr1:2QmxTHSllr75VM1KeeAuOam1lz+kFw==
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6MFJ2TDV0UVoxWmFqQXRoRjVadTI4SDU0VGFWemtLZFhjeC9QU1JvVWM4Nm5lU1pDUEljRWQwMVh4TzlZeHJPa0h6RkFXOHJzeEpra3U3NGs=

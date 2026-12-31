@@ -1,4 +1,3 @@
-encryptionsalt: v1:J07WAjNApIM=:v1:CplNZyCVdkXhQhCw:/sVWEdQSdZMttMoML+51EO4LG8k5GA==
 config:
   kubernetes:clusterIdentifier: pantheon
   kubernetes:context: pantheon
@@ -98,3 +97,5 @@ config:
       brokerSessionMs: 30000
     metrics:
       enabled: true
+secretsprovider: hashivault://pulumi
+encryptedkey: dmF1bHQ6djE6V3RtMlBMRHBickpLeElYT2NiV3IvWHhZOWNKYldIMG5rSElKU3JWZ1J4MkNqd0dpT2NuRzlSU2E1bVJwL2tQTWZCY25wRllTelB0ZjNuS0U=
