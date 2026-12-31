@@ -14,6 +14,8 @@ It excludes Screenroom production, Inbox, retired servers and unowned historical
 
 Keep `sourcebot/romulus` on hold. The application and Redis stay scaled to zero, and CloudNativePG keeps `sourcebot-db` hibernated. Preserve the three claims. The retained program describes the running service. Reconcile pending operations before any approved restart. Disabling the program would remove resources.
 
+Homelab MCP seeds `homelab-mcp-grafana-auth` once from the pipeline Grafana credential. Both stacks reuse their encrypted Stash and check its origin before configuring the provider. Changing the environment cannot rotate the retained credential. During rotation keep the old token valid until both stacks have a verified replacement.
+
 Inbox retains its repository registration for NATS. `retiredRepositories` removes incoming hooks and loads pipeline definitions from the default branch, where Inbox has no workflows. This prevents old tagged definitions from deploying either environment. Keep both Inbox stacks for recovery.
 The optional [dot CronJob](../../programs/tekton/dot-plugin-scheduler.yaml) suppresses the webhook response. It retains the hourly schedule.
 See [app delivery operations](operations/app-delivery.md) for prerequisites and recovery.

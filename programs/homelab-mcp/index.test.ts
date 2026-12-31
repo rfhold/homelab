@@ -683,6 +683,11 @@ describe("standalone resource topology", () => {
   });
 
   test("stashes secret seed inputs and projects only their outputs", () => {
+    const grafana = resource("pulumi:index:Stash", "homelab-mcp-grafana-auth");
+    assert.ok(isSecret(grafana.inputs.input));
+    assert.deepEqual(unwrapSecrets(grafana.inputs.input), {
+      url: "https://grafana.example.test", auth: "bootstrap:test-password",
+    });
     const forgejo = resource("pulumi:index:Stash", "homelab-mcp-forgejo-token");
     const pac = resource(
       "pulumi:index:Stash",

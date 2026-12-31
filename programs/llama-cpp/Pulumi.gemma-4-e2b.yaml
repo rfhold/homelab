@@ -3,6 +3,9 @@ config:
   kubernetes:context: pantheon
   llama-cpp:config:
     name: gemma-4-e2b
+    env:
+      HF_HOME: /models
+      HUGGINGFACE_HUB_CACHE: /models/hub
     namespace: llama-cpp
     model:
       name: gemma-4-e2b

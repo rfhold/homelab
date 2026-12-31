@@ -20,12 +20,6 @@ import {
   validateWrappingKeyVersions,
 } from "./policy";
 
-function requireEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is required`);
-  return value;
-}
-
 function optionalEnv(name: string): string | undefined {
   const value = process.env[name];
   return value === undefined || value.trim() === "" ? undefined : value;
@@ -137,10 +131,29 @@ if (!pantheonCluster) {
 }
 const pantheonProvider = kubernetesProviders.get("pantheon")!;
 
-const grafanaUrl = validateHttpsOrigin(requireEnv("GRAFANA_URL"), "GRAFANA_URL");
+const grafanaUrl = validateHttpsOrigin(
+  optionalEnv("GRAFANA_URL") ?? "https://grafana.holdenitdown.net",
+  "GRAFANA_URL",
+);
+const grafanaSeed = optionalEnv("GRAFANA_AUTH");
+const grafanaCredentials = new pulumi.Stash("homelab-mcp-grafana-auth", {
+  input: pulumi.secret({ url: grafanaUrl, auth: grafanaSeed ?? "" }),
+}, {
+  ignoreChanges: ["input"],
+  hooks: grafanaSeed ? undefined : {
+    beforeCreate: [new pulumi.ResourceHook("require-grafana-auth", () => {
+      throw new Error("GRAFANA_AUTH is required to initialize Grafana credentials");
+    }, { onDryRun: true })],
+  },
+});
 const grafanaProvider = new grafana.Provider("homelab-mcp-grafana", {
   url: grafanaUrl,
-  auth: pulumi.secret(requireEnv("GRAFANA_AUTH")),
+  auth: pulumi.secret(grafanaCredentials.output.apply(value => {
+    if (value?.url !== grafanaUrl || typeof value.auth !== "string" || !value.auth.trim()) {
+      throw new Error("Missing or mismatched Grafana credentials");
+    }
+    return value.auth;
+  })),
 });
 const forgejoToken = new pulumi.Stash("homelab-mcp-forgejo-token", {
   input: pulumi.secret(optionalEnv("FORGEJO_HOLDENITDOWN_TOKEN")),
