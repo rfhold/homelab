@@ -1,7 +1,7 @@
 {
-  "revision": "2eb164202c015ac6603e2a19f3ab36f6bcdcf469",
-  "ref": "refs/tags/v0.1.0",
+  "revision": "d5b7f3c72941658c521cd322b0e0f162b719bd94",
+  "ref": "refs/heads/main",
   "images": {
-    "image": "cr.holdenitdown.net/rfhold/beamspeak-server@sha256:2e3cf48663c0549b65514c513f1db66f2d0610f92710bd8fa600d53f7fbbb428"
+    "image": "cr.holdenitdown.net/rfhold/beamspeak-server@sha256:95dd2b41778084c21840393fb2d7f422b4c60fb75a7a52e8cc8e6484fd46018e"
   }
 }
