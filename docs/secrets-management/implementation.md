@@ -80,7 +80,7 @@ Pulumi remains the tracked mechanism that creates Kubernetes `Secret` resources 
 
 [`programs/tekton/index.ts`](../../programs/tekton/index.ts) requires the Pulumi passphrase and backend URL from the environment and reads object-storage credentials from the Romulus object-storage stack. [`src/components/tekton.ts`](../../src/components/tekton.ts) writes those values to the `pulumi-credentials` Kubernetes Secret used by Pipelines as Code.
 
-Tekton's gated OpenBao provider authenticates from runtime `VAULT_TOKEN` only while reconciling the role attachment; no token is placed in configuration or outputs. Tekton does not construct a `hashivault://` secrets-provider path. The isolated `openbao-secrets-canary/canary` stack declares `hashivault://pulumi`; no workload stack uses OpenBao for Pulumi state secrets.
+Tekton's OpenBao resource provider authenticates from runtime `VAULT_TOKEN`. The [Tekton stack](../../programs/tekton/Pulumi.pantheon.yaml) selects `hashivault://pulumi` for its own state. The [delivery profiles](../../programs/tekton/delivery.ts) select individual backend fields from `pulumi-credentials` and the [runner](../../delivery/pulumi.ts) uses an in-memory session for Transit. The infrastructure program still requires the passphrase to populate the legacy Secret.
 
 ## Transit And Canary
 

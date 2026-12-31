@@ -36,27 +36,37 @@ Before creation or import, an authorized inventory MUST inspect each mount, key,
 
 ### Requirement: Isolated Secrets-Provider Canary
 
-Only the no-infrastructure `openbao-secrets-canary` stack MUST use `hashivault://pulumi` under this contract. The stack MUST own no cloud, Kubernetes, Authentik, S3, or OpenBao resource. It MUST store one non-displayed secret value only to test checkpoint encryption and decryption.
+The `openbao-secrets-canary` stack MUST use `hashivault://pulumi`. The stack MUST own no cloud, Kubernetes, Authentik, S3, or OpenBao resource. It MUST store one non-displayed secret value only to test checkpoint encryption and decryption.
 
 The canary MUST read `VAULT_SERVER_URL` and `VAULT_SERVER_TOKEN` from the trusted runtime environment. The token MUST NOT enter stack configuration, source, checkpoint output, or evidence. A no-change preview MAY verify that Pantheon Transit can decrypt the canary configuration without displaying its value.
 
-The canary proves only the Pantheon Transit provider path. It does not prove snapshot creation, backup, restoration, failover, or disaster recovery. Any migration beyond the canary requires a separate specification and approval.
+The canary proves only the Pantheon Transit provider path. Recovery requires a separate [isolated restore](../../operations/openbao-recovery.md).
 
 #### Scenario: The canary uses Transit
 
 - Given Transit and a least-privilege runtime token are available
 - When an operator receives separate state-mutation authorization
-- Then only the canary uses `hashivault://pulumi` and its secret remains undisclosed
+- Then the canary uses `hashivault://pulumi` and its secret remains undisclosed
 
-#### Scenario: A broader migration is proposed
+### Requirement: Active stack encryption
 
-- Given any other stack is proposed for OpenBao-backed state encryption
-- When an operator proposes a secrets-provider change
-- Then the operator rejects the migration under this contract
+Active Homelab stacks MUST use the shared Pantheon `hashivault://pulumi` provider. Retired, empty and suspended stacks retain their existing providers until separately approved. Preserve old passphrases for historical state. A runner with access to the shared key can decrypt other stacks' wrapped keys if it obtains their ciphertext. Restrict checkpoint access accordingly.
+
+#### Scenario: An operator migrates a stack
+
+- Given writers are paused and encrypted copies of the prior checkpoint and configuration are available
+- When the operator changes providers
+- Then the configuration and checkpoint MUST agree on the wrapped key, managed resources MUST match and the full preview MUST preserve the baseline before writers resume
+
+#### Scenario: The managed site differs from the Transit site
+
+- Given `openbao/romulus` manages the Romulus API while Pantheon protects its state
+- When Pulumi reconciles the stack
+- Then the secrets provider MUST use Pantheon credentials and the resource provider MUST use separate Romulus credentials
 
 ### Requirement: Current Tekton Credential Prerequisites
 
-Tekton MUST continue to receive a non-empty `PULUMI_CONFIG_PASSPHRASE` and `PULUMI_BACKEND_URL` through the approved environment until a separate change migrates its Pulumi secrets provider. Tekton MUST NOT receive an OpenBao root token.
+The Tekton infrastructure program MUST receive a non-empty `PULUMI_CONFIG_PASSPHRASE` and `PULUMI_BACKEND_URL` while it provisions the legacy pipeline Secret. [Transit application runners](../../deployment/spec/tekton.md#application-secrets-providers) MUST omit the passphrase. Tekton MUST NOT receive an OpenBao root token.
 
 #### Scenario: Required environment is absent
 

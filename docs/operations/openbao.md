@@ -275,6 +275,10 @@ The retained Transit contract consists of mount `transit`, key `pulumi`, policy 
 
 The `openbao-secrets-canary/canary` stack owns no provider-managed infrastructure. A separately authorized no-change preview may verify the Pantheon `hashivault://pulumi` provider path, but must not display the canary secret. The canary is not a backup or restoration test.
 
+For infrastructure previews and updates, supply `VAULT_SERVER_URL=https://openbao.holdenitdown.net` and a short-lived `VAULT_SERVER_TOKEN` with the `pulumi-transit` policy to Pulumi. Use `VAULT_ADDR` and `VAULT_TOKEN` separately for the resource provider at the managed site. In particular, `openbao/romulus` needs its own Romulus API token. Verify that both endpoint and token pairs are complete before invoking Pulumi. Never rely on fallback between sites.
+
+If both sites are offline, recover Pantheon first using the [independent seal escrow](openbao-recovery.md). Keep the encrypted checkpoints, stack configuration, backend access, recovery shares and age identities available independently of the clusters. Test the restored Transit service against the wrapped keys before using it for infrastructure recovery. Keep the key non-exportable.
+
 ### 8. Bootstrap And Canary Kubernetes CI Administration
 
 The backend, configuration, TokenReview delegation, and broad policy owned by the [OpenBao program](../../programs/openbao/index.ts) were applied on 2026-08-16. The ServiceAccount and role attachment owned by the [Tekton program](../../programs/tekton/index.ts) were applied and canaried on 2026-08-17. Do not run any command in this section without separate approval for its exact read, preview, apply, TokenRequest, OpenBao login, or capability check. The first reconciliation of any provider-managed OpenBao resource requires an already-authorized privileged runtime `VAULT_TOKEN`; Kubernetes auth cannot bootstrap itself.
